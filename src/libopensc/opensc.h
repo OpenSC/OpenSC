@@ -52,6 +52,7 @@ extern "C" {
 #define SC_SEC_OPERATION_UNWRAP		0x0006
 #define SC_SEC_OPERATION_ENCRYPT_SYM	0x0007
 #define SC_SEC_OPERATION_DECRYPT_SYM	0x0008
+#define SC_SEC_OPERATION_DECAPSULATE	0x0009
 /* sc_security_env flags */
 #define SC_SEC_ENV_ALG_REF_PRESENT	0x0001
 #define SC_SEC_ENV_FILE_REF_PRESENT	0x0002
@@ -71,6 +72,9 @@ extern "C" {
 #define SC_ALGORITHM_GOSTR3410		3
 #define SC_ALGORITHM_EDDSA		4
 #define SC_ALGORITHM_XEDDSA		5
+#define SC_ALGORITHM_MLDSA		6
+#define SC_ALGORITHM_MLKEM		7
+#define SC_ALGORITHM_SLHDSA		8
 
 /* Symmetric algorithms */
 #define SC_ALGORITHM_DES		64
@@ -202,6 +206,27 @@ extern "C" {
 #define SC_ALGORITHM_EXT_EC_UNCOMPRESES  0x00000010
 #define SC_ALGORITHM_EXT_EC_COMPRESS     0x00000020
 
+#define SC_ALGORITHM_EXT_MLDSA_44           0x00000001
+#define SC_ALGORITHM_EXT_MLDSA_65           0x00000002
+#define SC_ALGORITHM_EXT_MLDSA_87           0x00000004
+
+#define SC_ALGORITHM_EXT_MLKEM_512          0x00000001
+#define SC_ALGORITHM_EXT_MLKEM_768          0x00000002
+#define SC_ALGORITHM_EXT_MLKEM_1024         0x00000004
+
+#define SC_ALGORITHM_EXT_SLHDSA_SHA2_128S   0x00000001
+#define SC_ALGORITHM_EXT_SLHDSA_SHAKE_128S  0x00000002
+#define SC_ALGORITHM_EXT_SLHDSA_SHA2_128F   0x00000004
+#define SC_ALGORITHM_EXT_SLHDSA_SHAKE_128F  0x00000008
+#define SC_ALGORITHM_EXT_SLHDSA_SHA2_192S   0x00000010
+#define SC_ALGORITHM_EXT_SLHDSA_SHAKE_192S  0x00000020
+#define SC_ALGORITHM_EXT_SLHDSA_SHA2_192F   0x00000040
+#define SC_ALGORITHM_EXT_SLHDSA_SHAKE_192F  0x00000080
+#define SC_ALGORITHM_EXT_SLHDSA_SHA2_256S   0x00000100
+#define SC_ALGORITHM_EXT_SLHDSA_SHAKE_256S  0x00000200
+#define SC_ALGORITHM_EXT_SLHDSA_SHA2_256F   0x00000400
+#define SC_ALGORITHM_EXT_SLHDSA_SHAKE_256F  0x00000800
+
 /* symmetric algorithm flags. More algorithms to be added when implemented. */
 #define SC_ALGORITHM_AES_ECB		 0x01000000
 #define SC_ALGORITHM_AES_CBC		 0x02000000
@@ -243,6 +268,7 @@ typedef struct sc_security_env {
 	unsigned long flags;
 	int operation;
 	unsigned long algorithm, algorithm_flags;
+	unsigned long parameter_set;
 	size_t key_size_bits;
 
 	unsigned long algorithm_ref;
@@ -314,6 +340,9 @@ typedef struct sc_algorithm_info {
 			unsigned long ext_flags;
 			struct sc_ec_parameters params;
 		} _ec;
+		struct sc_generic_info {
+			unsigned long ext_flags;
+		} _generic;
 	} u;
 } sc_algorithm_info_t;
 
@@ -1606,6 +1635,12 @@ struct sc_algorithm_info * sc_card_find_xeddsa_alg(struct sc_card *card,
 		size_t field_length, struct sc_object_id *curve_oid);
 struct sc_algorithm_info * sc_card_find_gostr3410_alg(struct sc_card *card,
 		size_t key_length);
+struct sc_algorithm_info *sc_card_find_mldsa_alg(struct sc_card *card,
+		unsigned long parameter_set);
+struct sc_algorithm_info *sc_card_find_mlkem_alg(struct sc_card *card,
+		unsigned long parameter_set);
+struct sc_algorithm_info *sc_card_find_slhdsa_alg(struct sc_card *card,
+		unsigned long parameter_set);
 struct sc_algorithm_info * sc_card_find_alg(sc_card_t *card,
 		unsigned int algorithm, size_t key_length, void *param);
 
