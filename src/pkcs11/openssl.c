@@ -76,6 +76,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha1_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 
 static sc_pkcs11_mechanism_type_t openssl_sha224_mech = {
@@ -97,6 +98,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha224_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 
 static sc_pkcs11_mechanism_type_t openssl_sha256_mech = {
@@ -118,6 +120,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha256_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 
 static sc_pkcs11_mechanism_type_t openssl_sha384_mech = {
@@ -139,6 +142,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha384_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 
 static sc_pkcs11_mechanism_type_t openssl_sha512_mech = {
@@ -160,6 +164,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha512_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 
 static sc_pkcs11_mechanism_type_t openssl_gostr3411_mech = {
@@ -181,6 +186,7 @@ static sc_pkcs11_mechanism_type_t openssl_gostr3411_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 
 static sc_pkcs11_mechanism_type_t openssl_md5_mech = {
@@ -202,6 +208,7 @@ static sc_pkcs11_mechanism_type_t openssl_md5_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 
 static sc_pkcs11_mechanism_type_t openssl_ripemd160_mech = {
@@ -223,6 +230,7 @@ static sc_pkcs11_mechanism_type_t openssl_ripemd160_mech = {
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
+	NULL,			/* decapsulate */
 };
 // clang-format on
 
@@ -675,7 +683,7 @@ CK_RV sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 			CK_BYTE_PTR data, CK_ULONG data_len,
 			CK_BYTE_PTR signat, CK_ULONG signat_len)
 {
-	int res, r;
+	int res = -1, r;
 	CK_RV rv = CKR_GENERAL_ERROR;
 	EVP_PKEY *pkey = NULL;
 	const unsigned char *pubkey_tmp = NULL;
@@ -754,12 +762,11 @@ CK_RV sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 				}
 				free(signat_tmp);
 			} else {
-				if (signat_len <= UINT_MAX)
+				if (signat_len <= UINT_MAX) {
 					res = EVP_VerifyFinal(md_ctx, signat, (unsigned int)signat_len, pkey);
 				} else {
 					res = -1;
-			} else {
-				res = -1;
+				}
 			}
 
 			EVP_PKEY_free(pkey);
