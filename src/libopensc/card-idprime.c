@@ -313,8 +313,7 @@ static int idprime_process_containermap(sc_card_t *card, idprime_private_data_t 
 {
 	u8 *buf = NULL;
 	int r = SC_ERROR_OUT_OF_MEMORY;
-	int i;
-	uint8_t max_entries, container_index;
+	int i, max_entries;
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
@@ -323,15 +322,14 @@ static int idprime_process_containermap(sc_card_t *card, idprime_private_data_t 
 		goto done;
 	}
 
+	/*
+	 * Microsoft's Container Map File specification keeps deleted
+	 * records as zeroed slots. Read the full map and keep its indices.
+	 */
 	r = 0;
-	do {
-		/* Read at most CONTAINER_OBJ_LEN bytes */
-		int read_length = length - r > CONTAINER_OBJ_LEN ? CONTAINER_OBJ_LEN : length - r;
-		if (length == r) {
-			r = SC_ERROR_NOT_ENOUGH_MEMORY;
-			goto done;
-		}
-		const int got = iso_ops->read_binary(card, r, buf + r, read_length, 0);
+	while (r < length) {
+		int read_length = MIN(length - r, CONTAINER_OBJ_LEN);
+		int got = iso_ops->read_binary(card, r, buf + r, read_length, 0);
 		if (got < 1) {
 			if (got < 0) {
 				r = got;
@@ -340,19 +338,15 @@ static int idprime_process_containermap(sc_card_t *card, idprime_private_data_t 
 			}
 			goto done;
 		}
-
 		r += got;
-
-		/* Try to read chunks of container size and stop when last container looks empty */
-		container_index = r > CONTAINER_OBJ_LEN ? (r / CONTAINER_OBJ_LEN - 1) * CONTAINER_OBJ_LEN : 0;
-	} while(length - r > 0 && buf[container_index] != 0);
+	}
 	max_entries = r / CONTAINER_OBJ_LEN;
 
 	for (i = 0; i < max_entries; i++) {
 		u8 *start = &buf[i * CONTAINER_OBJ_LEN];
 		idprime_container_t new_container = {0};
 		if (start[0] == 0) /* Empty record */
-			break;
+			continue;
 
 		new_container.index = i;
 		/* Reading UNICODE characters but skipping second byte */
