@@ -171,6 +171,7 @@ typedef struct idprime_private_data {
 	size_t ec_hash_len;			/* ECDSA hash length the algorithm reference takes */
 	list_t containers;			/* list of private key containers */
 	list_t keyrefmap;			/* list of key references for private keys */
+	int keyrefmap_status;
 } idprime_private_data_t;
 
 /* For SimCList autocopy, we need to know the size of the data elements */
@@ -418,6 +419,23 @@ done:
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
+static const idprime_keyref_t *idprime_840_user_keyref(const list_t *keyrefmap, uint8_t index)
+{
+	const idprime_keyref_t *match = NULL;
+	unsigned int count = list_size(keyrefmap);
+
+	for (unsigned int i = 0; i < count; i++) {
+		const idprime_keyref_t *entry = list_get_at(keyrefmap, i);
+		if (entry->index != index)
+			continue;
+		/* PKCS#15 exposes only the User PIN on the MD 840. */
+		if (match || entry->pin_index != 1)
+			return NULL;
+		match = entry;
+	}
+	return match;
+}
+
 static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, int length)
 {
 	u8 *buf = NULL;
@@ -465,8 +483,10 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 			&& (memcmp(&start[12], "mscp", 5) == 0)) {
 			uint8_t cert_id = 0;
 			idprime_container_t *container = NULL;
+			const int decimal_index = start[7] >= '0' && start[7] <= '9' &&
+				start[8] >= '0' && start[8] <= '9';
 
-			if (start[7] >= '0' && start[7] <= '9' && start[8] >= '0' && start[8] <= '9') {
+			if (decimal_index) {
 				cert_id = (start[7] - '0') * 10 + start[8] - '0';
 			}
 			new_object.fd++;
@@ -519,9 +539,32 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 					new_object.pin_index = keyref->pin_index;
 					break;
 				}
-			case SC_CARD_TYPE_IDPRIME_840:
-				new_object.key_reference = 0xf7 + cert_id;
-				break;
+			case SC_CARD_TYPE_IDPRIME_840: {
+				/* Preserve the stock calculation when file 0005 is absent. */
+				if (priv->keyrefmap_status == SC_ERROR_FILE_NOT_FOUND) {
+					new_object.key_reference = 0xf7 + cert_id;
+					break;
+				}
+				/*
+				 * The bench MD 840 maps kxc01 to 0xF6 in file 0005.
+				 * OpenSC PR #3220 uses this table format on the 940. Require
+				 * a decimal suffix so names like kxc0f cannot alias index 0.
+				 */
+				if (priv->keyrefmap_status == SC_SUCCESS && decimal_index) {
+					const idprime_keyref_t *keyref =
+						idprime_840_user_keyref(&priv->keyrefmap, cert_id);
+					if (keyref) {
+						new_object.key_reference = keyref->key_reference;
+						new_object.pin_index = keyref->pin_index;
+						break;
+					}
+				}
+				sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
+						"No usable MD 840 key reference for certificate with fd=%d",
+						new_object.fd);
+				idprime_add_object_to_list(&priv->pki_list, &new_object);
+				continue;
+			}
 			default:
 				new_object.key_reference = 0x56 + cert_id;
 				break;
@@ -638,18 +681,24 @@ static int idprime_init(sc_card_t *card)
 		LOG_FUNC_RETURN(card->ctx, r);
 	}
 
-	if (card->type == SC_CARD_TYPE_IDPRIME_940) {
-		if ((r = idprime_select_file_by_path(card, "0005")) <= 0) {
-			idprime_free_private_data(priv);
-			if (r == 0)
-				r = SC_ERROR_INVALID_DATA;
-			LOG_FUNC_RETURN(card->ctx, r);
-		}
+	if (card->type == SC_CARD_TYPE_IDPRIME_940 || card->type == SC_CARD_TYPE_IDPRIME_840) {
+		/*
+		 * File 0005 maps container indices to card-assigned key and PIN
+		 * references. The 940 requires it. On an MD 840, accept only a
+		 * table of complete 8-byte records. Use the legacy calculation
+		 * only if the file is absent to avoid guessing a key reference.
+		 */
+		r = idprime_select_file_by_path(card, "0005");
+		if (r > 0 && (card->type == SC_CARD_TYPE_IDPRIME_940 || r % KEYREF_OBJ_LEN == 0))
+			r = idprime_process_keyrefmap(card, priv, r);
+		else if (r >= 0)
+			r = SC_ERROR_INVALID_DATA;
 
-		if ((r = idprime_process_keyrefmap(card, priv, r)) != SC_SUCCESS) {
+		if (r != SC_SUCCESS && card->type == SC_CARD_TYPE_IDPRIME_940) {
 			idprime_free_private_data(priv);
 			LOG_FUNC_RETURN(card->ctx, r);
 		}
+		priv->keyrefmap_status = r;
 	}
 
 	/* Select and process the index file */
