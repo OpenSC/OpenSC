@@ -540,16 +540,17 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 					break;
 				}
 			case SC_CARD_TYPE_IDPRIME_840: {
-				/* Preserve the stock calculation when file 0005 is absent. */
+				/*
+				 * Keep the legacy calculation for cards without file 0005.
+				 * On the tested MD 840, it chose 0xF8 for kxc01 and
+				 * signing failed. File 0005 gives 0xF6, which signed
+				 * successfully. Require a usable entry if the file exists.
+				 */
 				if (priv->keyrefmap_status == SC_ERROR_FILE_NOT_FOUND) {
 					new_object.key_reference = 0xf7 + cert_id;
 					break;
 				}
-				/*
-				 * The bench MD 840 maps kxc01 to 0xF6 in file 0005.
-				 * OpenSC PR #3220 uses this table format on the 940. Require
-				 * a decimal suffix so names like kxc0f cannot alias index 0.
-				 */
+				/* Require a decimal suffix so kxc0f cannot alias index 0. */
 				if (priv->keyrefmap_status == SC_SUCCESS && decimal_index) {
 					const idprime_keyref_t *keyref =
 						idprime_840_user_keyref(&priv->keyrefmap, cert_id);
@@ -684,9 +685,9 @@ static int idprime_init(sc_card_t *card)
 	if (card->type == SC_CARD_TYPE_IDPRIME_940 || card->type == SC_CARD_TYPE_IDPRIME_840) {
 		/*
 		 * File 0005 maps container indices to card-assigned key and PIN
-		 * references. The 940 requires it. On an MD 840, accept only a
-		 * table of complete 8-byte records. Use the legacy calculation
-		 * only if the file is absent to avoid guessing a key reference.
+		 * references. OpenSC PR #3220 added this lookup for the 940,
+		 * which requires the file. Apply the format to the MD 840 when
+		 * the file is available and holds complete 8-byte records.
 		 */
 		r = idprime_select_file_by_path(card, "0005");
 		if (r > 0 && (card->type == SC_CARD_TYPE_IDPRIME_940 || r % KEYREF_OBJ_LEN == 0))
