@@ -459,8 +459,9 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 		new_object.length = bebytes2ushort(&start[2]);
 		sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE, "df=%s, len=%u",
 			sc_dump_hex(new_object.df, sizeof(new_object.df)), new_object.length);
-		/* in minidriver, mscp/kxcNN or kscNN lists certificates */
-		if (((memcmp(&start[4], "ksc", 3) == 0) || memcmp(&start[4], "kxc", 3) == 0)
+		/* In minidriver, mscp/kxcNN and mscp/kscNN list certificates. */
+		const int exchange_cert = memcmp(&start[4], "kxc", 3) == 0;
+		if ((exchange_cert || memcmp(&start[4], "ksc", 3) == 0)
 			&& (memcmp(&start[12], "mscp", 5) == 0)) {
 			uint8_t cert_id = 0;
 			idprime_container_t *container = NULL;
@@ -495,7 +496,12 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 				new_object.key_reference = 0x41 + cert_id;
 				break;
 			case SC_CARD_TYPE_IDPRIME_930:
-				new_object.key_reference = 0x11 + cert_id * 2;
+				/*
+				 * The SafeNet SDK names exchange certificates kxc. On
+				 * the bench 930/3930, kxc01 signed with 0x12 after 0x13
+				 * failed. See OpenSC issue #3481 for related reports.
+				 */
+				new_object.key_reference = (exchange_cert ? 0x10 : 0x11) + cert_id * 2;
 				break;
 			case SC_CARD_TYPE_IDPRIME_930_PLUS:
 				new_object.key_reference = 0x10 + cert_id * 2;
