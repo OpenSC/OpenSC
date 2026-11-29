@@ -603,9 +603,20 @@
 					<listitem><para>Set the CKA_PRIVATE attribute (object is only
 					viewable after a login). Without it, certificates, data objects and
 					public keys are made public, and a secret key gets the token's
-					default. The secret of <option>--encapsulate</option>, which needs
-					no login, is made public. A private key that is generated or
-					imported is always private.</para></listitem>
+					default, unless <option>--public</option> is given. The secret of
+					<option>--encapsulate</option>, which needs no login, is made public. A
+					private key that is generated or imported is always private.</para></listitem>
+				</varlistentry>
+
+				<varlistentry>
+					<term>
+						<option>--public</option>
+					</term>
+					<listitem><para>Set the CKA_PRIVATE attribute of a secret key to false
+					(object is viewable without a login), where without it the key
+					gets the token's default. It cannot be used with
+					<option>--private</option>. Certificates, data objects and public
+					keys are public without it; private keys stay private.</para></listitem>
 				</varlistentry>
 
 				<varlistentry>
