@@ -48,6 +48,17 @@ assert $? "Failed to read CKA_PRIVATE from the secret key"
 grep -qx "CKA_PRIVATE: true" attrs.out
 assert $? "The secret key was not private by default"
 
+# --public makes it public, and cannot be used with --private.
+$PKCS11_TOOL "${PRIV_ARGS[@]}" --keygen --key-type AES:16 --label attr-aes-public --id 25 --public
+assert $? "Failed to generate a public AES key"
+$PKCS11_TOOL "${PRIV_ARGS[@]}" --type secrkey --id 25 --read-attribute CKA_PRIVATE > attrs.out
+assert $? "Failed to read CKA_PRIVATE from the public secret key"
+grep -qx "CKA_PRIVATE: false" attrs.out
+assert $? "The secret key generated with --public is not public"
+$PKCS11_TOOL "${PRIV_ARGS[@]}" --keygen --key-type AES:16 --id 26 --private --public > /dev/null 2>&1
+[[ $? != 0 ]]
+assert $? "--private and --public were accepted together"
+
 $PKCS11_TOOL "${PRIV_ARGS[@]}" --type secrkey --id 21 --read-attribute no_such_attribute > /dev/null 2>&1
 [[ $? != 0 ]]
 assert $? "An unknown attribute name was accepted"
