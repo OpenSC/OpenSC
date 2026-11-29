@@ -17,43 +17,67 @@
 	[
 		"RSA_PKCS_KEY_PAIR_GEN",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_GENERATE_KEY_PAIR"
 	],
 	[
 		"RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_ENCRYPT,CKF_DECRYPT"
 	],
 	[
 		"RSA_X_509",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_ENCRYPT,CKF_DECRYPT"
 	],
 	[
 		"SHA1_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"RIPEMD160_RSA_PKCS",
+		"1024",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"RSA_PKCS_OAEP",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x0000000A",
+		"2048",
+		"8192",
+		"CKF_GENERATE_KEY_PAIR"
+	],
+	[
+		"0x0000000B",
+		"1024",
+		"8192",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000000C",
+		"1024",
+		"8192",
+		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"RSA_PKCS_PSS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA1_RSA_PKCS_PSS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
@@ -63,10 +87,76 @@
 		"CKF_GENERATE_KEY_PAIR"
 	],
 	[
+		"0x00000010",
+		"1024",
+		"3072",
+		"CKF_GENERATE_KEY_PAIR"
+	],
+	[
+		"0x00000011",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000012",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000013",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000014",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000015",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000016",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
 		"ML_KEM",
 		"0",
 		"0",
 		"CKF_ENCAPSULATE,CKF_DECAPSULATE"
+	],
+	[
+		"0x00000018",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000019",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000001A",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000001B",
+		"1024",
+		"3072",
+		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"ML_DSA_KEY_PAIR_GEN",
@@ -85,6 +175,18 @@
 		"0",
 		"0",
 		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000020",
+		"1024",
+		"8192",
+		"CKF_GENERATE_KEY_PAIR"
+	],
+	[
+		"0x00000021",
+		"1024",
+		"8192",
+		"CKF_DERIVE"
 	],
 	[
 		"HASH_ML_DSA_SHA224",
@@ -159,6 +261,18 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"0x00000030",
+		"1024",
+		"8192",
+		"CKF_GENERATE_KEY_PAIR"
+	],
+	[
+		"0x00000031",
+		"1024",
+		"8192",
+		"CKF_DERIVE"
+	],
+	[
 		"HASH_SLH_DSA",
 		"0",
 		"0",
@@ -227,49 +341,49 @@
 	[
 		"SHA256_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA384_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA512_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA256_RSA_PKCS_PSS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA384_RSA_PKCS_PSS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA512_RSA_PKCS_PSS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA224_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA224_RSA_PKCS_PSS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
@@ -285,6 +399,18 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"0x0000004A",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000004B",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
 		"0x0000004C",
 		"0",
 		"0",
@@ -297,28 +423,82 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"0x0000004E",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000004F",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000056",
+		"48",
+		"48",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000057",
+		"48",
+		"48",
+		"CKF_DERIVE"
+	],
+	[
 		"SHA3_256_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA3_384_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA3_512_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"SHA3_256_RSA_PKCS_PSS",
+		"1024",
+		"8192",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"SHA3_384_RSA_PKCS_PSS",
+		"1024",
+		"8192",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"SHA3_512_RSA_PKCS_PSS",
+		"1024",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"SHA3_224_RSA_PKCS",
 		"1024",
-		"4096",
+		"8192",
 		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"SHA3_224_RSA_PKCS_PSS",
+		"1024",
+		"8192",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000130",
+		"16",
+		"16",
+		"CKF_GENERATE"
 	],
 	[
 		"0x00000131",
@@ -327,10 +507,46 @@
 		"CKF_GENERATE"
 	],
 	[
+		"DES3_ECB",
+		"24",
+		"24",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
 		"DES3_CBC",
 		"24",
 		"24",
 		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000134",
+		"24",
+		"24",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000135",
+		"24",
+		"24",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"DES3_CBC_PAD",
+		"24",
+		"24",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"DES3_CMAC_GENERAL",
+		"24",
+		"24",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"DES3_CMAC",
+		"24",
+		"24",
+		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"MD5",
@@ -351,6 +567,30 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"SHA_1_HMAC_GENERAL",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"RIPEMD160",
+		"0",
+		"0",
+		"CKF_DIGEST"
+	],
+	[
+		"0x00000241",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000242",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
 		"SHA256",
 		"0",
 		"0",
@@ -358,6 +598,12 @@
 	],
 	[
 		"SHA256_HMAC",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"SHA256_HMAC_GENERAL",
 		"1",
 		"64",
 		"CKF_SIGN,CKF_VERIFY"
@@ -375,6 +621,12 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"SHA224_HMAC_GENERAL",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
 		"SHA384",
 		"0",
 		"0",
@@ -382,6 +634,12 @@
 	],
 	[
 		"SHA384_HMAC",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"SHA384_HMAC_GENERAL",
 		"1",
 		"64",
 		"CKF_SIGN,CKF_VERIFY"
@@ -399,6 +657,12 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"SHA512_HMAC_GENERAL",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
 		"SHA3_256",
 		"0",
 		"0",
@@ -409,6 +673,18 @@
 		"1",
 		"64",
 		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000002B2",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000002B3",
+		"1",
+		"64",
+		"CKF_GENERATE"
 	],
 	[
 		"SHA3_224",
@@ -423,6 +699,18 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"0x000002B7",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000002B8",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
 		"SHA3_384",
 		"0",
 		"0",
@@ -433,6 +721,18 @@
 		"1",
 		"64",
 		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000002C2",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000002C3",
+		"1",
+		"64",
+		"CKF_GENERATE"
 	],
 	[
 		"SHA3_512",
@@ -447,9 +747,21 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
-		"GENERIC_SECRET_KEY_GEN",
+		"0x000002D2",
 		"1",
 		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000002D3",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"GENERIC_SECRET_KEY_GEN",
+		"8",
+		"512",
 		"CKF_GENERATE"
 	],
 	[
@@ -477,52 +789,340 @@
 		"CKF_DERIVE"
 	],
 	[
+		"0x00000365",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000392",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000393",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000394",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000395",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000396",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000397",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000398",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000399",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x0000039A",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x0000039B",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x0000039C",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003AC",
+		"1",
+		"64",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003AD",
+		"1",
+		"64",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003AE",
+		"1",
+		"64",
+		"CKF_DERIVE"
+	],
+	[
 		"0x000003B0",
 		"0",
 		"0",
 		"CKF_GENERATE"
 	],
 	[
+		"0x000003D8",
+		"0",
+		"0",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000003D9",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003E0",
+		"48",
+		"48",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003E1",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003E2",
+		"48",
+		"48",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003E3",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x000003E4",
+		"0",
+		"0",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x000003E5",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000550",
+		"16",
+		"32",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00000551",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000552",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000553",
+		"16",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000554",
+		"16",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000555",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000556",
+		"16",
+		"32",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000557",
+		"16",
+		"32",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000558",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000560",
+		"16",
+		"32",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00000561",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000562",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000563",
+		"16",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000564",
+		"16",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00000565",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00000566",
+		"16",
+		"32",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00000567",
+		"16",
+		"32",
+		"CKF_DERIVE"
+	],
+	[
 		"EC_KEY_PAIR_GEN",
-		"256",
+		"192",
 		"521",
-		"CKF_GENERATE_KEY_PAIR"
+		"CKF_GENERATE_KEY_PAIR,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
 	],
 	[
 		"ECDSA",
-		"256",
+		"192",
 		"521",
-		"CKF_SIGN,CKF_VERIFY"
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"ECDSA_SHA1",
+		"192",
+		"521",
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"ECDSA_SHA224",
+		"192",
+		"521",
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
 	],
 	[
 		"ECDSA_SHA256",
-		"256",
+		"192",
 		"521",
-		"CKF_SIGN,CKF_VERIFY"
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
 	],
 	[
 		"ECDSA_SHA384",
-		"256",
+		"192",
 		"521",
-		"CKF_SIGN,CKF_VERIFY"
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
 	],
 	[
 		"ECDSA_SHA512",
-		"256",
+		"192",
 		"521",
-		"CKF_SIGN,CKF_VERIFY"
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"ECDSA_SHA3_224",
+		"192",
+		"521",
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"ECDSA_SHA3_256",
+		"192",
+		"521",
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"ECDSA_SHA3_384",
+		"192",
+		"521",
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"ECDSA_SHA3_512",
+		"192",
+		"521",
+		"CKF_SIGN,CKF_VERIFY,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
 	],
 	[
 		"ECDH1_DERIVE",
-		"256",
+		"192",
 		"521",
-		"CKF_DERIVE"
+		"CKF_DERIVE,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
 	],
 	[
 		"ECDH1_COFACTOR_DERIVE",
-		"256",
+		"192",
 		"521",
-		"CKF_DERIVE"
+		"CKF_DERIVE,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"0x00001053",
+		"192",
+		"521",
+		"CKF_WRAP,CKF_UNWRAP,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"0x00001054",
+		"1024",
+		"8192",
+		"CKF_WRAP,CKF_UNWRAP"
 	],
 	[
 		"EC_EDWARDS_KEY_PAIR_GEN",
@@ -543,6 +1143,18 @@
 		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
+		"0x00001071",
+		"32",
+		"64",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00001072",
+		"32",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
 		"AES_KEY_GEN",
 		"16",
 		"32",
@@ -559,6 +1171,18 @@
 		"16",
 		"32",
 		"CKF_ENCRYPT,CKF_DECRYPT,CKF_WRAP,CKF_UNWRAP"
+	],
+	[
+		"AES_MAC",
+		"16",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"AES_MAC_GENERAL",
+		"16",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
 	],
 	[
 		"AES_CBC_PAD",
@@ -585,7 +1209,19 @@
 		"CKF_ENCRYPT,CKF_DECRYPT"
 	],
 	[
+		"AES_CTS",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
 		"AES_CMAC",
+		"16",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"AES_CMAC_GENERAL",
 		"16",
 		"32",
 		"CKF_SIGN,CKF_VERIFY"
@@ -595,6 +1231,84 @@
 		"16",
 		"32",
 		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00001102",
+		"24",
+		"24",
+		"CKF_DERIVE"
+	],
+	[
+		"DES3_CBC_ENCRYPT_DATA",
+		"24",
+		"24",
+		"CKF_DERIVE"
+	],
+	[
+		"AES_ECB_ENCRYPT_DATA",
+		"16",
+		"32",
+		"CKF_DERIVE"
+	],
+	[
+		"AES_CBC_ENCRYPT_DATA",
+		"16",
+		"32",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00001225",
+		"32",
+		"32",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00001226",
+		"32",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00001227",
+		"32",
+		"32",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00001228",
+		"32",
+		"32",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000140B",
+		"192",
+		"521",
+		"CKF_GENERATE_KEY_PAIR,CKF_EC_F_P,CKF_EC_NAMEDCURVE,CKF_EC_UNCOMPRESS"
+	],
+	[
+		"AES_OFB",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"AES_CFB8",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"AES_CFB128",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
+		"0x00002108",
+		"16",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
 	],
 	[
 		"AES_KEY_WRAP",
@@ -615,6 +1329,174 @@
 		"CKF_ENCRYPT,CKF_DECRYPT,CKF_WRAP,CKF_UNWRAP"
 	],
 	[
+		"0x00004003",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004004",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004005",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004006",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004007",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004008",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004009",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x0000400C",
+		"0",
+		"0",
+		"CKF_DIGEST"
+	],
+	[
+		"0x0000400D",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000400E",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000400F",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00004010",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004011",
+		"0",
+		"0",
+		"CKF_DIGEST"
+	],
+	[
+		"0x00004012",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00004013",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00004014",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00004015",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004016",
+		"0",
+		"0",
+		"CKF_DIGEST"
+	],
+	[
+		"0x00004017",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00004018",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x00004019",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x0000401A",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x0000401B",
+		"0",
+		"0",
+		"CKF_DIGEST"
+	],
+	[
+		"0x0000401C",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000401D",
+		"1",
+		"64",
+		"CKF_SIGN,CKF_VERIFY"
+	],
+	[
+		"0x0000401E",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x0000401F",
+		"1",
+		"64",
+		"CKF_GENERATE"
+	],
+	[
+		"0x00004021",
+		"32",
+		"32",
+		"CKF_ENCRYPT,CKF_DECRYPT"
+	],
+	[
 		"0x0000402A",
 		"0",
 		"0",
@@ -631,6 +1513,36 @@
 		"0",
 		"0",
 		"CKF_GENERATE"
+	],
+	[
+		"0x0000402E",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x0000402F",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00004030",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x00004031",
+		"0",
+		"0",
+		"CKF_DERIVE"
+	],
+	[
+		"0x0000403A",
+		"0",
+		"0",
+		"CKF_DERIVE"
 	],
 	[
 		"0x80004202",
@@ -667,6 +1579,12 @@
 	],
 	[
 		"01",
+		"RIPEMD160_RSA_PKCS",
+		"YES",
+		""
+	],
+	[
+		"01",
 		"SHA256_RSA_PKCS",
 		"YES",
 		""
@@ -727,6 +1645,12 @@
 	],
 	[
 		"02",
+		"RIPEMD160_RSA_PKCS",
+		"YES",
+		""
+	],
+	[
+		"02",
 		"SHA256_RSA_PKCS",
 		"YES",
 		""
@@ -798,6 +1722,30 @@
 		""
 	],
 	[
+		"03",
+		"ECDSA_SHA3_224",
+		"YES",
+		""
+	],
+	[
+		"03",
+		"ECDSA_SHA3_256",
+		"YES",
+		""
+	],
+	[
+		"03",
+		"ECDSA_SHA3_384",
+		"YES",
+		""
+	],
+	[
+		"03",
+		"ECDSA_SHA3_512",
+		"YES",
+		""
+	],
+	[
 		"04",
 		"ECDSA",
 		"YES",
@@ -818,6 +1766,30 @@
 	[
 		"04",
 		"ECDSA_SHA512",
+		"YES",
+		""
+	],
+	[
+		"04",
+		"ECDSA_SHA3_224",
+		"YES",
+		""
+	],
+	[
+		"04",
+		"ECDSA_SHA3_256",
+		"YES",
+		""
+	],
+	[
+		"04",
+		"ECDSA_SHA3_384",
+		"YES",
+		""
+	],
+	[
+		"04",
+		"ECDSA_SHA3_512",
 		"YES",
 		""
 	],
@@ -1002,6 +1974,30 @@
 		""
 	],
 	[
+		"13",
+		"ECDSA_SHA3_224",
+		"YES",
+		""
+	],
+	[
+		"13",
+		"ECDSA_SHA3_256",
+		"YES",
+		""
+	],
+	[
+		"13",
+		"ECDSA_SHA3_384",
+		"YES",
+		""
+	],
+	[
+		"13",
+		"ECDSA_SHA3_512",
+		"YES",
+		""
+	],
+	[
 		"14",
 		"ECDSA",
 		"YES",
@@ -1024,6 +2020,30 @@
 		"ECDSA_SHA512",
 		"YES",
 		""
+	],
+	[
+		"14",
+		"ECDSA_SHA3_224",
+		"YES",
+		""
+	],
+	[
+		"14",
+		"ECDSA_SHA3_256",
+		"YES",
+		""
+	],
+	[
+		"14",
+		"ECDSA_SHA3_384",
+		"YES",
+		""
+	],
+	[
+		"14",
+		"ECDSA_SHA3_512",
+		"YES",
+		""
 	]],
 	"result": "pass"
 },
@@ -1034,6 +2054,11 @@
 		"KEY ID",
 		"MECHANISM",
 		"MULTIPART SIGN&VERIFY WORKS"
+	],
+	[
+		"01",
+		"RIPEMD160_RSA_PKCS",
+		"YES"
 	],
 	[
 		"01",
@@ -1073,6 +2098,11 @@
 	[
 		"01",
 		"SHA3_224_RSA_PKCS",
+		"YES"
+	],
+	[
+		"02",
+		"RIPEMD160_RSA_PKCS",
 		"YES"
 	],
 	[
@@ -1186,10 +2216,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"YES",
@@ -1204,10 +2234,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"YES",
@@ -1240,10 +2270,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"",
@@ -1258,10 +2288,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"",
@@ -1274,12 +2304,12 @@
 		"XEDDSA",
 		"256",
 		"",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"YES",
@@ -1292,12 +2322,12 @@
 		"XEDDSA",
 		"448",
 		"",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"YES",
@@ -1312,10 +2342,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"",
@@ -1328,12 +2358,12 @@
 		"ML-KEM",
 		"768",
 		"",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
 		"YES",
 		"YES",
 		"",
@@ -1348,10 +2378,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"",
@@ -1366,10 +2396,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"YES",
@@ -1384,10 +2414,10 @@
 		"",
 		"YES",
 		"YES",
-		"YES",
-		"YES",
-		"YES",
-		"YES",
+		"",
+		"",
+		"",
+		"",
 		"",
 		"",
 		"YES",
@@ -4730,6 +5760,870 @@
 		""
 	],
 	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"01",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
 		"02",
 		"RSA_PKCS_OAEP",
 		"SHA_1",
@@ -8045,6 +9939,870 @@
 		"02",
 		"SHA224_RSA_PKCS_PSS",
 		"SHA224",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_256_RSA_PKCS_PSS",
+		"SHA3_256",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_384_RSA_PKCS_PSS",
+		"SHA3_384",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_512_RSA_PKCS_PSS",
+		"SHA3_512",
+		"MGF1_SHA3_512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA512",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_224",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_224",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_224",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_256",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_256",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_256",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_384",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_384",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_384",
+		"0",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_512",
+		"-2",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
+		"MGF1_SHA3_512",
+		"-1",
+		"YES",
+		""
+	],
+	[
+		"02",
+		"SHA3_224_RSA_PKCS_PSS",
+		"SHA3_224",
 		"MGF1_SHA3_512",
 		"0",
 		"YES",
