@@ -460,8 +460,12 @@ sm_decrypt_des_cbc3(struct sc_context *ctx, unsigned char *key,
 	if (!out || !out_len)
 		LOG_TEST_RET(ctx, SC_ERROR_INVALID_ARGUMENTS, "SM decrypt_des_cbc3: invalid input arguments");
 
-	decrypted_len = data_len + 7;
-	decrypted_len -= decrypted_len % 8;
+	/* the input is consumed one full DES block at a time */
+	if (!data || data_len == 0 || data_len % 8)
+		LOG_TEST_RET(ctx, SC_ERROR_INVALID_ARGUMENTS,
+				"SM decrypt_des_cbc3: data length is not a multiple of the DES block size");
+
+	decrypted_len = data_len;
 
 	decrypted = malloc(decrypted_len);
 	if (!decrypted)
