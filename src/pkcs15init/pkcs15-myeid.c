@@ -558,8 +558,8 @@ myeid_create_key(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 		struct sc_pkcs15_object *object) {
 	struct sc_context *ctx = p15card->card->ctx;
 	struct sc_card *card = p15card->card;
-	struct sc_pkcs15_prkey_info *prkey_info = (struct sc_pkcs15_prkey_info *) object->data;
-	struct sc_pkcs15_skey_info *skey_info = (struct sc_pkcs15_skey_info *) object->data;
+	struct sc_pkcs15_prkey_info *prkey_info;
+	struct sc_pkcs15_skey_info *skey_info;
 	struct sc_pkcs15_id *id;
 	struct sc_path *path;
 	int *key_reference;
@@ -576,6 +576,8 @@ myeid_create_key(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 
 	if (!object || !object->data)
 		LOG_FUNC_RETURN(ctx, SC_ERROR_INVALID_ARGUMENTS);
+	prkey_info = (struct sc_pkcs15_prkey_info *)object->data;
+	skey_info = (struct sc_pkcs15_skey_info *)object->data;
 
 	switch (object->type) {
 		case SC_PKCS15_TYPE_PRKEY_RSA:
