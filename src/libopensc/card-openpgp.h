@@ -133,6 +133,18 @@ typedef struct _pgp_pin_kdf_info {
 } pgp_pin_kdf_info_t;
 
 // clang-format off
+/* OpenPGP Data Objects (DOs) according to OpenPGP card spec */
+#define DO_AID                   0x004f
+#define DO_EXT_HEADER_LIST       0x004d
+#define DO_HIST_BYTES            0x5f52
+#define DO_EXT_CAPABILITIES      0x00c0
+#define DO_ALGO_ATTR_SIG         0x00c1
+#define DO_ALGO_ATTR_DEC         0x00c2
+#define DO_ALGO_ATTR_AUT         0x00c3
+#define DO_CHV_STATUS            0x00c4
+#define DO_FINGERPRINTS          0x00c5
+#define DO_FP_BASE               0x00c6 /* DO 00C7 (SIG), 00C8 (DEC), 00C9 (AUT) */
+#define DO_CREATIONTIME_BASE     0x00cd /* DO 00CE (SIG), 00CF (DEC), 00D0 (AUT) */
 /* The DO holding X.509 certificate is constructed but does not contain a child DO.
  * We should notice this when building fake file system later. */
 #define DO_CERT                  0x7f21
@@ -157,6 +169,30 @@ typedef struct _pgp_pin_kdf_info {
 #define DO_SEX                   0x5f35
 /* KDF-DO */
 #define DO_KDF                   0xf9
+/* Algorithm Information DO (v3.4+) */
+#define DO_ALGO_INFO             0x00fa
+
+/* OpenPGP Public Key packet and fingerprint format (RFC 4880, RFC 6637) */
+#define OPENPGP_FINGERPRINT_V4_TAG       0x99 /* Old-format packet tag 6 with 2-octet length */
+#define OPENPGP_KEY_VERSION_4            4
+
+/* OpenPGP EC point format */
+#define OPENPGP_POINT_FORMAT_UNCOMPRESSED 0x04
+#define OPENPGP_POINT_FORMAT_25519        0x40
+
+/* OpenPGP ECDH KDF parameters (RFC 6637, section 8) */
+#define OPENPGP_ECDH_KDF_PARAMS_LEN      0x03 /* 3 bytes follow: version, hash algo, sym algo */
+#define OPENPGP_ECDH_KDF_VERSION_1       0x01
+
+/* OpenPGP Hash Algorithm IDs (RFC 4880, section 9.4) */
+#define OPENPGP_HASH_ALGO_SHA256         0x08
+#define OPENPGP_HASH_ALGO_SHA384         0x09
+#define OPENPGP_HASH_ALGO_SHA512         0x0A
+
+/* OpenPGP Symmetric Key Algorithm IDs (RFC 4880, section 9.2) */
+#define OPENPGP_SYM_ALGO_AES128          0x07
+#define OPENPGP_SYM_ALGO_AES192          0x08
+#define OPENPGP_SYM_ALGO_AES256          0x09
 
 
 /* Maximum length for response buffer when reading pubkey.
