@@ -51,6 +51,13 @@ pkcs15_tlv_record_SOURCES = pkcs15-tlv-record.c
 scconf_SOURCES = scconf.c
 pkcs11_params_SOURCES = pkcs11-params.c
 
+if ENABLE_STATIC
+noinst_PROGRAMS += idprime
+TESTS += idprime
+idprime_SOURCES = idprime.c
+idprime_LDFLAGS = -static
+endif
+
 if ENABLE_ZLIB
 noinst_PROGRAMS += compression
 TESTS += compression
