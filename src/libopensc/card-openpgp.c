@@ -3001,6 +3001,42 @@ pgp_store_creationtime(sc_card_t *card, u8 key_id, time_t *outtime)
 }
 
 
+/*
+ * Internal: length of a value encoded as OpenPGP MPI (RFC 4880, section 3.2):
+ * two bytes of bit count followed by the value without leading zero bytes.
+ */
+static size_t
+pgp_mpi_len(const u8 *data, size_t len)
+{
+	while (len > 0 && *data == 0) {
+		data++;
+		len--;
+	}
+	return 2 + len;
+}
+
+/*
+ * Internal: write a value as OpenPGP MPI and return the position after it.
+ */
+static u8 *
+pgp_put_mpi(u8 *p, const u8 *data, size_t len)
+{
+	size_t bits;
+	u8 c;
+
+	while (len > 0 && *data == 0) {
+		data++;
+		len--;
+	}
+	bits = len * 8;
+	if (len > 0)
+		for (c = data[0]; !(c & 0x80); c <<= 1)
+			bits--;
+	ushort2bebytes(p, (unsigned short)bits);
+	memcpy(p + 2, data, len);
+	return p + 2 + len;
+}
+
 /**
  * Internal: calculate and store PGP fingerprints.
  * Reference: GnuPG, app-openpgp.c.
@@ -3018,8 +3054,11 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 	pgp_blob_t *fpseq_blob = NULL;
 	u8 *newdata = NULL;
 	int r;
-	u8 *oidv = NULL;
-	size_t oidv_len = 0;
+	u8 *oid = NULL;
+	size_t oid_len = 0;
+	u8 *ecpoint = NULL;
+	size_t ecpoint_len = 0;
+	size_t field_length = 0;
 
 	LOG_FUNC_CALLED(card->ctx);
 
@@ -3041,27 +3080,64 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 		pk_packet_len =   1   /* version number */
 				+ 4   /* creation time */
 				+ 1   /* algorithm */
-				+ 2   /* algorithm-specific fields: RSA modulus+exponent */
-				+ (BYTES4BITS(key_info->u.rsa.modulus_len))
-				+ 2
-				+ (BYTES4BITS(key_info->u.rsa.exponent_len));
+				+ pgp_mpi_len(key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len))
+				+ pgp_mpi_len(key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len));
 
 	}
 	/* ECC */
 	else if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH || /* also includes XEDDSA */
 			key_info->algorithm == SC_OPENPGP_KEYALGO_ECDSA ||
 			key_info->algorithm == SC_OPENPGP_KEYALGO_EDDSA) {
+		const struct sc_object_id *scoid = &key_info->u.ec.oid;
+		int is_25519 = 0;
+		unsigned int i;
+
 		if (key_info->u.ec.ecpointQ == NULL || (key_info->u.ec.ecpointQ_len) == 0) {
 			sc_log(card->ctx, "Error: ecpoint required!");
 			r = SC_ERROR_INVALID_ARGUMENTS;
 			goto err;
 		}
 
-		/* TODO check if we need OID conversion similar as in `pgp_update_new_algo_attr()` */
-		if (SC_SUCCESS == sc_asn1_encode_object_id(&oidv, &oidv_len, &key_info->u.ec.oidv)) {
-			key_info->u.ec.oidv_len = oidv_len;
+		/* OpenPGP uses the pre RFC8410 OIDs for Curve25519 and Ed25519,
+		 * same as in pgp_update_new_algo_attr() */
+		for (i = 0; ec_curves_alt[i].size > 0; i++) {
+			if (sc_compare_oid(scoid, &ec_curves_alt[i].oid_alt)
+					|| sc_compare_oid(scoid, &ec_curves_alt[i].oid)) {
+				scoid = &ec_curves_alt[i].oid;
+				is_25519 = 1;
+				break;
+			}
+		}
+
+		/* OID content bytes, without tag and length (RFC 6637, section 9) */
+		r = sc_asn1_encode_object_id(&oid, &oid_len, scoid);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Invalid EC OID");
+		if (oid_len == 0 || oid_len > 254) {
+			r = SC_ERROR_INVALID_ARGUMENTS;
+			LOG_TEST_GOTO_ERR(card->ctx, r, "Invalid EC OID length");
+		}
+
+		if (is_25519 && key_info->u.ec.ecpointQ_len == 32) {
+			/* native Curve25519/Ed25519 point gets 0x40 prefix in OpenPGP */
+			ecpoint_len = key_info->u.ec.ecpointQ_len + 1;
+			ecpoint = malloc(ecpoint_len);
+			if (ecpoint == NULL) {
+				r = SC_ERROR_NOT_ENOUGH_MEMORY;
+				goto err;
+			}
+			ecpoint[0] = 0x40;
+			memcpy(ecpoint + 1, key_info->u.ec.ecpointQ, key_info->u.ec.ecpointQ_len);
+			field_length = 255;
 		} else {
-			key_info->u.ec.oidv_len = 0;
+			ecpoint_len = key_info->u.ec.ecpointQ_len;
+			ecpoint = malloc(ecpoint_len);
+			if (ecpoint == NULL) {
+				r = SC_ERROR_NOT_ENOUGH_MEMORY;
+				goto err;
+			}
+			memcpy(ecpoint, key_info->u.ec.ecpointQ, ecpoint_len);
+			/* uncompressed point 04 || X || Y */
+			field_length = is_25519 ? 255 : (ecpoint_len - 1) / 2 * 8;
 		}
 
 		/* https://tools.ietf.org/html/rfc4880  page 41, 72
@@ -3070,8 +3146,8 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 				+ 4			       /* creation time */
 				+ 1			       /* algorithm */
 				+ 1			       /* oid len */
-				+ key_info->u.ec.oidv_len      /* oid */
-				+ key_info->u.ec.ecpointQ_len; /* ecpoint */
+				+ oid_len		       /* oid */
+				+ pgp_mpi_len(ecpoint, ecpoint_len); /* ecpoint */
 
 		/* KDF parameters for ECDH */
 		if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH) {
@@ -3105,54 +3181,38 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 
 	/* RSA */
 	if (key_info->algorithm == SC_OPENPGP_KEYALGO_RSA) {
-		unsigned short bytes_length = 0;
-
 		*p = 1; /* Algorithm ID, RSA */
 		p += 1;
-
-		/* Modulus */
-		bytes_length = BYTES4BITS(key_info->u.rsa.modulus_len);
-		ushort2bebytes(p, (unsigned short)key_info->u.rsa.modulus_len);
-		p += 2;
-		memcpy(p, key_info->u.rsa.modulus, bytes_length);
-		p += bytes_length;
-
-		/* Exponent */
-		bytes_length = BYTES4BITS(key_info->u.rsa.exponent_len);
-		ushort2bebytes(p, (unsigned short)key_info->u.rsa.exponent_len);
-		p += 2;
-		memcpy(p, key_info->u.rsa.exponent, bytes_length);
+		p = pgp_put_mpi(p, key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len));
+		p = pgp_put_mpi(p, key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len));
 	}
 	/* ECC */
 	else if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH || /* includes XEDDSA */
 			key_info->algorithm == SC_OPENPGP_KEYALGO_ECDSA ||
 			key_info->algorithm == SC_OPENPGP_KEYALGO_EDDSA) {
 		/* Algorithm ID, see https://tools.ietf.org/html/rfc6637#section-5 */
-		*p = key_info->algorithm + 6;
+		*p = key_info->algorithm;
 		p += 1;
-		*p = oidv_len;
+		*p = (u8)oid_len;
 		p += 1;
-		if (oidv != NULL) {
-			memcpy(p, oidv, oidv_len);
-			p += oidv_len;
-		}
-		memcpy(p, key_info->u.ec.ecpointQ, key_info->u.ec.ecpointQ_len);
+		memcpy(p, oid, oid_len);
+		p += oid_len;
+		p = pgp_put_mpi(p, ecpoint, ecpoint_len);
 
 		/* KDF parameters for ECDH */
 		if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH) {
 			/* https://tools.ietf.org/html/rfc6637#section-8
 			 * This is copied from GnuPG's ecdh_params() function in app-openpgp.c */
-			p += BYTES4BITS(key_info->u.ec.ecpointQ_len);
 			*p = 0x03; /* number of bytes following */
 			p += 1;
 			*p = 0x01; /* version of this format */
 			p += 1;
-			if (key_info->u.ec.key_length <= 256) { /* ec bit size <= 256 */
+			if (field_length <= 256) { /* ec bit size <= 256 */
 				*p = 0x08;	/* KDF algo */
 				*(p+1) = 0x07;	/* KEK algo */
-			} else if (key_info->u.ec.key_length <= 384) { /* ec bit size <= 384 */
+			} else if (field_length <= 384) { /* ec bit size <= 384 */
 				*p = 0x09;	/* KDF algo */
-				*(p+1) = 0x08;	/* KEK algo */
+				*(p+1) = 0x09;	/* KEK algo */
 			} else {		/* ec bit size = 512 or 521*/
 				*p = 0x0a;	/* KDF algo */
 				*(p+1) = 0x09;	/* KEK algo */
@@ -3160,7 +3220,6 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 		}
 	} else {
 		r = SC_ERROR_NOT_SUPPORTED;
-		goto err;
 	}
 
 	p = NULL;
@@ -3203,7 +3262,8 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 err:
 	free(fp_buffer);
 	free(newdata);
-	free(oidv);
+	free(oid);
+	free(ecpoint);
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
