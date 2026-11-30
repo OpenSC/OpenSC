@@ -440,7 +440,7 @@ static const char *option_help[] = {
 		"Test hotplug capabilities (C_GetSlotList + C_WaitForSlotEvent)",
 		"Test Mozilla-like key pair gen and cert req, <arg>=certfile",
 		"Verbose operation. (Set OPENSC_DEBUG to enable OpenSC specific debugging)",
-		"Set the CKA_PRIVATE attribute (object is only viewable after a login). Without it, a secret key gets the token's default",
+		"Set the CKA_PRIVATE attribute (object is only viewable after a login)",
 		"Set the CKA_PRIVATE attribute of a secret key to false (object is viewable without a login)",
 		"Set the CKA_SENSITIVE attribute (object cannot be revealed in plaintext)",
 		"Set the CKA_EXTRACTABLE attribute (object can be extracted)",
