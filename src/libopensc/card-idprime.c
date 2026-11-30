@@ -419,7 +419,8 @@ done:
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
-static const idprime_keyref_t *idprime_840_user_keyref(const list_t *keyrefmap, uint8_t index)
+static const idprime_keyref_t *
+idprime_840_user_keyref(const list_t *keyrefmap, uint8_t index)
 {
 	const idprime_keyref_t *match = NULL;
 	unsigned int count = list_size(keyrefmap);
@@ -479,12 +480,11 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 			sc_dump_hex(new_object.df, sizeof(new_object.df)), new_object.length);
 		/* In minidriver, mscp/kxcNN and mscp/kscNN list certificates. */
 		const int exchange_cert = memcmp(&start[4], "kxc", 3) == 0;
-		if ((exchange_cert || memcmp(&start[4], "ksc", 3) == 0)
-			&& (memcmp(&start[12], "mscp", 5) == 0)) {
+		if ((exchange_cert || memcmp(&start[4], "ksc", 3) == 0) && (memcmp(&start[12], "mscp", 5) == 0)) {
 			uint8_t cert_id = 0;
 			idprime_container_t *container = NULL;
 			const int decimal_index = start[7] >= '0' && start[7] <= '9' &&
-				start[8] >= '0' && start[8] <= '9';
+						  start[8] >= '0' && start[8] <= '9';
 
 			if (decimal_index) {
 				cert_id = (start[7] - '0') * 10 + start[8] - '0';
@@ -539,33 +539,33 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 					new_object.pin_index = keyref->pin_index;
 					break;
 				}
-			case SC_CARD_TYPE_IDPRIME_840: {
-				/*
-				 * Keep the legacy calculation for cards without file 0005.
-				 * On the tested MD 840, it chose 0xF8 for kxc01 and
-				 * signing failed. File 0005 gives 0xF6, which signed
-				 * successfully. Require a usable entry if the file exists.
-				 */
-				if (priv->keyrefmap_status == SC_ERROR_FILE_NOT_FOUND) {
-					new_object.key_reference = 0xf7 + cert_id;
-					break;
-				}
-				/* Require a decimal suffix so kxc0f cannot alias index 0. */
-				if (priv->keyrefmap_status == SC_SUCCESS && decimal_index) {
-					const idprime_keyref_t *keyref =
-						idprime_840_user_keyref(&priv->keyrefmap, cert_id);
-					if (keyref) {
-						new_object.key_reference = keyref->key_reference;
-						new_object.pin_index = keyref->pin_index;
+				case SC_CARD_TYPE_IDPRIME_840: {
+					/*
+					 * Keep the legacy calculation for cards without file 0005.
+					 * On the tested MD 840, it chose 0xF8 for kxc01 and
+					 * signing failed. File 0005 gives 0xF6, which signed
+					 * successfully. Require a usable entry if the file exists.
+					 */
+					if (priv->keyrefmap_status == SC_ERROR_FILE_NOT_FOUND) {
+						new_object.key_reference = 0xf7 + cert_id;
 						break;
 					}
+					/* Require a decimal suffix so kxc0f cannot alias index 0. */
+					if (priv->keyrefmap_status == SC_SUCCESS && decimal_index) {
+						const idprime_keyref_t *keyref =
+								idprime_840_user_keyref(&priv->keyrefmap, cert_id);
+						if (keyref) {
+							new_object.key_reference = keyref->key_reference;
+							new_object.pin_index = keyref->pin_index;
+							break;
+						}
+					}
+					sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
+							"No usable MD 840 key reference for certificate with fd=%d",
+							new_object.fd);
+					idprime_add_object_to_list(&priv->pki_list, &new_object);
+					continue;
 				}
-				sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
-						"No usable MD 840 key reference for certificate with fd=%d",
-						new_object.fd);
-				idprime_add_object_to_list(&priv->pki_list, &new_object);
-				continue;
-			}
 			default:
 				new_object.key_reference = 0x56 + cert_id;
 				break;
