@@ -1590,11 +1590,10 @@ sc_pkcs15init_generate_key(struct sc_pkcs15_card *p15card, struct sc_profile *pr
 	if (keygen_args->prkey_args.id.len)   {
 		caller_supplied_id = 1;
 
-		/* Make sure that private key's ID is the unique inside the PKCS#15 application */
+		/* Check whether the private key's ID is already used inside the PKCS#15 application */
 		r = sc_pkcs15_find_prkey_by_id(p15card, &keygen_args->prkey_args.id, NULL);
-		if (!r) {
-			r = SC_ERROR_NON_UNIQUE_ID;
-			LOG_TEST_GOTO_ERR(ctx, r, "Non unique ID of the private key object");
+		if (!r) {			
+			sc_log(ctx, "Warning: The ID of the private key object is not unique");
 		}
 		else if (r != SC_ERROR_OBJECT_NOT_FOUND) {
 			LOG_TEST_GOTO_ERR(ctx, r, "Find private key error");
@@ -1726,10 +1725,10 @@ sc_pkcs15init_generate_secret_key(struct sc_pkcs15_card *p15card, struct sc_prof
 		LOG_TEST_RET(ctx, SC_ERROR_NOT_SUPPORTED, "Key generation not supported");
 
 	if (skey_args->id.len)   {
-		/* Make sure that secret key's ID is the unique inside the PKCS#15 application */
+		/* Check whether the secret key's ID is unique inside the PKCS#15 application */
 		r = sc_pkcs15_find_skey_by_id(p15card, &skey_args->id, NULL);
 		if (!r)
-			LOG_TEST_RET(ctx, SC_ERROR_NON_UNIQUE_ID, "Non unique ID of the private key object");
+			sc_log(ctx, "Warning: The ID of the secret key object is not unique");
 		else if (r != SC_ERROR_OBJECT_NOT_FOUND)
 			LOG_TEST_RET(ctx, r, "Find private key error");
 	}
@@ -1816,11 +1815,10 @@ sc_pkcs15init_store_private_key(struct sc_pkcs15_card *p15card, struct sc_profil
 			&keyargs->id, &keyargs->key);
 	LOG_TEST_GOTO_ERR(ctx, r, "Get intrinsic ID error");
 
-	/* Make sure that private key's ID is the unique inside the PKCS#15 application */
+	/* Check whether the private key's ID is unique inside the PKCS#15 application */
 	r = sc_pkcs15_find_prkey_by_id(p15card, &keyargs->id, NULL);
 	if (!r) {
-		r = SC_ERROR_NON_UNIQUE_ID;
-		LOG_TEST_GOTO_ERR(ctx, r, "Non unique ID of the private key object");
+		sc_log(ctx, "Warning: The ID of the private key object is not unique");
 	} else if (r != SC_ERROR_OBJECT_NOT_FOUND)
 		LOG_TEST_GOTO_ERR(ctx, r, "Find private key error");
 
@@ -2057,11 +2055,10 @@ sc_pkcs15init_store_public_key(struct sc_pkcs15_card *p15card, struct sc_profile
 	r = select_id(p15card, SC_PKCS15_TYPE_PUBKEY, &keyargs->id);
 	LOG_TEST_GOTO_ERR(ctx, r, "Failed to select public key object ID");
 
-	/* Make sure that private key's ID is the unique inside the PKCS#15 application */
+	/* Check whether the public key's ID is unique inside the PKCS#15 application */
 	r = sc_pkcs15_find_pubkey_by_id(p15card, &keyargs->id, NULL);
 	if (!r) {
-		r = SC_ERROR_NON_UNIQUE_ID;
-		LOG_TEST_GOTO_ERR(ctx, r, "Non unique ID of the public key object");
+		sc_log(ctx, "Warning: The ID of the public key object is not unique");
 	} else if (r != SC_ERROR_OBJECT_NOT_FOUND)  {
 		LOG_TEST_GOTO_ERR(ctx, r, "Find public key error");
 	}
@@ -2141,10 +2138,10 @@ sc_pkcs15init_store_secret_key(struct sc_pkcs15_card *p15card, struct sc_profile
 	}
 #endif
 
-	/* Make sure that secret key's ID is the unique inside the PKCS#15 application */
+	/* Check whether the secret key's ID is unique inside the PKCS#15 application */
 	r = sc_pkcs15_find_skey_by_id(p15card, &keyargs->id, NULL);
 	if (!r)
-		LOG_TEST_RET(ctx, SC_ERROR_NON_UNIQUE_ID, "Non unique ID of the secret key object");
+		sc_log(ctx, "Warning: The ID of the secret key object is not unique");
 	else if (r != SC_ERROR_OBJECT_NOT_FOUND)
 		LOG_TEST_RET(ctx, r, "Find secret key error");
 
@@ -3024,7 +3021,7 @@ select_id(struct sc_pkcs15_card *p15card, int type, struct sc_pkcs15_id *id)
 		if (r == SC_ERROR_OBJECT_NOT_FOUND)
 			r = 0;
 		else if (!r)
-			r = SC_ERROR_NON_UNIQUE_ID;
+			sc_log(ctx, "Warning: The object ID is not unique");
 
 		LOG_FUNC_RETURN(ctx, r);
 	}
