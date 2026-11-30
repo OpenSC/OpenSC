@@ -204,7 +204,7 @@ _iasecc_parse_df(struct sc_pkcs15_card *p15card, struct sc_pkcs15_df *df)
 
 		if (!strcmp(dobjs[ii]->label, IASECC_GEMALTO_MD_DEFAULT_CONT_LABEL))   {
 			rv = sc_pkcs15_read_data_object(p15card, (struct sc_pkcs15_data_info *)dobjs[ii]->data, private_obj, &default_guid);
-			LOG_TEST_RET(ctx, rv, "Failed to read 'default container' DATA object data");
+			LOG_TEST_GOTO_ERR(ctx, rv, "Failed to read 'default container' DATA object data");
 			break;
 		}
 	}
@@ -225,9 +225,10 @@ _iasecc_parse_df(struct sc_pkcs15_card *p15card, struct sc_pkcs15_df *df)
 					default_cont = 1;
 
 		rv = _iasecc_md_update_keyinfo(p15card, dobjs[ii], default_cont);
-		LOG_TEST_RET(ctx, rv, "Cannot update key MD info");
+		LOG_TEST_GOTO_ERR(ctx, rv, "Cannot update key MD info");
 	}
 
+err:
 	sc_pkcs15_free_data_object(default_guid);
 
 	LOG_FUNC_RETURN(ctx, rv);
