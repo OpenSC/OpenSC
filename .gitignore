@@ -123,6 +123,7 @@ src/tests/base64
 src/tests/lottery
 src/tests/p15dump
 src/tests/pintest
+src/tests/pkcs11_uri_dump
 src/tests/prngtest
 src/tests/p11test/p11test
 
@@ -136,7 +137,9 @@ src/tests/unittests/cachedir
 src/tests/unittests/chipdocit
 src/tests/unittests/compression
 src/tests/unittests/openpgp-tool
+src/tests/unittests/pkcs11-params
 src/tests/unittests/pkcs15filter
+src/tests/unittests/pkcs15-tlv-record
 src/tests/unittests/parse_pkcs11_uri
 src/tests/unittests/simpletlv
 src/tests/unittests/strip_pkcs1_2_padding
@@ -145,6 +148,7 @@ src/tests/unittests/check_macro_reference_loop
 src/tests/unittests/decode_ecdsa_signature
 src/tests/unittests/hextobin
 src/tests/unittests/scconf
+
 
 src/tests/fuzzing/fuzz_asn1_print
 src/tests/fuzzing/fuzz_asn1_sig_value
