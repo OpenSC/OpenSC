@@ -115,6 +115,25 @@ static pgp_ec_curves_alt_t ec_curves_alt[] = {
 		{{{-1}},				  {{-1}},		  0  }	/* This entry must not be touched. */
 };
 
+/*
+ * Internal: find alternative curve entry for Curve25519 or Ed25519.
+ * Matches either the RFC 8410 OID or the pre-RFC 8410 OID.
+ */
+static pgp_ec_curves_alt_t *
+pgp_find_alt_curve(const struct sc_object_id *oid)
+{
+	size_t i;
+
+	if (!oid)
+		return NULL;
+
+	for (i = 0; ec_curves_alt[i].size > 0; i++) {
+		if (sc_compare_oid(oid, &ec_curves_alt[i].oid_alt) ||
+		    sc_compare_oid(oid, &ec_curves_alt[i].oid))
+			return &ec_curves_alt[i];
+	}
+	return NULL;
+}
 #endif /* ENABLE_OPENSSL */
 
 static pgp_ec_curves_t *ec_curves_openpgp = ec_curves_openpgp34 + 4;
@@ -2885,18 +2904,16 @@ pgp_update_new_algo_attr(sc_card_t *card, sc_cardctl_openpgp_key_gen_store_info_
 			unsigned char *aoid = NULL; /* ASN1 */
 			size_t aoid_len;
 			struct sc_object_id *scoid = NULL;
+			pgp_ec_curves_alt_t *curve = NULL;
 
 			scoid = &key_info->u.ec.oid;
 			/*
 			 * Current OpenPGP cards use pre RFC8410 OIDs for ECDH and EdDSA
 			 * so convert to older versions of the OIDs.
 			 */
-			for (i = 0; ec_curves_alt[i].size > 0; i++) {
-				if (sc_compare_oid(scoid, &ec_curves_alt[i].oid_alt)) {
-					scoid = &ec_curves_alt[i].oid;
-					break;
-				}
-			}
+			curve = pgp_find_alt_curve(scoid);
+			if (curve)
+				scoid = &curve->oid;
 
 			r = sc_encode_oid(card->ctx, scoid, &aoid, &aoid_len);
 			LOG_TEST_RET(card->ctx, r, "invalid ec oid");
@@ -3115,7 +3132,7 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 			key_info->algorithm == SC_OPENPGP_KEYALGO_EDDSA) {
 		const struct sc_object_id *scoid = &key_info->u.ec.oid;
 		int is_25519 = 0;
-		unsigned int i;
+		pgp_ec_curves_alt_t *curve = NULL;
 		size_t ecp_len = 0;
 
 		if (key_info->u.ec.ecpointQ == NULL || (key_info->u.ec.ecpointQ_len) == 0) {
@@ -3126,12 +3143,10 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 
 		/* OpenPGP uses the pre RFC8410 OIDs for Curve25519 and Ed25519,
 		 * same as in pgp_update_new_algo_attr() */
-		for (i = 0; ec_curves_alt[i].size > 0; i++) {
-			if (sc_compare_oid(scoid, &ec_curves_alt[i].oid_alt) || sc_compare_oid(scoid, &ec_curves_alt[i].oid)) {
-				scoid = &ec_curves_alt[i].oid;
-				is_25519 = 1;
-				break;
-			}
+		curve = pgp_find_alt_curve(scoid);
+		if (curve) {
+			scoid = &curve->oid;
+			is_25519 = 1;
 		}
 
 		/* OID content bytes, without tag and length (RFC 6637, section 9) */
