@@ -1935,6 +1935,9 @@ epass2003_select_fid_(struct sc_card *card, sc_path_t * in_path, sc_file_t ** fi
 	size_t pathlen;
 	sc_file_t *file = NULL;
 
+	if (!in_path || in_path->len > sizeof(pathbuf))
+		return SC_ERROR_INVALID_ARGUMENTS;
+
 	r = epass2003_hook_path(in_path, 1);
 	LOG_TEST_RET(card->ctx, r, "Can not hook path");
 
@@ -2089,8 +2092,10 @@ epass2003_select_aid(struct sc_card *card, const sc_path_t * in_path, sc_file_t 
 	r = iso_ops->select_file(card, in_path, file_out);
 	LOG_TEST_RET(card->ctx, r, "APDU transmit failed");
 
-	if (file_out) {
+	if (file_out && *file_out) {
 		sc_file_t *file = *file_out;
+		if (in_path->len > sizeof(file->name))
+			LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
 
 		file->type = SC_FILE_TYPE_DF;
 		file->ef_structure = SC_FILE_EF_UNKNOWN;
@@ -3461,6 +3466,7 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data)
 
 	internal_sanitize_pin_info(&data->pin1, 0);
 	internal_sanitize_pin_info(&data->pin2, 1);
+	data->pin1.tries_left = -1;
 	data->flags |= SC_PIN_CMD_NEED_PADDING;
 	kid = data->pin_reference;
 
@@ -3486,6 +3492,9 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data)
 	if (data->cmd == SC_PIN_CMD_UNBLOCK) {
 		r = external_key_auth(card, (kid + 1), (unsigned char *)data->pin1.data,
 				data->pin1.len);
+		if (r == SC_ERROR_PIN_CODE_INCORRECT &&
+				get_external_key_retries(card, 0x80 | (kid + 1), &retries) == SC_SUCCESS)
+			data->pin1.tries_left = retries;
 		LOG_TEST_RET(card->ctx, r, "verify unblock pin failed");
 
 		if (data->pin2.data && data->pin2.len > 0) {
@@ -3499,6 +3508,9 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data)
 
 		r = external_key_auth(card, kid, (unsigned char *)data->pin1.data,
 				data->pin1.len);
+		if (r == SC_ERROR_PIN_CODE_INCORRECT &&
+				get_external_key_retries(card, 0x80 | kid, &retries) == SC_SUCCESS)
+			data->pin1.tries_left = retries;
 		LOG_TEST_RET(card->ctx, r, "verify pin failed");
 
 		r = update_secret_key(card, 0x04, kid, data->pin2.data,
@@ -3507,6 +3519,9 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data)
 	} else {
 		r = external_key_auth(card, kid, (unsigned char *)data->pin1.data,
 				data->pin1.len);
+		if (r == SC_ERROR_PIN_CODE_INCORRECT &&
+				get_external_key_retries(card, 0x80 | kid, &retries) == SC_SUCCESS)
+			data->pin1.tries_left = retries;
 		LOG_TEST_RET(card->ctx, r, "verify pin failed");
 
 		r = get_external_key_retries(card, 0x80 | kid, &retries);
