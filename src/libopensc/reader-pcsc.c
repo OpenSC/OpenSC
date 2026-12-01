@@ -713,10 +713,9 @@ static int pcsc_disconnect(sc_reader_t * reader)
 	if (!priv->gpriv->cardmod && !(reader->ctx->flags & SC_CTX_FLAG_TERMINATE)) {
 		LONG rv = priv->gpriv->SCardDisconnect(priv->pcsc_card, priv->gpriv->disconnect_action);
 		PCSC_TRACE(reader, "SCardDisconnect returned", rv);
-		if (rv == SCARD_S_SUCCESS) {
-			// Card was successfully disconnected, reset the card handle
-			priv->pcsc_card = 0;
-		}
+		/* The handle is unusable afterwards even if disconnecting failed,
+		 * e.g. with SCARD_E_INVALID_HANDLE after the reader was reattached. */
+		priv->pcsc_card = 0;
 	}
 	reader->flags &= SC_READER_REMOVED;
 	return SC_SUCCESS;
