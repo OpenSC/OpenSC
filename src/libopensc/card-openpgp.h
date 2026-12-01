@@ -251,4 +251,6 @@ struct pgp_priv_data {
 
 #define BCD2UCHAR(x) (((((x) & 0xF0) >> 4) * 10) + ((x) & 0x0F))
 
+int pgp_mpi_encode(const u8 *be_bin, size_t be_bin_len, u8 **out, size_t *outsize);
+
 #endif

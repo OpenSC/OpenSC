@@ -3006,48 +3006,54 @@ pgp_store_creationtime(sc_card_t *card, u8 key_id, time_t *outtime)
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
-/*
- * Internal: length of a value encoded as OpenPGP MPI (RFC 4880, section 3.2):
+/**
+ * Encode a big-endian binary value as OpenPGP MPI (RFC 4880, section 3.2):
  * two bytes of bit count followed by the value without leading zero bytes.
+ * If out is NULL, only outsize may be written.
  */
-static size_t
-pgp_mpi_len(const u8 *data, size_t len)
+int
+pgp_mpi_encode(const u8 *be_bin, size_t be_bin_len, u8 **out, size_t *outsize)
 {
-	if (!data || len == 0)
-		return 2;
-
-	while (len > 0 && *data == 0) {
-		data++;
-		len--;
-	}
-	return 2 + len;
-}
-
-/*
- * Internal: write a value as OpenPGP MPI and return the position after it.
- */
-static u8 *
-pgp_put_mpi(u8 *p, const u8 *data, size_t len)
-{
-	size_t bits;
+	size_t bits = 0;
+	size_t len;
 	u8 c;
 
-	if (!data || len == 0) {
-		ushort2bebytes(p, 0);
-		return p + 2;
+	if (!out && !outsize)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	if (be_bin == NULL && be_bin_len > 0)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	while (be_bin_len > 0 && *be_bin == 0) {
+		be_bin++;
+		be_bin_len--;
 	}
 
-	while (len > 0 && *data == 0) {
-		data++;
-		len--;
-	}
-	bits = len * 8;
-	if (len > 0)
-		for (c = data[0]; !(c & 0x80); c <<= 1)
+	if (be_bin_len > 0) {
+		bits = be_bin_len * 8;
+		for (c = be_bin[0]; !(c & 0x80); c <<= 1)
 			bits--;
-	ushort2bebytes(p, (unsigned short)bits);
-	memcpy(p + 2, data, len);
-	return p + 2 + len;
+	}
+
+	if (bits > 0xFFFF)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	len = 2 + be_bin_len;
+
+	if (outsize != NULL)
+		*outsize = len;
+
+	if (out != NULL) {
+		u8 *p = *out;
+
+		if (p == NULL && !(p = *out = malloc(len)))
+			return SC_ERROR_OUT_OF_MEMORY;
+		ushort2bebytes(p, (unsigned short)bits);
+		if (be_bin_len > 0)
+			memcpy(p + 2, be_bin, be_bin_len);
+	}
+
+	return SC_SUCCESS;
 }
 
 /**
@@ -3072,12 +3078,14 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 	u8 *ecpoint = NULL;
 	size_t ecpoint_len = 0;
 	size_t field_length = 0;
+	size_t mpi_len = 0;
 
 	LOG_FUNC_CALLED(card->ctx);
 
 	/* constructing public-key packet length */
 	/* RSA */
 	if (key_info->algorithm == SC_OPENPGP_KEYALGO_RSA) {
+		size_t m_len = 0, e_len = 0;
 
 		if (key_info->u.rsa.modulus == NULL
 			|| key_info->u.rsa.exponent == NULL
@@ -3089,11 +3097,16 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 			goto err;
 		}
 
+		r = pgp_mpi_encode(key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len), NULL, &m_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA modulus MPI");
+		r = pgp_mpi_encode(key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len), NULL, &e_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA exponent MPI");
+
 		/* https://tools.ietf.org/html/rfc4880  page 41, 72 */
 		pk_packet_len = 1   /* version number */
 				+ 4 /* creation time */
 				+ 1 /* algorithm */
-				+ pgp_mpi_len(key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len)) + pgp_mpi_len(key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len));
+				+ m_len + e_len;
 
 	}
 	/* ECC */
@@ -3103,6 +3116,7 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 		const struct sc_object_id *scoid = &key_info->u.ec.oid;
 		int is_25519 = 0;
 		unsigned int i;
+		size_t ecp_len = 0;
 
 		if (key_info->u.ec.ecpointQ == NULL || (key_info->u.ec.ecpointQ_len) == 0) {
 			sc_log(card->ctx, "Error: ecpoint required!");
@@ -3151,14 +3165,17 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 			field_length = is_25519 ? 255 : (ecpoint_len - 1) / 2 * 8;
 		}
 
+		r = pgp_mpi_encode(ecpoint, ecpoint_len, NULL, &ecp_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode EC point MPI");
+
 		/* https://tools.ietf.org/html/rfc4880  page 41, 72
 		 * and https://tools.ietf.org/html/rfc6637 section 9 (page 8 and 9) */
-		pk_packet_len = 1				     /* version number */
-				+ 4				     /* creation time */
-				+ 1				     /* algorithm */
-				+ 1				     /* oid len */
-				+ oid_len			     /* oid */
-				+ pgp_mpi_len(ecpoint, ecpoint_len); /* ecpoint */
+		pk_packet_len = 1	   /* version number */
+				+ 4	   /* creation time */
+				+ 1	   /* algorithm */
+				+ 1	   /* oid len */
+				+ oid_len  /* oid */
+				+ ecp_len; /* ecpoint */
 
 		/* KDF parameters for ECDH */
 		if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH) {
@@ -3193,8 +3210,12 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 	/* RSA */
 	if (key_info->algorithm == SC_OPENPGP_KEYALGO_RSA) {
 		*p++ = SC_OPENPGP_KEYALGO_RSA; /* Algorithm ID, RSA */
-		p = pgp_put_mpi(p, key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len));
-		p = pgp_put_mpi(p, key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len));
+		r = pgp_mpi_encode(key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len), &p, &mpi_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA modulus MPI");
+		p += mpi_len;
+		r = pgp_mpi_encode(key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len), &p, &mpi_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA exponent MPI");
+		p += mpi_len;
 	}
 	/* ECC */
 	else if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH || /* includes XEDDSA */
@@ -3205,7 +3226,9 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 		*p++ = (u8)oid_len;
 		memcpy(p, oid, oid_len);
 		p += oid_len;
-		p = pgp_put_mpi(p, ecpoint, ecpoint_len);
+		r = pgp_mpi_encode(ecpoint, ecpoint_len, &p, &mpi_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode EC point MPI");
+		p += mpi_len;
 
 		/* KDF parameters for ECDH */
 		if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH) {
