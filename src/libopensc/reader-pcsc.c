@@ -1853,6 +1853,14 @@ static int pcsc_wait_for_event(sc_context_t *ctx, unsigned int event_mask, sc_re
 						*event |= SC_EVENT_CARD_REMOVED;
 					}
 
+					/* Requires pcsc-lite 1.6.5+ to function properly */
+					if ((prev_state & SCARD_STATE_PRESENT) && (state & SCARD_STATE_PRESENT)
+							&& (state & 0xFFFF0000) != (prev_state & 0xFFFF0000)) {
+						sc_log(ctx, "card swapped event");
+						*event |= SC_EVENT_CARD_REMOVED;
+						*event |= SC_EVENT_CARD_INSERTED;
+					}
+
 					if ((state & SCARD_STATE_UNKNOWN) && !(prev_state & SCARD_STATE_UNKNOWN)) {
 						sc_log(ctx, "reader detached event");
 						*event |= SC_EVENT_READER_DETACHED;
