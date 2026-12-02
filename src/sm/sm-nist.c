@@ -263,7 +263,7 @@ Q2OS(int fsize, u8 *Q, size_t Qlen, u8 *OS, size_t *OSlen)
 
 	i = (Qlen - 1) / 2;
 
-	if (!OS || !OSlen || *OSlen < f * 2 || !Q || i > f)
+	if (Qlen % 2 != 1 || !OS || *OSlen < f * 2 || !Q || *Q != 0x04 || i > f)
 		return SC_ERROR_INTERNAL;
 
 	memset(OS, 0, f * 2);
@@ -271,7 +271,7 @@ Q2OS(int fsize, u8 *Q, size_t Qlen, u8 *OS, size_t *OSlen)
 	 * In UNCOMPRESSED FORMAT, x and Y must be same length, to tell when
 	 * one ends and the other starts */
 	memcpy(OS + f - i, Q + 1, i);
-	memcpy(OS + 2 * f - i, Q + f + 1, i);
+	memcpy(OS + 2 * f - i, Q + 1 + i, i);
 	*OSlen = f * 2;
 	return 0;
 }
