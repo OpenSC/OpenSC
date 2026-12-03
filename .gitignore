@@ -136,6 +136,8 @@ src/tests/unittests/base64
 src/tests/unittests/cachedir
 src/tests/unittests/chipdocit
 src/tests/unittests/compression
+src/tests/unittests/epki
+src/tests/unittests/epki-lifecycle
 src/tests/unittests/openpgp-tool
 src/tests/unittests/pkcs11-params
 src/tests/unittests/pkcs15filter
