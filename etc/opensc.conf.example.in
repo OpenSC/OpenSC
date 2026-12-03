@@ -213,6 +213,10 @@ app default {
 		# confirm - confirm an available CAN, or enter another one
 		# can_prompt = always;
 		#
+		# Dialogs require an available pinentry program.
+		# Applications may initialise the card while discovering tokens
+		# or certificates, so a CAN dialog may appear before signing.
+		#
 		# Existing CAN sources remain supported. A nonempty EDO_CAN
 		# environment variable takes precedence over "can".
 		# To use these sources without a dialog, set can_prompt = never.
@@ -224,6 +228,10 @@ app default {
 		# no  - do not offer to save an entered CAN (default)
 		# ask - after successful PACE, offer to save an entered CAN
 		# can_save = no;
+		#
+		# To reuse a saved CAN and offer to save a manually entered one:
+		# can_prompt = never;
+		# can_save = ask;
 		#
 		# The private store is $HOME/.opensc-edo/can.
 		# Directory permissions: 0700; plaintext file permissions: 0600.
