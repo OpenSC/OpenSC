@@ -5327,8 +5327,8 @@ struct sc_pkcs11_object_ops pkcs15_pubkey_ops = {
 		NULL,			/* derive */
 		NULL,			/* can_do */
 		pkcs15_key_init_params, /* init_params */
-		NULL			/* wrap_key */
-		NULL,	/* decapsulate */
+		NULL,			/* wrap_key */
+		NULL,			/* decapsulate */
 };
 
 /* PKCS#15 Data Object*/

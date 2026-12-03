@@ -762,12 +762,11 @@ CK_RV sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 				}
 				free(signat_tmp);
 			} else {
-				if (signat_len <= UINT_MAX)
+				if (signat_len <= UINT_MAX) {
 					res = EVP_VerifyFinal(md_ctx, signat, (unsigned int)signat_len, pkey);
 				} else {
 					res = -1;
-			} else {
-				res = -1;
+				}
 			}
 
 			EVP_PKEY_free(pkey);
