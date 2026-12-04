@@ -552,6 +552,8 @@ CK_RV C_SetPIN(CK_SESSION_HANDLE hSession,
 		}
 		rv = slot->p11card->framework->change_pin(slot, pOldPin, ulOldLen, pNewPin, ulNewLen);
 	}
+	/* A PIN-change attempt may invalidate saved credentials. */
+	pop_all_login_states(slot);
 	rv = reset_login_state(slot, rv);
 
 out:
