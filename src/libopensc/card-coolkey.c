@@ -1220,12 +1220,21 @@ static int coolkey_read_binary(sc_card_t *card, unsigned int idx,
 
 
 	/* OK we've read the data, now copy the required portion out to the callers buffer */
-	len = MIN(count, priv->obj->length-idx);
-	memcpy(buf, &data[idx], len);
-	r = (int)len;
-	/* cache the data in the object */
-	priv->obj->data=data;
+	/* cache the data in the object before the bounds check, so an out of range offset
+	 * does not throw away what we just read off the card */
+	priv->obj->data = data;
 	data = NULL;
+
+	/* the offset was checked against the length the object list advertised, which the
+	 * applet is free to undercut */
+	if (idx > priv->obj->length) {
+		r = SC_ERROR_FILE_END_REACHED;
+		goto done;
+	}
+	len = MIN(count, priv->obj->length-idx);
+	if (len)
+		memcpy(buf, &priv->obj->data[idx], len);
+	r = (int)len;
 
 done:
 	if (data)
