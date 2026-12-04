@@ -146,8 +146,9 @@ display_basic_details(sc_pkcs15_card_t *p15card)
 int
 input_number(const char *description, size_t min_len, size_t max_len, const char *provided_via_cli, char **number)
 {
-	size_t number_len = 0;
+	size_t buf_len = 0, number_len;
 	size_t i;
+	int r;
 
 	if (!description || !number)
 		return SC_ERROR_INVALID_ARGUMENTS;
@@ -170,11 +171,12 @@ input_number(const char *description, size_t min_len, size_t max_len, const char
 		printf("(%zu..%zu digits): ", min_len, max_len);
 	}
 
-	number_len = util_getpass(number, NULL, stdin);
-
-	if (number_len < min_len || number_len > max_len || !*number) {
+	r = util_getpass(number, &buf_len, stdin);
+	number_len = (size_t)r;
+	if (r < 0 || number_len < min_len || number_len > max_len || !*number) {
 		if (*number) {
-			sc_mem_clear(*number, number_len);
+			if (buf_len > 0)
+				sc_mem_clear(*number, buf_len);
 			free(*number);
 			*number = NULL;
 		}
@@ -183,7 +185,7 @@ input_number(const char *description, size_t min_len, size_t max_len, const char
 
 	for (i = 0; i < number_len; i++) {
 		if ((*number)[i] < '0' || (*number)[i] > '9') {
-			sc_mem_clear(*number, number_len);
+			sc_mem_clear(*number, buf_len);
 			free(*number);
 			*number = NULL;
 			return SC_ERROR_INTERNAL;

@@ -975,7 +975,7 @@ ensure_login(sc_card_t *card, const char *pin)
 
 	r = sc_pin_cmd(card, &data);
 
-	if (pin == NULL && lpin != NULL) {
+	if (pin == NULL) {
 		sc_mem_clear(lpin, strlen(lpin));
 		free(lpin);
 	}
