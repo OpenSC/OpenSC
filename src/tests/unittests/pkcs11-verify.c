@@ -85,11 +85,15 @@ encode_spki(EVP_PKEY *pkey, unsigned char **out, CK_ULONG *out_len)
 	int len, r;
 
 	len = i2d_PUBKEY(pkey, NULL);
+	if (len <= 0)
+		ERR_print_errors_fp(stderr);
 	assert_true(len > 0);
 	*out = malloc((size_t)len);
 	assert_non_null(*out);
 	p = *out;
 	r = i2d_PUBKEY(pkey, &p);
+	if (r != len)
+		ERR_print_errors_fp(stderr);
 	assert_int_equal(r, len);
 	*out_len = (CK_ULONG)len;
 }
