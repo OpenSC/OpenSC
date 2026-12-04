@@ -665,6 +665,18 @@ mgf1_md(CK_RSA_PKCS_MGF_TYPE mgf)
 	}
 }
 
+static int
+evp_verify_final(EVP_MD_CTX *md_ctx, const unsigned char *sigbuf,
+		unsigned int siglen, EVP_PKEY *pkey)
+{
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+	return EVP_VerifyFinal_ex(md_ctx, sigbuf, siglen, pkey,
+			context->ossl3ctx->libctx, NULL);
+#else
+	return EVP_VerifyFinal(md_ctx, sigbuf, siglen, pkey);
+#endif
+}
+
 static CK_RV
 verify_evp_md(EVP_PKEY *pkey, sc_pkcs11_operation_t *md,
 		CK_BYTE_PTR signat, CK_ULONG signat_len)
@@ -689,7 +701,7 @@ verify_evp_md(EVP_PKEY *pkey, sc_pkcs11_operation_t *md,
 		r = sc_asn1_sig_value_rs_to_sequence(NULL, signat,
 				signat_len, &signat_tmp, &signat_len_tmp);
 		if (r == 0 && signat_len_tmp <= UINT_MAX) {
-			res = EVP_VerifyFinal(md_ctx, signat_tmp, (unsigned int)signat_len_tmp, pkey);
+			res = evp_verify_final(md_ctx, signat_tmp, (unsigned int)signat_len_tmp, pkey);
 		} else {
 			sc_log(context, "sc_asn1_sig_value_rs_to_sequence failed r:%d "
 					"or output too long signat_len_tmp:%zu",
@@ -698,7 +710,7 @@ verify_evp_md(EVP_PKEY *pkey, sc_pkcs11_operation_t *md,
 		free(signat_tmp);
 	} else {
 		if (signat_len <= UINT_MAX)
-			res = EVP_VerifyFinal(md_ctx, signat, (unsigned int)signat_len, pkey);
+			res = evp_verify_final(md_ctx, signat, (unsigned int)signat_len, pkey);
 	}
 
 	if (res == 1) {
@@ -818,7 +830,7 @@ verify_eddsa(EVP_PKEY *pkey, CK_BYTE_PTR data, CK_ULONG data_len,
 {
 #if defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448)
 	EVP_MD_CTX *md_ctx = NULL;
-	int res = -1;
+	int pkey_size, r, res = -1;
 
 	sc_log(context, "Trying to verify EdDSA using EVP");
 
@@ -835,13 +847,23 @@ verify_eddsa(EVP_PKEY *pkey, CK_BYTE_PTR data, CK_ULONG data_len,
 		return CKR_KEY_TYPE_INCONSISTENT;
 	}
 
+	pkey_size = EVP_PKEY_size(pkey);
+	if (pkey_size > 0 && signat_len != (CK_ULONG)pkey_size)
+		return CKR_SIGNATURE_INVALID;
+
 	md_ctx = EVP_MD_CTX_new();
 	if (md_ctx == NULL) {
 		sc_log_openssl(context);
 		return CKR_HOST_MEMORY;
 	}
 
-	if (EVP_DigestVerifyInit(md_ctx, NULL, NULL, NULL, pkey) == 1) {
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+	r = EVP_DigestVerifyInit_ex(md_ctx, NULL, NULL,
+			context->ossl3ctx->libctx, NULL, pkey, NULL);
+#else
+	r = EVP_DigestVerifyInit(md_ctx, NULL, NULL, NULL, pkey);
+#endif
+	if (r == 1) {
 		res = EVP_DigestVerify(md_ctx, signat, signat_len, data, data_len);
 	}
 	EVP_MD_CTX_free(md_ctx);
