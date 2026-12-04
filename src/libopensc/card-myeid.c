@@ -1097,12 +1097,16 @@ myeid_convert_ec_signature(struct sc_context *ctx, size_t s_len, unsigned char *
 	    sig_len = *(data + 2);
 	else if (len_size == 3)
 	{
-	    sig_len = *(data + 2) | (*data + 3) << 8;
+		sig_len = (*(data + 2) << 8) | *(data + 3);
 	}
 	else
 	    return SC_ERROR_INVALID_DATA;
 
+	if (datalen < len_size + 2) /* room for the first INTEGER tag */
+		return SC_ERROR_INVALID_DATA;
+
 	if (*(data + 1 + len_size) != 0x02)		/* Verify that it is an INTEGER */
+		return SC_ERROR_INVALID_DATA;
 
 	if (sig_len != (datalen - len_size - 1))	/* validate size of the DER structure */
 	    return SC_ERROR_INVALID_DATA;
