@@ -4440,6 +4440,14 @@ unwrap_key(CK_SESSION_HANDLE session)
 	}
 	n_attr++;
 
+	if (class == CKO_PRIVATE_KEY) {
+		FILL_ATTR(keyTemplate[n_attr], CKA_PRIVATE, &_true, sizeof(_true));
+		n_attr++;
+	} else if (opt_is_private != 0 || opt_is_public != 0) {
+		FILL_ATTR(keyTemplate[n_attr], CKA_PRIVATE, opt_is_private ? &_true : &_false, sizeof(_true));
+		n_attr++;
+	}
+
 	if (opt_key_usage_default || opt_key_usage_decrypt) {
 		if (class != CKO_PRIVATE_KEY) {
 			FILL_ATTR(keyTemplate[n_attr], CKA_ENCRYPT, &_true, sizeof(_true));
@@ -6868,13 +6876,6 @@ derive_ec_key(CK_SESSION_HANDLE session, CK_OBJECT_HANDLE key, CK_MECHANISM_TYPE
 		FILL_ATTR(newkey_template[n_attrs], CKA_VALUE_LEN, &key_len, sizeof(key_len));
 		n_attrs++;
 
-		if (opt_allowed_mechanisms_len > 0) {
-			FILL_ATTR(newkey_template[n_attrs],
-					CKA_ALLOWED_MECHANISMS, opt_allowed_mechanisms,
-					sizeof(CK_MECHANISM_TYPE) * opt_allowed_mechanisms_len);
-			n_attrs++;
-		}
-
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
 		buf_size = EC_POINT_point2oct(ecgroup, ecpoint, POINT_CONVERSION_UNCOMPRESSED, NULL, 0, NULL);
 		if (buf_size == 0)
@@ -6925,6 +6926,18 @@ derive_ec_key(CK_SESSION_HANDLE session, CK_OBJECT_HANDLE key, CK_MECHANISM_TYPE
 	default:
 		util_fatal("Peer key not usable with derive or unknown %i", key_id);
 		break;
+	}
+
+	if (opt_allowed_mechanisms_len > 0) {
+		FILL_ATTR(newkey_template[n_attrs],
+				CKA_ALLOWED_MECHANISMS, opt_allowed_mechanisms,
+				sizeof(CK_MECHANISM_TYPE) * opt_allowed_mechanisms_len);
+		n_attrs++;
+	}
+
+	if (opt_is_private != 0 || opt_is_public != 0) {
+		FILL_ATTR(newkey_template[n_attrs], CKA_PRIVATE, opt_is_private ? &_true : &_false, sizeof(_true));
+		n_attrs++;
 	}
 
 	if (opt_derive_pass_der) {
