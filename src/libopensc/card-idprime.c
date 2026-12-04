@@ -171,6 +171,7 @@ typedef struct idprime_private_data {
 	size_t ec_hash_len;			/* ECDSA hash length the algorithm reference takes */
 	list_t containers;			/* list of private key containers */
 	list_t keyrefmap;			/* list of key references for private keys */
+	int keyrefmap_status;
 } idprime_private_data_t;
 
 /* For SimCList autocopy, we need to know the size of the data elements */
@@ -313,8 +314,7 @@ static int idprime_process_containermap(sc_card_t *card, idprime_private_data_t 
 {
 	u8 *buf = NULL;
 	int r = SC_ERROR_OUT_OF_MEMORY;
-	int i;
-	uint8_t max_entries, container_index;
+	int i, max_entries;
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
@@ -323,15 +323,13 @@ static int idprime_process_containermap(sc_card_t *card, idprime_private_data_t 
 		goto done;
 	}
 
+	/*
+	 * Microsoft's Container Map File specification keeps deleted
+	 * records as zeroed slots. Read the full map and keep its indices.
+	 */
 	r = 0;
-	do {
-		/* Read at most CONTAINER_OBJ_LEN bytes */
-		int read_length = length - r > CONTAINER_OBJ_LEN ? CONTAINER_OBJ_LEN : length - r;
-		if (length == r) {
-			r = SC_ERROR_NOT_ENOUGH_MEMORY;
-			goto done;
-		}
-		const int got = iso_ops->read_binary(card, r, buf + r, read_length, 0);
+	while (r < length) {
+		int got = iso_ops->read_binary(card, r, buf + r, length - r, 0);
 		if (got < 1) {
 			if (got < 0) {
 				r = got;
@@ -340,19 +338,15 @@ static int idprime_process_containermap(sc_card_t *card, idprime_private_data_t 
 			}
 			goto done;
 		}
-
 		r += got;
-
-		/* Try to read chunks of container size and stop when last container looks empty */
-		container_index = r > CONTAINER_OBJ_LEN ? (r / CONTAINER_OBJ_LEN - 1) * CONTAINER_OBJ_LEN : 0;
-	} while(length - r > 0 && buf[container_index] != 0);
+	}
 	max_entries = r / CONTAINER_OBJ_LEN;
 
 	for (i = 0; i < max_entries; i++) {
 		u8 *start = &buf[i * CONTAINER_OBJ_LEN];
 		idprime_container_t new_container = {0};
 		if (start[0] == 0) /* Empty record */
-			break;
+			continue;
 
 		new_container.index = i;
 		/* Reading UNICODE characters but skipping second byte */
@@ -424,6 +418,24 @@ done:
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
+static const idprime_keyref_t *
+idprime_840_user_keyref(const list_t *keyrefmap, uint8_t index)
+{
+	const idprime_keyref_t *match = NULL;
+	unsigned int count = list_size(keyrefmap);
+
+	for (unsigned int i = 0; i < count; i++) {
+		const idprime_keyref_t *entry = list_get_at(keyrefmap, i);
+		if (entry->index != index)
+			continue;
+		/* The index must identify one key. The MD 840 emulator exposes only the User PIN. */
+		if (match || entry->pin_index != 1)
+			return NULL;
+		match = entry;
+	}
+	return match;
+}
+
 static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, int length)
 {
 	u8 *buf = NULL;
@@ -465,20 +477,26 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 		new_object.length = bebytes2ushort(&start[2]);
 		sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE, "df=%s, len=%u",
 			sc_dump_hex(new_object.df, sizeof(new_object.df)), new_object.length);
-		/* in minidriver, mscp/kxcNN or kscNN lists certificates */
-		if (((memcmp(&start[4], "ksc", 3) == 0) || memcmp(&start[4], "kxc", 3) == 0)
-			&& (memcmp(&start[12], "mscp", 5) == 0)) {
-			uint8_t cert_id = 0;
+		/* In minidriver, mscp/kxcNN and mscp/kscNN list certificates. */
+		const int exchange_cert = memcmp(&start[4], "kxc", 3) == 0;
+		const int mscp = memcmp(&start[12], "mscp", 5) == 0;
+		if (mscp && (exchange_cert || memcmp(&start[4], "ksc", 3) == 0)) {
+			uint8_t cert_id;
 			idprime_container_t *container = NULL;
 
-			if (start[7] >= '0' && start[7] <= '9' && start[8] >= '0' && start[8] <= '9') {
-				cert_id = (start[7] - '0') * 10 + start[8] - '0';
-			}
 			new_object.fd++;
 			new_object.key_reference = -1;
 			new_object.valid_key_ref = 0;
 			new_object.pin_index = 1;
 
+			/* An unparsed suffix must not select the key in slot zero. */
+			if (start[7] < '0' || start[7] > '9' || start[8] < '0' || start[8] > '9') {
+				r = idprime_add_object_to_list(&priv->pki_list, &new_object);
+				if (r != SC_SUCCESS)
+					goto done;
+				continue;
+			}
+			cert_id = (start[7] - '0') * 10 + start[8] - '0';
 			container = (idprime_container_t *) list_seek(&priv->containers, &cert_id);
 			if (!container) {
 				/* Container map missing container with certificate ID */
@@ -501,27 +519,58 @@ static int idprime_process_index(sc_card_t *card, idprime_private_data_t *priv, 
 				new_object.key_reference = 0x41 + cert_id;
 				break;
 			case SC_CARD_TYPE_IDPRIME_930:
-				new_object.key_reference = 0x11 + cert_id * 2;
+				/*
+				 * The SafeNet SDK names exchange certificates kxc. On
+				 * the bench 930/3930, kxc01 signed with 0x12 after 0x13
+				 * failed. See OpenSC issue #3481 for related reports.
+				 */
+				new_object.key_reference = (exchange_cert ? 0x10 : 0x11) + cert_id * 2;
 				break;
 			case SC_CARD_TYPE_IDPRIME_930_PLUS:
 				new_object.key_reference = 0x10 + cert_id * 2;
 				break;
 			case SC_CARD_TYPE_IDPRIME_940: {
-					idprime_keyref_t *keyref = (idprime_keyref_t *) list_seek(&priv->keyrefmap, &cert_id);
-					if (!keyref) {
-						/* Key reference file does not contain record of the key for given certificate */
-						sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE, "No corresponding key reference found for certificate with id=%d", cert_id);
-						sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE, "Adding certificate with fd=%d", new_object.fd);
-						idprime_add_object_to_list(&priv->pki_list, &new_object);
-						continue;
-					}
-					new_object.key_reference = keyref->key_reference;
-					new_object.pin_index = keyref->pin_index;
+				const idprime_keyref_t *keyref = list_seek(&priv->keyrefmap, &cert_id);
+				if (!keyref) {
+					sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
+							"No corresponding key reference found for "
+							"certificate with id=%d",
+							cert_id);
+					sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
+							"Adding certificate with fd=%d", new_object.fd);
+					idprime_add_object_to_list(&priv->pki_list, &new_object);
+					continue;
+				}
+				new_object.key_reference = keyref->key_reference;
+				new_object.pin_index = keyref->pin_index;
+				break;
+			}
+			case SC_CARD_TYPE_IDPRIME_840: {
+				/*
+				 * Keep the legacy calculation for cards without file 0005.
+				 * On the tested MD 840, it chose 0xF8 for kxc01 and
+				 * signing failed. File 0005 gives 0xF6, which signed
+				 * successfully. Require a usable entry if the file exists.
+				 */
+				if (priv->keyrefmap_status == SC_ERROR_FILE_NOT_FOUND) {
+					new_object.key_reference = 0xf7 + cert_id;
 					break;
 				}
-			case SC_CARD_TYPE_IDPRIME_840:
-				new_object.key_reference = 0xf7 + cert_id;
-				break;
+				if (priv->keyrefmap_status == SC_SUCCESS) {
+					const idprime_keyref_t *keyref =
+							idprime_840_user_keyref(&priv->keyrefmap, cert_id);
+					if (keyref) {
+						new_object.key_reference = keyref->key_reference;
+						new_object.pin_index = keyref->pin_index;
+						break;
+					}
+				}
+				sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
+						"No usable MD 840 key reference for certificate with fd=%d",
+						new_object.fd);
+				idprime_add_object_to_list(&priv->pki_list, &new_object);
+				continue;
+			}
 			default:
 				new_object.key_reference = 0x56 + cert_id;
 				break;
@@ -638,18 +687,24 @@ static int idprime_init(sc_card_t *card)
 		LOG_FUNC_RETURN(card->ctx, r);
 	}
 
-	if (card->type == SC_CARD_TYPE_IDPRIME_940) {
-		if ((r = idprime_select_file_by_path(card, "0005")) <= 0) {
-			idprime_free_private_data(priv);
-			if (r == 0)
-				r = SC_ERROR_INVALID_DATA;
-			LOG_FUNC_RETURN(card->ctx, r);
-		}
+	if (card->type == SC_CARD_TYPE_IDPRIME_940 || card->type == SC_CARD_TYPE_IDPRIME_840) {
+		/*
+		 * File 0005 maps container indices to card-assigned key and PIN
+		 * references. OpenSC PR #3220 added this lookup for the 940,
+		 * which requires the file. Apply the format to the MD 840 when
+		 * the file is available and holds complete 8-byte records.
+		 */
+		r = idprime_select_file_by_path(card, "0005");
+		if (r > 0 && (card->type == SC_CARD_TYPE_IDPRIME_940 || r % KEYREF_OBJ_LEN == 0))
+			r = idprime_process_keyrefmap(card, priv, r);
+		else if (r >= 0)
+			r = SC_ERROR_INVALID_DATA;
 
-		if ((r = idprime_process_keyrefmap(card, priv, r)) != SC_SUCCESS) {
+		if (r != SC_SUCCESS && card->type == SC_CARD_TYPE_IDPRIME_940) {
 			idprime_free_private_data(priv);
 			LOG_FUNC_RETURN(card->ctx, r);
 		}
+		priv->keyrefmap_status = r;
 	}
 
 	/* Select and process the index file */
