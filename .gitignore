@@ -138,6 +138,7 @@ src/tests/unittests/chipdocit
 src/tests/unittests/compression
 src/tests/unittests/openpgp-tool
 src/tests/unittests/pkcs11-params
+src/tests/unittests/pkcs11-verify
 src/tests/unittests/pkcs15filter
 src/tests/unittests/pkcs15-tlv-record
 src/tests/unittests/parse_pkcs11_uri

@@ -67,11 +67,12 @@ compression_LDADD = $(LDADD) $(OPTIONAL_ZLIB_LIBS)
 endif
 
 if ENABLE_OPENSSL
-noinst_PROGRAMS += sm
-TESTS += sm
+noinst_PROGRAMS += sm pkcs11-verify
+TESTS += sm pkcs11-verify
 
 sm_SOURCES = sm.c
 sm_LDADD = $(top_builddir)/src/sm/libsm.la $(LDADD)
+pkcs11_verify_SOURCES = pkcs11-verify.c
 endif
 
 if ENABLE_STATIC
