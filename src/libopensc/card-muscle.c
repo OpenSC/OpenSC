@@ -208,6 +208,14 @@ static int muscle_read_binary(sc_card_t *card, unsigned int idx, u8* buf, size_t
 
 	r = mscfs_check_selection(fs, -1);
 	if(r < 0) LOG_FUNC_RETURN(card->ctx, r);
+	r = mscfs_check_cache(fs);
+	if(r < 0) LOG_FUNC_RETURN(card->ctx, r);
+	if (!fs->cache.array
+			|| fs->currentFileIndex < 0
+			|| fs->currentFileIndex >= fs->cache.size) {
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_FILE_NOT_FOUND);
+	}
+
 	file = &fs->cache.array[fs->currentFileIndex];
 	objectId = file->objectId;
 	/* memcpy(objectId.id, file->objectId.id, 4); */
@@ -230,6 +238,14 @@ static int muscle_update_binary(sc_card_t *card, unsigned int idx, const u8* buf
 
 	r = mscfs_check_selection(fs, -1);
 	if(r < 0) LOG_FUNC_RETURN(card->ctx, r);
+	r = mscfs_check_cache(fs);
+	if(r < 0) LOG_FUNC_RETURN(card->ctx, r);
+	if (!fs->cache.array
+			|| fs->currentFileIndex < 0
+			|| fs->currentFileIndex >= fs->cache.size) {
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_FILE_NOT_FOUND);
+	}
+
 	file = &fs->cache.array[fs->currentFileIndex];
 
 	objectId = file->objectId;
