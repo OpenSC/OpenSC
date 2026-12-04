@@ -596,8 +596,13 @@ static int cac_read_binary(sc_card_t *card, unsigned int idx,
 
 	/* OK we've read the data, now copy the required portion out to the callers buffer */
 	priv->cached = 1;
+	if (idx > priv->cache_buf_len) {
+		r = SC_ERROR_FILE_END_REACHED;
+		goto done;
+	}
 	len = MIN(count, priv->cache_buf_len-idx);
-	memcpy(buf, &priv->cache_buf[idx], len);
+	if (len && priv->cache_buf)
+		memcpy(buf, &priv->cache_buf[idx], len);
 	r = (int)len;
 done:
 	if (tl)
