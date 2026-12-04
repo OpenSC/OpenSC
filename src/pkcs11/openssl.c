@@ -829,12 +829,119 @@ verify_ecdsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech,
 }
 
 static CK_RV
-verify_rsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
+verify_rsa_pss(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
 		CK_BYTE_PTR data, CK_ULONG data_len,
 		CK_BYTE_PTR signat, CK_ULONG signat_len)
 {
 	CK_RV rv = CKR_GENERAL_ERROR;
-	int sLen;
+	const CK_RSA_PKCS_PSS_PARAMS *param = NULL;
+	EVP_MD *mgf_md = NULL, *pss_md = NULL;
+	EVP_PKEY_CTX *ctx = NULL;
+	unsigned char digest[EVP_MAX_MD_SIZE];
+	int sLen, md_size, res;
+
+	sc_log(context, "Trying to verify RSA-PSS using EVP");
+
+	if (EVP_PKEY_base_id(pkey) != EVP_PKEY_RSA)
+		return CKR_KEY_TYPE_INCONSISTENT;
+
+	rv = sc_pkcs11_validate_pss_params(mech);
+	if (rv != CKR_OK) {
+		sc_log(context, "Invalid PSS mechanism parameters");
+		return rv;
+	}
+
+	param = (const CK_RSA_PKCS_PSS_PARAMS *)mech->pParameter;
+	mgf_md = mgf1_md(param->mgf);
+	pss_md = hash_mech_md(param->hashAlg);
+	if (mgf_md == NULL || pss_md == NULL) {
+		rv = CKR_MECHANISM_PARAM_INVALID;
+		goto end;
+	}
+
+	/* for the mechanisms with hash algorithm, the data
+	 * is already added to the hash buffer, so we need
+	 * to finish the hash operation here
+	 */
+	if (mech->mechanism != CKM_RSA_PKCS_PSS) {
+		EVP_MD_CTX *md_ctx = DIGEST_CTX(md);
+		unsigned int tmp_len;
+
+		if (!md_ctx || !EVP_DigestFinal(md_ctx, digest, &tmp_len)) {
+			sc_log_openssl(context);
+			rv = CKR_GENERAL_ERROR;
+			goto end;
+		}
+		data = digest;
+		data_len = tmp_len;
+	}
+
+	/* special mode - autodetect sLen from signature */
+	/* https://github.com/openssl/openssl/blob/master/crypto/rsa/rsa_pss.c */
+	/* there is no way to pass negative value here, we using maximal value for this */
+	if (param->sLen == ((CK_ULONG)1) << (sizeof(CK_ULONG) * CHAR_BIT - 1)) {
+		sLen = RSA_PSS_SALTLEN_AUTO;
+	} else if (param->sLen > INT_MAX) {
+		rv = CKR_MECHANISM_PARAM_INVALID;
+		goto end;
+	} else {
+		sLen = (int)param->sLen;
+	}
+
+	ctx = sc_evp_pkey_ctx_new(context, pkey);
+	if (ctx == NULL) {
+		sc_log_openssl(context);
+		rv = CKR_HOST_MEMORY;
+		goto end;
+	}
+
+	if (EVP_PKEY_verify_init(ctx) != 1 ||
+			EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PSS_PADDING) != 1 ||
+			EVP_PKEY_CTX_set_signature_md(ctx, pss_md) != 1 ||
+			EVP_PKEY_CTX_set_rsa_pss_saltlen(ctx, sLen) != 1 ||
+			EVP_PKEY_CTX_set_rsa_mgf1_md(ctx, mgf_md) != 1) {
+		sc_log_openssl(context);
+		sc_log(context, "Failed to initialize EVP_PKEY_CTX");
+		rv = CKR_GENERAL_ERROR;
+		goto end;
+	}
+
+	md_size = EVP_MD_size(pss_md);
+	if (md_size <= 0) {
+		sc_log_openssl(context);
+		rv = CKR_GENERAL_ERROR;
+		goto end;
+	}
+	if (data_len != (CK_ULONG)md_size) {
+		rv = CKR_SIGNATURE_INVALID;
+		goto end;
+	}
+
+	res = EVP_PKEY_verify(ctx, signat, signat_len, data, data_len);
+	if (res == 1) {
+		rv = CKR_OK;
+	} else if (res == 0) {
+		sc_log_openssl(context);
+		rv = CKR_SIGNATURE_INVALID;
+	} else {
+		sc_log_openssl(context);
+		rv = CKR_GENERAL_ERROR;
+	}
+
+end:
+	EVP_PKEY_CTX_free(ctx);
+	sc_evp_md_free(mgf_md);
+	sc_evp_md_free(pss_md);
+	sc_log(context, "Returning %lu", rv);
+	return rv;
+}
+
+static CK_RV
+verify_rsa_raw(EVP_PKEY *pkey, CK_MECHANISM_PTR mech,
+		CK_BYTE_PTR data, CK_ULONG data_len,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
+{
+	CK_RV rv = CKR_GENERAL_ERROR;
 	unsigned char *rsa_out = NULL, pad;
 	size_t rsa_outlen = 0;
 	int pkey_size = 0;
@@ -852,14 +959,6 @@ verify_rsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
 		pad = RSA_PKCS1_PADDING;
 		break;
 	case CKM_RSA_X_509:
-		pad = RSA_NO_PADDING;
-		break;
-	case CKM_RSA_PKCS_PSS:
-	case CKM_SHA1_RSA_PKCS_PSS:
-	case CKM_SHA224_RSA_PKCS_PSS:
-	case CKM_SHA256_RSA_PKCS_PSS:
-	case CKM_SHA384_RSA_PKCS_PSS:
-	case CKM_SHA512_RSA_PKCS_PSS:
 		pad = RSA_NO_PADDING;
 		break;
 	default:
@@ -894,102 +993,6 @@ verify_rsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
 		return CKR_GENERAL_ERROR;
 	}
 	EVP_PKEY_CTX_free(ctx);
-	/* For PSS mechanisms we can not simply compare the "decrypted"
-	 * data -- we need to verify the PSS padding is valid
-	 */
-	if (mech->mechanism == CKM_RSA_PKCS_PSS ||
-			mech->mechanism == CKM_SHA1_RSA_PKCS_PSS ||
-			mech->mechanism == CKM_SHA224_RSA_PKCS_PSS ||
-			mech->mechanism == CKM_SHA256_RSA_PKCS_PSS ||
-			mech->mechanism == CKM_SHA384_RSA_PKCS_PSS ||
-			mech->mechanism == CKM_SHA512_RSA_PKCS_PSS) {
-		CK_RSA_PKCS_PSS_PARAMS *param = NULL;
-		EVP_MD *mgf_md = NULL, *pss_md = NULL;
-		unsigned char digest[EVP_MAX_MD_SIZE];
-
-		if (mech->pParameter == NULL || mech->ulParameterLen < sizeof(CK_RSA_PKCS_PSS_PARAMS)) {
-			free(rsa_out);
-			sc_log(context, "PSS mechanism requires valid parameter");
-			return CKR_MECHANISM_PARAM_INVALID;
-		}
-		rv = sc_pkcs11_validate_pss_params(mech);
-		if (rv != CKR_OK) {
-			free(rsa_out);
-			sc_log(context, "Invalid PSS mechanism parameters");
-			return rv;
-		}
-
-		param = (CK_RSA_PKCS_PSS_PARAMS *)mech->pParameter;
-		mgf_md = mgf1_md(param->mgf);
-		if (mgf_md == NULL) {
-			free(rsa_out);
-			return CKR_MECHANISM_PARAM_INVALID;
-		}
-
-		pss_md = hash_mech_md(param->hashAlg);
-		if (pss_md == NULL) {
-			sc_evp_md_free(mgf_md);
-			free(rsa_out);
-			return CKR_MECHANISM_PARAM_INVALID;
-		}
-
-		/* for the mechanisms with hash algorithm, the data
-		 * is already added to the hash buffer, so we need
-		 * to finish the hash operation here
-		 */
-		if (mech->mechanism != CKM_RSA_PKCS_PSS) {
-			EVP_MD_CTX *md_ctx = DIGEST_CTX(md);
-			unsigned char *tmp = digest;
-			unsigned int tmp_len;
-
-			if (!md_ctx || !EVP_DigestFinal(md_ctx, tmp, &tmp_len)) {
-				sc_log_openssl(context);
-				sc_evp_md_free(mgf_md);
-				sc_evp_md_free(pss_md);
-				free(rsa_out);
-				return CKR_GENERAL_ERROR;
-			}
-			data = tmp;
-			data_len = tmp_len;
-		}
-		rv = CKR_SIGNATURE_INVALID;
-
-		/* special mode - autodetect sLen from signature */
-		/* https://github.com/openssl/openssl/blob/master/crypto/rsa/rsa_pss.c */
-		/* there is no way to pass negative value here, we using maximal value for this */
-		if (((CK_ULONG)1) << (sizeof(CK_ULONG) * CHAR_BIT - 1) == param->sLen || param->sLen > INT_MAX)
-			sLen = RSA_PSS_SALTLEN_AUTO;
-		else
-			sLen = (int)param->sLen;
-
-		if ((ctx = sc_evp_pkey_ctx_new(context, pkey)) == NULL ||
-				EVP_PKEY_verify_init(ctx) != 1 ||
-				EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PSS_PADDING) != 1 ||
-				EVP_PKEY_CTX_set_signature_md(ctx, pss_md) != 1 ||
-				EVP_PKEY_CTX_set_rsa_pss_saltlen(ctx, sLen) != 1 ||
-				EVP_PKEY_CTX_set_rsa_mgf1_md(ctx, mgf_md) != 1) {
-			sc_log_openssl(context);
-			sc_evp_md_free(mgf_md);
-			sc_evp_md_free(pss_md);
-			free(rsa_out);
-			EVP_PKEY_CTX_free(ctx);
-			sc_log(context, "Failed to initialize EVP_PKEY_CTX");
-			return rv;
-		}
-
-		if (data_len == (unsigned int)EVP_MD_size(pss_md) &&
-				EVP_PKEY_verify(ctx, signat, signat_len, data, data_len) == 1) {
-			rv = CKR_OK;
-		} else {
-			sc_log_openssl(context);
-		}
-		EVP_PKEY_CTX_free(ctx);
-		sc_evp_md_free(mgf_md);
-		sc_evp_md_free(pss_md);
-		free(rsa_out);
-		sc_log(context, "Returning %lu", rv);
-		return rv;
-	}
 
 	if ((unsigned int)rsa_outlen == data_len && memcmp(rsa_out, data, data_len) == 0)
 		rv = CKR_OK;
@@ -1047,7 +1050,7 @@ sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 		if (md != NULL)
 			rv = verify_evp_md(pkey, md, signat, signat_len);
 		else
-			rv = verify_rsa(pkey, mech, md, data, data_len, signat, signat_len);
+			rv = verify_rsa_raw(pkey, mech, data, data_len, signat, signat_len);
 		break;
 	case CKM_ECDSA_SHA1:
 	case CKM_ECDSA_SHA224:
@@ -1063,10 +1066,18 @@ sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 		if (md == NULL)
 			rv = verify_ecdsa(pkey, mech, data, data_len, signat, signat_len);
 		else
-			rv = verify_rsa(pkey, mech, md, data, data_len, signat, signat_len);
+			rv = verify_rsa_raw(pkey, mech, data, data_len, signat, signat_len);
+		break;
+	case CKM_RSA_PKCS_PSS:
+	case CKM_SHA1_RSA_PKCS_PSS:
+	case CKM_SHA224_RSA_PKCS_PSS:
+	case CKM_SHA256_RSA_PKCS_PSS:
+	case CKM_SHA384_RSA_PKCS_PSS:
+	case CKM_SHA512_RSA_PKCS_PSS:
+		rv = verify_rsa_pss(pkey, mech, md, data, data_len, signat, signat_len);
 		break;
 	default:
-		rv = verify_rsa(pkey, mech, md, data, data_len, signat, signat_len);
+		rv = verify_rsa_raw(pkey, mech, data, data_len, signat, signat_len);
 		break;
 	}
 
