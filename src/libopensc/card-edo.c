@@ -23,16 +23,16 @@
 
 #if defined(ENABLE_SM) && defined(ENABLE_OPENPACE)
 
+#include "libopensc/asn1.h"
 #include "libopensc/internal.h"
 #include "libopensc/opensc.h"
 #include "libopensc/sm.h"
-#include "libopensc/asn1.h"
 #include "sm/sm-eac.h"
-#include <string.h>
 #include <stdlib.h>
-#include "card-edo-pinentry.h"
-#include "card-edo-can-store.h"
+#include <string.h>
 
+#include "card-edo-can-store.h"
+#include "card-edo-pinentry.h"
 
 struct edo_private {
 	char can[7];
@@ -42,7 +42,6 @@ struct edo_private {
 	int storage_allowed;
 	int save_offered;
 };
-
 
 static struct sc_card_operations edo_ops;
 
@@ -79,8 +78,9 @@ static int edo_match_card(sc_card_t* card) {
 	LOG_FUNC_RETURN(card->ctx, 0);
 }
 
-
-static int edo_get_configured_can(sc_card_t* card, struct sc_establish_pace_channel_input* pace_input) {
+static int
+edo_get_configured_can(sc_card_t *card, struct sc_establish_pace_channel_input *pace_input)
+{
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 	const char* can;
 
@@ -111,15 +111,15 @@ static int edo_get_configured_can(sc_card_t* card, struct sc_establish_pace_chan
 	LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
 }
 
-
-static const char *edo_can_prompt_mode(sc_card_t *card)
+static const char *
+edo_can_prompt_mode(sc_card_t *card)
 {
 	const char *mode = "always";
 	size_t i, j;
 
 	for (i = 0; card->ctx->conf_blocks[i]; ++i) {
 		scconf_block **blocks = scconf_find_blocks(card->ctx->conf,
-			card->ctx->conf_blocks[i], "card_driver", "edo");
+				card->ctx->conf_blocks[i], "card_driver", "edo");
 		if (!blocks)
 			continue;
 		for (j = 0; blocks[j]; ++j)
@@ -129,7 +129,8 @@ static const char *edo_can_prompt_mode(sc_card_t *card)
 	return mode;
 }
 
-static int edo_can_valid(const unsigned char *can, size_t length)
+static int
+edo_can_valid(const unsigned char *can, size_t length)
 {
 	size_t i;
 
@@ -141,7 +142,8 @@ static int edo_can_valid(const unsigned char *can, size_t length)
 	return 1;
 }
 
-static int edo_can_storage_policy(sc_card_t *card,
+static int
+edo_can_storage_policy(sc_card_t *card,
 		int *ask, int *allowed)
 {
 	const char *save = "no";
@@ -151,12 +153,12 @@ static int edo_can_storage_policy(sc_card_t *card,
 	*allowed = 1;
 	for (i = 0; card->ctx->conf_blocks[i]; ++i) {
 		scconf_block **blocks = scconf_find_blocks(card->ctx->conf,
-			card->ctx->conf_blocks[i], "card_driver", "edo");
+				card->ctx->conf_blocks[i], "card_driver", "edo");
 		if (!blocks)
 			continue;
 		for (j = 0; blocks[j]; ++j) {
 			const char *permission = scconf_get_str(blocks[j],
-				"can_save_allowed", NULL);
+					"can_save_allowed", NULL);
 			save = scconf_get_str(blocks[j], "can_save", save);
 			if (permission) {
 				/* A later block cannot undo an applicable storage prohibition. */
@@ -176,7 +178,8 @@ static int edo_can_storage_policy(sc_card_t *card,
 	return SC_SUCCESS;
 }
 
-static int edo_load_available_can(sc_card_t *card,
+static int
+edo_load_available_can(sc_card_t *card,
 		int storage_allowed, char can[7])
 {
 	struct sc_establish_pace_channel_input configured;
@@ -195,19 +198,19 @@ static int edo_load_available_can(sc_card_t *card,
 	return SC_ERROR_OBJECT_NOT_FOUND;
 }
 
-static int edo_prepare_can(sc_card_t *card, struct edo_private *priv)
+static int
+edo_prepare_can(sc_card_t *card, struct edo_private *priv)
 {
 	const char *mode = edo_can_prompt_mode(card);
 	char available[7] = {0};
 	int r;
 
-	if (strcmp(mode, "always") && strcmp(mode, "never")
-			&& strcmp(mode, "confirm")) {
+	if (strcmp(mode, "always") && strcmp(mode, "never") && strcmp(mode, "confirm")) {
 		sc_log(card->ctx, "Invalid edo can_prompt setting.");
 		return SC_ERROR_INVALID_ARGUMENTS;
 	}
 	r = edo_can_storage_policy(card, &priv->save_ask,
-		&priv->storage_allowed);
+			&priv->storage_allowed);
 	if (r != SC_SUCCESS) {
 		sc_log(card->ctx, "Invalid edo CAN storage policy.");
 		return r;
@@ -228,8 +231,8 @@ static int edo_prepare_can(sc_card_t *card, struct edo_private *priv)
 				goto done;
 			}
 			r = edo_pinentry_request(card,
-				"Czy użyć dostępnego CAN z dowodu osobistego?",
-				"Użyj zapisanego", "Wpisz inny", NULL);
+					"Czy użyć dostępnego CAN z dowodu osobistego?",
+					"Użyj zapisanego", "Wpisz inny", NULL);
 			if (r == SC_SUCCESS) {
 				memcpy(priv->can, available, sizeof(priv->can));
 				goto done;
@@ -240,10 +243,10 @@ static int edo_prepare_can(sc_card_t *card, struct edo_private *priv)
 	}
 
 	r = edo_pinentry_request(card,
-		"Wpisz 6-cyfrowy CAN z dowodu osobistego. "
-		"CAN jest numerem nadrukowanym na dokumencie, "
-		"a nie kodem PIN1 ani PIN2.",
-		"Dalej", NULL, priv->can);
+			"Wpisz 6-cyfrowy CAN z dowodu osobistego. "
+			"CAN jest numerem nadrukowanym na dokumencie, "
+			"a nie kodem PIN1 ani PIN2.",
+			"Dalej", NULL, priv->can);
 	if (r == SC_SUCCESS)
 		priv->entered = 1;
 
@@ -253,32 +256,33 @@ done:
 }
 
 /* Ask only after successful PACE; declining must not fail that connection. */
-static void edo_offer_can_save(sc_card_t *card, struct edo_private *priv)
+static void
+edo_offer_can_save(sc_card_t *card, struct edo_private *priv)
 {
 	int r;
 
-	if (!priv->entered || !priv->save_ask || !priv->storage_allowed
-			|| priv->save_offered)
+	if (!priv->entered || !priv->save_ask || !priv->storage_allowed || priv->save_offered)
 		return;
 	priv->save_offered = 1;
 	r = edo_pinentry_request(card,
-		"CAN został poprawnie użyty do połączenia z dowodem. "
-		"Czy zapisać go dla tego konta użytkownika? "
-		"Wybierz Anuluj, aby użyć go tylko w bieżącym połączeniu.",
-		"Zapisz", NULL, NULL);
+			"CAN został poprawnie użyty do połączenia z dowodem. "
+			"Czy zapisać go dla tego konta użytkownika? "
+			"Wybierz Anuluj, aby użyć go tylko w bieżącym połączeniu.",
+			"Zapisz", NULL, NULL);
 	if (r != SC_SUCCESS)
 		return;
 	r = edo_can_store_write(priv->can);
 	if (r != SC_SUCCESS) {
 		sc_log(card->ctx, "Could not persist CAN.");
 		(void)edo_pinentry_request(card,
-			"Nie udało się zapisać CAN. "
-			"Będzie dostępny tylko w bieżącym połączeniu.",
-			"Dalej", NULL, NULL);
+				"Nie udało się zapisać CAN. "
+				"Będzie dostępny tylko w bieżącym połączeniu.",
+				"Dalej", NULL, NULL);
 	}
 }
 
-static int edo_pace_once(sc_card_t *card, const char can[7])
+static int
+edo_pace_once(sc_card_t *card, const char can[7])
 {
 	struct sc_establish_pace_channel_input input;
 
@@ -290,7 +294,8 @@ static int edo_pace_once(sc_card_t *card, const char can[7])
 	return perform_pace(card, input, NULL, EAC_TR_VERSION_2_02);
 }
 
-static int edo_can_offer_recovery(sc_card_t *card,
+static int
+edo_can_offer_recovery(sc_card_t *card,
 		const struct edo_private *priv, int result)
 {
 	if (priv->entered ||
@@ -312,7 +317,8 @@ static int edo_can_offer_recovery(sc_card_t *card,
 	}
 }
 
-static int edo_unlock(sc_card_t *card)
+static int
+edo_unlock(sc_card_t *card)
 {
 	struct edo_private *priv = card->drv_data;
 	int r;
@@ -331,11 +337,11 @@ static int edo_unlock(sc_card_t *card)
 	if (r != SC_SUCCESS && edo_can_offer_recovery(card, priv, r)) {
 		sc_mem_clear(priv->can, sizeof(priv->can));
 		r = edo_pinentry_request(card,
-			"Nie udało się połączyć z dowodem przy użyciu "
-			"dostępnego CAN. Możesz wpisać CAN nadrukowany "
-			"na przyłożonym dowodzie i spróbować ponownie "
-			"albo wybrać Anuluj.",
-			"Połącz", NULL, priv->can);
+				"Nie udało się połączyć z dowodem przy użyciu "
+				"dostępnego CAN. Możesz wpisać CAN nadrukowany "
+				"na przyłożonym dowodzie i spróbować ponownie "
+				"albo wybrać Anuluj.",
+				"Połącz", NULL, priv->can);
 		if (r == SC_SUCCESS) {
 			priv->entered = 1;
 			priv->save_offered = 0;
@@ -353,7 +359,8 @@ static int edo_unlock(sc_card_t *card)
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
-static int edo_finish(sc_card_t *card)
+static int
+edo_finish(sc_card_t *card)
 {
 	struct edo_private *priv = card->drv_data;
 
@@ -364,7 +371,6 @@ static int edo_finish(sc_card_t *card)
 	}
 	return SC_SUCCESS;
 }
-
 
 struct edo_buff {
 	u8 val[SC_MAX_APDU_RESP_SIZE];

@@ -30,7 +30,8 @@ struct edo_pinentry {
 	struct timespec deadline;
 };
 
-static int edo_pe_wait(struct edo_pinentry *pe, short events)
+static int
+edo_pe_wait(struct edo_pinentry *pe, short events)
 {
 	struct timespec now;
 	struct pollfd pfd;
@@ -40,8 +41,7 @@ static int edo_pe_wait(struct edo_pinentry *pe, short events)
 	for (;;) {
 		if (clock_gettime(CLOCK_MONOTONIC, &now) < 0)
 			return SC_ERROR_INTERNAL;
-		remaining = (long long)(pe->deadline.tv_sec - now.tv_sec)
-			* 1000 + (pe->deadline.tv_nsec - now.tv_nsec) / 1000000;
+		remaining = (long long)(pe->deadline.tv_sec - now.tv_sec) * 1000 + (pe->deadline.tv_nsec - now.tv_nsec) / 1000000;
 		if (remaining <= 0)
 			return SC_ERROR_INTERNAL;
 
@@ -49,7 +49,7 @@ static int edo_pe_wait(struct edo_pinentry *pe, short events)
 		pfd.events = events;
 		pfd.revents = 0;
 		r = poll(&pfd, 1,
-			remaining > INT_MAX ? INT_MAX : (int)remaining);
+				remaining > INT_MAX ? INT_MAX : (int)remaining);
 		if (r < 0 && errno == EINTR)
 			continue;
 		if (r <= 0)
@@ -60,7 +60,8 @@ static int edo_pe_wait(struct edo_pinentry *pe, short events)
 	}
 }
 
-static int edo_pe_write(struct edo_pinentry *pe, const char *text)
+static int
+edo_pe_write(struct edo_pinentry *pe, const char *text)
 {
 	size_t left = strlen(text);
 
@@ -70,8 +71,7 @@ static int edo_pe_write(struct edo_pinentry *pe, const char *text)
 		if (r < 0)
 			return r;
 		n = send(pe->fd, text, left, MSG_NOSIGNAL | MSG_DONTWAIT);
-		if (n < 0 && (errno == EINTR || errno == EAGAIN
-				|| errno == EWOULDBLOCK))
+		if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
 			continue;
 		if (n <= 0)
 			return SC_ERROR_INTERNAL;
@@ -81,7 +81,8 @@ static int edo_pe_write(struct edo_pinentry *pe, const char *text)
 	return SC_SUCCESS;
 }
 
-static int edo_pe_line(struct edo_pinentry *pe, char *line, size_t size)
+static int
+edo_pe_line(struct edo_pinentry *pe, char *line, size_t size)
 {
 	size_t used = 0;
 
@@ -92,8 +93,7 @@ static int edo_pe_line(struct edo_pinentry *pe, char *line, size_t size)
 		if (r < 0)
 			return r;
 		n = recv(pe->fd, &c, 1, MSG_DONTWAIT);
-		if (n < 0 && (errno == EINTR || errno == EAGAIN
-				|| errno == EWOULDBLOCK))
+		if (n < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
 			continue;
 		if (n != 1 || c == '\0')
 			return SC_ERROR_INTERNAL;
@@ -108,7 +108,8 @@ static int edo_pe_line(struct edo_pinentry *pe, char *line, size_t size)
 	return SC_ERROR_INVALID_DATA;
 }
 
-static int edo_pe_hex(unsigned char c)
+static int
+edo_pe_hex(unsigned char c)
 {
 	if (c >= '0' && c <= '9')
 		return c - '0';
@@ -120,7 +121,8 @@ static int edo_pe_hex(unsigned char c)
 }
 
 /* Assuan errors contain a source field; the low 16 bits are the code. */
-static int edo_pe_error(const char *text)
+static int
+edo_pe_error(const char *text)
 {
 	unsigned long code;
 	char *end;
@@ -144,7 +146,8 @@ static int edo_pe_error(const char *text)
 }
 
 /* Consume the complete response, including status and data lines. */
-static int edo_pe_response(struct edo_pinentry *pe, char *can)
+static int
+edo_pe_response(struct edo_pinentry *pe, char *can)
 {
 	char line[1002] = {0};
 	size_t used = 0;
@@ -158,7 +161,8 @@ static int edo_pe_response(struct edo_pinentry *pe, char *can)
 
 		if (!strcmp(line, "OK") || !strncmp(line, "OK ", 3)) {
 			r = invalid || (can && used != 6)
-				? SC_ERROR_INVALID_DATA : SC_SUCCESS;
+					    ? SC_ERROR_INVALID_DATA
+					    : SC_SUCCESS;
 			if (r == SC_SUCCESS && can)
 				can[6] = '\0';
 			break;
@@ -169,7 +173,7 @@ static int edo_pe_response(struct edo_pinentry *pe, char *can)
 		}
 		if (!strncmp(line, "D ", 2)) {
 			const unsigned char *p =
-				(const unsigned char *)line + 2;
+					(const unsigned char *)line + 2;
 
 			while (*p) {
 				unsigned char c = *p++;
@@ -193,8 +197,7 @@ static int edo_pe_response(struct edo_pinentry *pe, char *can)
 				else
 					can[used++] = (char)c;
 			}
-		} else if (line[0] == '#' || !line[0]
-				|| !strncmp(line, "S ", 2)) {
+		} else if (line[0] == '#' || !line[0] || !strncmp(line, "S ", 2)) {
 			/* Comments, empty lines and status messages carry no CAN. */
 		} else {
 			/* No inquiries are requested by this client. */
@@ -208,7 +211,8 @@ static int edo_pe_response(struct edo_pinentry *pe, char *can)
 }
 
 /* Only UI text is sent; percent-escape Assuan command arguments. */
-static int edo_pe_command(struct edo_pinentry *pe,
+static int
+edo_pe_command(struct edo_pinentry *pe,
 		const char *command, const char *value, char *can)
 {
 	static const char hex[] = "0123456789ABCDEF";
@@ -248,7 +252,8 @@ static int edo_pe_command(struct edo_pinentry *pe,
 	return edo_pe_response(pe, can);
 }
 
-static void edo_pe_close(struct edo_pinentry *pe)
+static void
+edo_pe_close(struct edo_pinentry *pe)
 {
 	if (pe->fd >= 0) {
 		shutdown(pe->fd, SHUT_RDWR);
@@ -276,10 +281,11 @@ static void edo_pe_close(struct edo_pinentry *pe)
 	}
 }
 
-static int edo_pe_open(struct edo_pinentry *pe)
+static int
+edo_pe_open(struct edo_pinentry *pe)
 {
 	posix_spawn_file_actions_t actions;
-	char *const argv[] = { (char *)"/usr/bin/pinentry", NULL };
+	char *const argv[] = {(char *)"/usr/bin/pinentry", NULL};
 	int pair[2], i, r;
 
 	pe->fd = -1;
@@ -305,17 +311,17 @@ static int edo_pe_open(struct edo_pinentry *pe)
 	r = posix_spawn_file_actions_init(&actions);
 	if (!r) {
 		r = posix_spawn_file_actions_adddup2(
-			&actions, pair[1], STDIN_FILENO);
+				&actions, pair[1], STDIN_FILENO);
 		if (!r)
 			r = posix_spawn_file_actions_adddup2(
-				&actions, pair[1], STDOUT_FILENO);
+					&actions, pair[1], STDOUT_FILENO);
 		if (!r)
 			r = posix_spawn_file_actions_addclose(&actions, pair[0]);
 		if (!r)
 			r = posix_spawn_file_actions_addclose(&actions, pair[1]);
 		if (!r)
 			r = posix_spawn(&pe->pid, argv[0], &actions,
-				NULL, argv, environ);
+					NULL, argv, environ);
 		posix_spawn_file_actions_destroy(&actions);
 	}
 	close(pair[1]);
@@ -336,7 +342,8 @@ static int edo_pe_open(struct edo_pinentry *pe)
  * can == NULL: CONFIRM; NOT_ALLOWED means the "other" button.
  * Cancellation is distinct from "other" and transport failures.
  */
-static int edo_pinentry_request(sc_card_t *card, const char *description,
+static int
+edo_pinentry_request(sc_card_t *card, const char *description,
 		const char *ok, const char *other, char *can)
 {
 	struct edo_pinentry pe;
@@ -351,12 +358,12 @@ static int edo_pinentry_request(sc_card_t *card, const char *description,
 	r = edo_pe_open(&pe);
 	if (r == SC_SUCCESS)
 		r = edo_pe_command(&pe, "SETTITLE",
-			"OpenSC — CAN e-dowodu", NULL);
+				"OpenSC — CAN e-dowodu", NULL);
 	if (r == SC_SUCCESS)
 		r = edo_pe_command(&pe, "SETDESC", description, NULL);
 	if (r == SC_SUCCESS && can)
 		r = edo_pe_command(&pe, "SETPROMPT",
-			"CAN z dowodu osobistego:", NULL);
+				"CAN z dowodu osobistego:", NULL);
 	if (r == SC_SUCCESS)
 		r = edo_pe_command(&pe, "SETOK", ok, NULL);
 	if (r == SC_SUCCESS && other && !can)
@@ -367,7 +374,7 @@ static int edo_pinentry_request(sc_card_t *card, const char *description,
 		r = edo_pe_command(&pe, "SETTIMEOUT", "300", NULL);
 	if (r == SC_SUCCESS)
 		r = edo_pe_command(&pe, can ? "GETPIN" : "CONFIRM",
-			NULL, can);
+				NULL, can);
 	edo_pe_close(&pe);
 	if (r < 0 && can)
 		sc_mem_clear(can, 7);
@@ -376,7 +383,8 @@ static int edo_pinentry_request(sc_card_t *card, const char *description,
 
 #else
 
-static int edo_pinentry_request(sc_card_t *card, const char *description,
+static int
+edo_pinentry_request(sc_card_t *card, const char *description,
 		const char *ok, const char *other, char *can)
 {
 	(void)card;

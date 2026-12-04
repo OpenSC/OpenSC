@@ -18,14 +18,14 @@
 #include <unistd.h>
 
 /* Pin the directory; reject symlinks for HOME itself and its private child. */
-static int edo_store_dir(int create)
+static int
+edo_store_dir(int create)
 {
 	const char *home = getenv("HOME");
 	struct stat st;
 	int parent = -1, dir = -1, saved_errno;
 
-	if (getuid() != geteuid() || getgid() != getegid()
-			|| !home || home[0] != '/') {
+	if (getuid() != geteuid() || getgid() != getegid() || !home || home[0] != '/') {
 		errno = EPERM;
 		return -1;
 	}
@@ -38,11 +38,10 @@ static int edo_store_dir(int create)
 		errno = EPERM;
 		goto fail;
 	}
-	if (create && mkdirat(parent, ".opensc-edo", 0700) < 0
-			&& errno != EEXIST)
+	if (create && mkdirat(parent, ".opensc-edo", 0700) < 0 && errno != EEXIST)
 		goto fail;
 	dir = openat(parent, ".opensc-edo",
-		O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+			O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (dir < 0)
 		goto fail;
 	if (fstat(dir, &st) < 0)
@@ -63,7 +62,8 @@ fail:
 	return -1;
 }
 
-static int edo_store_digits(const char *can)
+static int
+edo_store_digits(const char *can)
 {
 	size_t i;
 
@@ -73,7 +73,8 @@ static int edo_store_digits(const char *can)
 	return can[6] == '\0';
 }
 
-static int edo_can_store_read(char can[7])
+static int
+edo_can_store_read(char can[7])
 {
 	struct stat st;
 	char record[8] = {0};
@@ -85,11 +86,12 @@ static int edo_can_store_read(char can[7])
 	dir = edo_store_dir(0);
 	if (dir < 0)
 		return errno == ENOENT
-			? SC_ERROR_OBJECT_NOT_FOUND : SC_ERROR_INTERNAL;
+				       ? SC_ERROR_OBJECT_NOT_FOUND
+				       : SC_ERROR_INTERNAL;
 
 	/* NONBLOCK avoids hanging on a FIFO before its type is checked. */
 	fd = openat(dir, "can",
-		O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+			O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
 	if (fd < 0) {
 		if (errno == ENOENT)
 			r = SC_ERROR_OBJECT_NOT_FOUND;
@@ -98,9 +100,7 @@ static int edo_can_store_read(char can[7])
 	if (fstat(fd, &st) < 0)
 		goto done;
 	/* Reject shared or substituted entries before reading any stored CAN. */
-	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid()
-			|| (st.st_mode & 07777) != 0600
-			|| st.st_nlink != 1 || st.st_size != 7) {
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 07777) != 0600 || st.st_nlink != 1 || st.st_size != 7) {
 		r = SC_ERROR_INVALID_DATA;
 		goto done;
 	}
@@ -134,7 +134,8 @@ done:
 	return r;
 }
 
-static int edo_can_store_write(const char can[7])
+static int
+edo_can_store_write(const char can[7])
 {
 	static const char hex[] = "0123456789abcdef";
 	unsigned char random[16] = {0};
@@ -166,7 +167,7 @@ static int edo_can_store_write(const char can[7])
 	temporary[37] = '\0';
 
 	fd = openat(dir, temporary,
-		O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+			O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
 	if (fd < 0)
 		goto done;
 	created = 1;
@@ -213,13 +214,15 @@ done:
 
 #else
 
-static int edo_can_store_read(char can[7])
+static int
+edo_can_store_read(char can[7])
 {
 	sc_mem_clear(can, 7);
 	return SC_ERROR_NOT_SUPPORTED;
 }
 
-static int edo_can_store_write(const char can[7])
+static int
+edo_can_store_write(const char can[7])
 {
 	(void)can;
 	return SC_ERROR_NOT_SUPPORTED;
