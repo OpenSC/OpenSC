@@ -803,29 +803,6 @@ verify_ecdsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech,
 		free(signat_tmp);
 		EVP_PKEY_CTX_free(ctx);
 		break;
-#ifdef EVP_PKEY_ED25519
-	case EVP_PKEY_ED25519:
-#endif
-#ifdef EVP_PKEY_ED448
-	case EVP_PKEY_ED448:
-#endif
-#if defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448)
-	{
-		EVP_MD_CTX *md_ctx = EVP_MD_CTX_create();
-		CK_RV rv;
-		if (md_ctx == NULL) {
-			free(mdbuf);
-			return CKR_GENERAL_ERROR;
-		}
-
-		rv = EVP_DigestVerifyInit(md_ctx, NULL, NULL, NULL, pkey);
-		if (rv == 1) {
-			res = EVP_DigestVerify(md_ctx, signat, signat_len, data, data_len);
-		}
-		EVP_MD_CTX_free(md_ctx);
-		break;
-	}
-#endif /* defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448) */
 	default:
 		sc_log(context, "Unknown base type %u.", EVP_PKEY_base_id(pkey));
 	}
@@ -841,6 +818,55 @@ verify_ecdsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech,
 		sc_log_openssl(context);
 		return CKR_GENERAL_ERROR;
 	}
+}
+
+static CK_RV
+verify_eddsa(EVP_PKEY *pkey, CK_BYTE_PTR data, CK_ULONG data_len,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
+{
+#if defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448)
+	EVP_MD_CTX *md_ctx = NULL;
+	int res = -1;
+
+	sc_log(context, "Trying to verify EdDSA using EVP");
+
+	switch (EVP_PKEY_base_id(pkey)) {
+#ifdef EVP_PKEY_ED25519
+	case EVP_PKEY_ED25519:
+#endif
+#ifdef EVP_PKEY_ED448
+	case EVP_PKEY_ED448:
+#endif
+		break;
+	default:
+		sc_log(context, "Unexpected key type %d for CKM_EDDSA", EVP_PKEY_base_id(pkey));
+		return CKR_KEY_TYPE_INCONSISTENT;
+	}
+
+	md_ctx = EVP_MD_CTX_new();
+	if (md_ctx == NULL) {
+		sc_log_openssl(context);
+		return CKR_HOST_MEMORY;
+	}
+
+	if (EVP_DigestVerifyInit(md_ctx, NULL, NULL, NULL, pkey) == 1) {
+		res = EVP_DigestVerify(md_ctx, signat, signat_len, data, data_len);
+	}
+	EVP_MD_CTX_free(md_ctx);
+
+	if (res == 1) {
+		return CKR_OK;
+	} else if (res == 0) {
+		sc_log_openssl(context);
+		return CKR_SIGNATURE_INVALID;
+	} else {
+		sc_log_openssl(context);
+		return CKR_GENERAL_ERROR;
+	}
+#else
+	(void)pkey, (void)data, (void)data_len, (void)signat, (void)signat_len;
+	return CKR_FUNCTION_NOT_SUPPORTED;
+#endif
 }
 
 static CK_RV
@@ -1082,6 +1108,9 @@ sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 			rv = verify_ecdsa(pkey, mech, data, data_len, signat, signat_len);
 		else
 			rv = verify_rsa_raw(pkey, mech, data, data_len, signat, signat_len);
+		break;
+	case CKM_EDDSA:
+		rv = verify_eddsa(pkey, data, data_len, signat, signat_len);
 		break;
 	case CKM_RSA_PKCS_PSS:
 	case CKM_SHA1_RSA_PKCS_PSS:
