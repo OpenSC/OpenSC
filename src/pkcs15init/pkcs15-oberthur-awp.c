@@ -1206,8 +1206,8 @@ awp_get_lv(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 {
 	int len = 0, ii;
 
-	if (buf_len - offs < 2)
-		return 0;
+	if (offs > buf_len || buf_len - offs < 2)
+		return SC_ERROR_INVALID_DATA;
 
 	if (len_len > 2)   {
 		len = len_len;
@@ -1217,6 +1217,9 @@ awp_get_lv(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 		for (len=0, ii=0; ii<len_len; ii++)
 			len = len * 0x100 + *(buf + offs + ii);
 	}
+
+	if ((size_t)len_len + (size_t)len > buf_len - offs)
+		return SC_ERROR_INVALID_DATA;
 
 	if (len && out)   {
 		if (out->value)
@@ -1252,25 +1255,19 @@ awp_parse_key_info(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 	/* Label */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 2, &ikey->label);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: label");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
 	/* Ignore Key ID */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 2, &ikey->id);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: ID");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
-	while (*(buf + offs) == '0')
+	while (offs < buf_len && *(buf + offs) == '0')
 		offs++;
 
 	/* Subject */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 2, &ikey->subject);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: subject");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
 	/* Modulus */
@@ -1281,15 +1278,11 @@ awp_parse_key_info(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 	else
 		len = awp_get_lv(ctx, buf, buf_len, offs, 256, &ikey->modulus);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: modulus");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
 	/* Exponent */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 1, &ikey->exponent);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: exponent");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 
 	LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 }
