@@ -86,42 +86,6 @@
 			 *((c)++)=(unsigned char)(((l)>>16L)&0xff), \
 			 *((c)++)=(unsigned char)(((l)>>24L)&0xff))
 
-
-/*
- * Inspired by or taken from OpenSSL crypto/des/cbc3_enc.c
- */
-static void
-DES_3cbc_encrypt(sm_des_cblock *input, sm_des_cblock *output, long length,
-		 DES_key_schedule *ks1, DES_key_schedule *ks2, sm_des_cblock *iv,
-		 int enc)
-	{
-	int off=((int)length-1)/8;
-	long l8=((length+7)/8)*8;
-	sm_des_cblock icv_out;
-
-	memset(&icv_out, 0, sizeof(icv_out));
-	if (enc == DES_ENCRYPT)   {
-		DES_cbc_encrypt((unsigned char*)input,
-				(unsigned char*)output,length,ks1,iv,enc);
-		DES_cbc_encrypt((unsigned char*)output,
-				(unsigned char*)output,l8,ks2,iv,!enc);
-		DES_cbc_encrypt((unsigned char*)output,
-				(unsigned char*)output,l8,ks1,iv,enc);
-		if ((unsigned)length >= sizeof(sm_des_cblock))
-			memcpy(icv_out,output[off],sizeof(sm_des_cblock));
-	}
-	else   {
-		if ((unsigned)length >= sizeof(sm_des_cblock))
-			memcpy(icv_out,input[off],sizeof(sm_des_cblock));
-		DES_cbc_encrypt((unsigned char*)input,
-				(unsigned char*)output,l8,ks1,iv,enc);
-		DES_cbc_encrypt((unsigned char*)output,
-				(unsigned char*)output,l8,ks2,iv,!enc);
-		DES_cbc_encrypt((unsigned char*)output,
-				(unsigned char*)output,length,ks1,iv,enc);
-	}
-	memcpy(*iv,icv_out,sizeof(sm_des_cblock));
-}
 #endif
 
 
@@ -445,8 +409,7 @@ sm_decrypt_des_cbc3(struct sc_context *ctx, unsigned char *key,
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
 	sm_des_cblock kk,k2;
 	DES_key_schedule ks,ks2;
-	sm_des_cblock icv={0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00};
-	size_t st;
+	sm_des_cblock icv = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 #else
 	unsigned char icv[] = {0x00 ,0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 	EVP_CIPHER_CTX *cctx = NULL;
@@ -478,9 +441,8 @@ sm_decrypt_des_cbc3(struct sc_context *ctx, unsigned char *key,
 	DES_set_key_unchecked(&kk,&ks);
 	DES_set_key_unchecked(&k2,&ks2);
 
-	for (st=0; st<data_len; st+=8)
-		DES_3cbc_encrypt((sm_des_cblock *)(data + st),
-				(sm_des_cblock *)(decrypted + st), 8, &ks, &ks2, &icv, DES_DECRYPT);
+	/* two key 3DES, so the third key schedule is the first one again */
+	DES_ede3_cbc_encrypt(data, decrypted, (long)data_len, &ks, &ks2, &ks, &icv, DES_DECRYPT);
 #else
 	cctx = EVP_CIPHER_CTX_new();
 	alg = sc_evp_cipher(ctx, "DES-EDE-CBC");
@@ -527,8 +489,7 @@ sm_encrypt_des_cbc3(struct sc_context *ctx, unsigned char *key,
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
 	sm_des_cblock kk,k2;
 	DES_key_schedule ks,ks2;
-	sm_des_cblock icv={0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00};
-	size_t st;
+	sm_des_cblock icv = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 #else
 	unsigned char icv[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 	EVP_CIPHER_CTX *cctx = NULL;
@@ -577,8 +538,8 @@ sm_encrypt_des_cbc3(struct sc_context *ctx, unsigned char *key,
 	DES_set_key_unchecked(&kk,&ks);
 	DES_set_key_unchecked(&k2,&ks2);
 
-	for (st=0; st<data_len; st+=8)
-		DES_3cbc_encrypt((sm_des_cblock *)(data + st), (sm_des_cblock *)(*out + st), 8, &ks, &ks2, &icv, DES_ENCRYPT);
+	/* two key 3DES, so the third key schedule is the first one again */
+	DES_ede3_cbc_encrypt(data, *out, (long)data_len, &ks, &ks2, &ks, &icv, DES_ENCRYPT);
 #else
 	cctx = EVP_CIPHER_CTX_new();
 	alg = sc_evp_cipher(ctx, "DES-EDE-CBC");
