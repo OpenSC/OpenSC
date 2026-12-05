@@ -61,14 +61,19 @@ static const char *tag2str(unsigned int tag)
 int sc_asn1_read_tag(const u8 ** buf, size_t buflen, unsigned int *cla_out,
 		     unsigned int *tag_out, size_t *taglen)
 {
-	const u8 *p = *buf;
+	const u8 *p;
 	size_t left = buflen, len;
 	unsigned int cla, tag, i;
 
+	if (!buf || !cla_out || !tag_out || !taglen)
+		return SC_ERROR_INVALID_ASN1_OBJECT;
+
+	p = *buf;
 	*buf = NULL;
 
 	if (left == 0 || !p || buflen == 0)
 		return SC_ERROR_INVALID_ASN1_OBJECT;
+
 	if (*p == 0xff || *p == 0) {
 		/* end of data reached */
 		*cla_out = SC_ASN1_TAG_UNIVERSAL;

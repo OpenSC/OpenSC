@@ -266,6 +266,7 @@ static int sc_pkcs15emu_cac_init(sc_pkcs15_card_t *p15card)
 
 		if (r || !cert_der.value || cert_der.len == 0) {
 			sc_log(card->ctx,  "No cert found,i=%d", i);
+			free(cert_der.value);
 			continue;
 		}
 		cert_info.path.count = (int)cert_der.len;
