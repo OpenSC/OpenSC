@@ -297,8 +297,12 @@ enum {
 
 	/* Bit4id Digital-DNA (NXP ChipDoc, Italian CNS/eID) */
 	SC_CARD_TYPE_CHIPDOC_IT = 46000,
+
+	/* SmartCafe Expert 7 ePKIApplet 2.130 profile */
+	SC_CARD_TYPE_EPKI = 47000,
 };
 
+extern sc_card_driver_t *sc_get_epki_driver(void);
 extern sc_card_driver_t *sc_get_default_driver(void);
 extern sc_card_driver_t *sc_get_cardos_driver(void);
 extern sc_card_driver_t *sc_get_cryptoflex_driver(void);

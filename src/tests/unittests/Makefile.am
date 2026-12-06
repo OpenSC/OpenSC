@@ -17,10 +17,12 @@ endif
 
 noinst_PROGRAMS = asn1 simpletlv cachedir pkcs15filter openpgp-tool hextobin \
 	decode_ecdsa_signature check_macro_reference_loop strip_pkcs1_2_padding \
-	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record
+	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record \
+	epki epki-lifecycle
 TESTS = asn1 simpletlv cachedir pkcs15filter openpgp-tool hextobin \
 	decode_ecdsa_signature check_macro_reference_loop strip_pkcs1_2_padding \
-	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record
+	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record \
+	epki epki-lifecycle
 
 noinst_HEADERS = torture.h
 
@@ -50,6 +52,8 @@ parse_pkcs11_uri_SOURCES = parse_pkcs11_uri.c
 pkcs15_tlv_record_SOURCES = pkcs15-tlv-record.c
 scconf_SOURCES = scconf.c
 pkcs11_params_SOURCES = pkcs11-params.c
+epki_SOURCES = epki.c
+epki_lifecycle_SOURCES = epki-lifecycle.c
 
 if ENABLE_ZLIB
 noinst_PROGRAMS += compression
