@@ -491,7 +491,6 @@ static int sm_encrypt(const struct iso_sm_ctx *ctx, sc_card_t *card,
 			 * without calling SM for each chunk
 			 */
 			if (sm_apdu->lc > 255) {
-				sm_apdu->flags |= SC_APDU_FLAGS_NO_SM;
 				sm_apdu->flags |= SC_APDU_FLAGS_CHAINING;
 			}
 			if (sm_apdu->resplen > 256) {
