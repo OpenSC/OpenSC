@@ -605,7 +605,7 @@
 					public keys are made public, and a secret key gets the token's
 					default, unless <option>--public</option> is given. The secret of
 					<option>--encapsulate</option>, which needs no login, is made public. A
-					private key that is generated or imported is always private.</para></listitem>
+					private key that is generated, imported or unwrapped is always private.</para></listitem>
 				</varlistentry>
 
 				<varlistentry>
