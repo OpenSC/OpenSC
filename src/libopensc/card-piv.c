@@ -4488,26 +4488,14 @@ piv_init(sc_card_t *card)
 			 * Get the PIV_OBJ_SM_CERT_SIGNER and optional sm_in_cvc in cache
 			 * both are in same object. Do not need the object, just the cert in it
 			 * sm_cvc and sm_in_cvc both have EC_keys sm_in_cvc may have RSA signature.
-			 * If not found, sm_nist_start will provide error messages
 			 */
 			r = piv_get_cached_data(card, PIV_OBJ_SM_CERT_SIGNER, NULL, NULL);
+			 /* If not found, sm_nist_start will provide error messages */
+			
 			if (r > 0) {
+				/* get the cvc_in_cert if present */
 				r = piv_cache_internal_data(card, PIV_OBJ_SM_CERT_SIGNER);
-				if (r > 0 &&
-						priv->obj_cache[PIV_OBJ_SM_CERT_SIGNER].internal_obj_data &&
-						priv->obj_cache[PIV_OBJ_SM_CERT_SIGNER].internal_obj_len &&
-						((priv->sm_params.signer_cert_der = malloc(priv->obj_cache[PIV_OBJ_SM_CERT_SIGNER].internal_obj_len)))) {
-					memcpy(priv->sm_params.signer_cert_der,
-							priv->obj_cache[PIV_OBJ_SM_CERT_SIGNER].internal_obj_data,
-							priv->obj_cache[PIV_OBJ_SM_CERT_SIGNER].internal_obj_len);
-					priv->sm_params.signer_cert_der_len = priv->obj_cache[PIV_OBJ_SM_CERT_SIGNER].internal_obj_len;
-					priv->sm_params.flags |= NIST_SM_FLAGS_SM_CERT_SIGNER_PRESENT; /* set for debugging */
-					if (priv->obj_cache[PIV_OBJ_SM_CERT_SIGNER].flags & PIV_OBJ_CACHE_COMPRESSED) {
-						priv->sm_params.flags |= NIST_SM_FLAGS_SM_CERT_SIGNER_COMPRESSED;
-					}
-				}
 			}
-			/* TODO did we have a sm_in_cvc?  Needed if Signing cert was using RSA */
 
 			priv->sm_params.csID = priv->csID;
 
