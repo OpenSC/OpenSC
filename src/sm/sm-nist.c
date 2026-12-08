@@ -240,6 +240,8 @@ static int nist_sm_verify_certs(struct sc_card *card);
 int
 sm_nist_params_cleanup(sm_nist_params_t *params)
 {
+	if (params == NULL)
+		return SC_ERROR_INVALID_ARGUMENTS;
 
 	free(params->signer_cert_der);
 	free(params->sm_in_cvc_der);
