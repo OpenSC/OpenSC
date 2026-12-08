@@ -466,8 +466,11 @@ sm_nist_load_options(sc_card_t *card, sm_nist_params_t *params, char *prefix)
 	option = scconf_get_str(block, "signer_cert_trusted", "");
 	if (option) {
 		sc_log(card->ctx, "conf: signer_cert_trusted = \"%s\"", option);
-		if (strlen(option) > 0)
+		if (strlen(option) > 0) {
+			if (params->signer_cert_trusted)
+				free(params->signer_cert_trusted);
 			params->signer_cert_trusted = strdup(option);
+		}
 	}
 
 	r = SC_SUCCESS;
