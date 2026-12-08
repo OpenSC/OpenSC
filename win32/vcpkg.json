@@ -17,5 +17,5 @@
       "dependencies": ["cmocka"]
     }
   },
-  "builtin-baseline": "e182cb4dd2df2ab02f66a1aabd5f35bbdc9522c7"
+  "builtin-baseline": "d7174ea7ca8398c3aa270ce7d8e48470913fd71b"
 }

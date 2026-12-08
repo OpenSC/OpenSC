@@ -21,7 +21,7 @@ WIXFLAGS = -d ENABLE_MINIDRIVER $(WIXFLAGS)
 MSI_NAME = $(PRODUCT_NAME)-$(PACKAGE_VERSION_MAJOR).$(PACKAGE_VERSION_MINOR).$(PACKAGE_VERSION_FIX)$(PACKAGE_SUFFIX)_$(PLATFORM).msi
 !IF "$(WIX_PACKAGES)" == ""
 WIX_PACKAGES = $(TOPDIR)\win32\packages
-WIX_VERSION = 7.0.0
+WIX_VERSION = 7.0.1
 !ENDIF
 WIX_INCL_DIR = "/I$(WIX_PACKAGES)/wixtoolset.dutil/$(WIX_VERSION)/build/native/include" \
 	"/I$(WIX_PACKAGES)/wixtoolset.wcautil/$(WIX_VERSION)/build/native/include"
@@ -57,10 +57,14 @@ OPENSSL_DEF = /DENABLE_OPENSSL
 OPENSSL_DIR = $(VCPKG_DIR)
 OPENSSL_LIB = $(VCPKG_DIR)\lib\libcrypto.lib
 !ENDIF
-!IF EXIST("$(VCPKG_DIR)\lib\zs.lib")
+!IF EXIST("$(VCPKG_DIR)\lib\libzs.lib")
+ZLIB_LIB = $(VCPKG_DIR)\lib\libzs.lib
+!ELSEIF EXIST("$(VCPKG_DIR)\lib\zs.lib")
+ZLIB_LIB = $(VCPKG_DIR)\lib\zs.lib
+!ENDIF
+!IF "$(ZLIB_LIB)" != ""
 ZLIB_DEF = /DENABLE_ZLIB
 ZLIB_INCL_DIR = /I$(VCPKG_DIR)\include
-ZLIB_LIB = $(VCPKG_DIR)\lib\zs.lib
 !ENDIF
 !IF EXIST("$(VCPKG_DIR)\lib\eac.lib")
 OPENPACE_DEF = /DENABLE_OPENPACE
@@ -105,15 +109,9 @@ WIXFLAGS = -d OpenSSL $(WIXFLAGS)
 
 # If you want support for zlib (Used for PIV and actalis):
 # - uncomment the line starting with ZLIB_DEF
-# - download zlib-dll to C:\zlib-dll (zlib1.dll is added to the installer)
-# - or set ZLIB_INCL_DIR (include directory preceded by "/I") and ZLIB_LIB for a static zlib
+# - set ZLIB_INCL_DIR (include directory preceded by "/I") and ZLIB_LIB for a static zlib
 #ZLIB_DEF = /DENABLE_ZLIB
 !IF "$(ZLIB_DEF)" == "/DENABLE_ZLIB"
-!IF "$(ZLIB_LIB)" == ""
-ZLIB_INCL_DIR = /IC:\zlib-dll\include
-ZLIB_LIB = C:\zlib-dll\lib\zdll.lib
-WIXFLAGS = -d zlib="C:\zlib-dll" $(WIXFLAGS)
-!ENDIF
 OPENSC_FEATURES = $(OPENSC_FEATURES) zlib
 !ENDIF
 
