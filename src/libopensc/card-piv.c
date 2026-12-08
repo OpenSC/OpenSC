@@ -3832,15 +3832,6 @@ piv_finish(sc_card_t *card)
 		for (i = 0; i < PIV_NUM_YK_SLOT_INFO; i++) {
 			free(priv->yk_slot_info[i].pubkey.value);
 		}
-#ifdef ENABLE_PIV_SM
-		piv_clear_cvc_content(&priv->sm_cvc);
-		piv_clear_cvc_content(&priv->sm_in_cvc);
-		piv_clear_sm_session(&priv->sm_session);
-#endif /* ENABLE_PIV_SM */
-
-#ifdef PIV_SM_NIST
-		free(priv->sm_params.signer_cert_der);
-#endif /* PIV_SM_NIST */
 		free(priv);
 		card->drv_data = NULL; /* priv */
 	}
