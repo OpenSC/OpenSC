@@ -909,6 +909,13 @@ verify_rsa_pss(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
 		goto end;
 	}
 
+	md_size = EVP_MD_size(pss_md);
+	if (md_size <= 0) {
+		sc_log_openssl(context);
+		rv = CKR_GENERAL_ERROR;
+		goto end;
+	}
+
 	/* for the mechanisms with hash algorithm, the data
 	 * is already added to the hash buffer, so we need
 	 * to finish the hash operation here
@@ -926,15 +933,25 @@ verify_rsa_pss(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
 		data_len = tmp_len;
 	}
 
+	if (data_len != (CK_ULONG)md_size) {
+		rv = CKR_SIGNATURE_INVALID;
+		goto end;
+	}
+
 	/* special mode - autodetect sLen from signature */
 	/* https://github.com/openssl/openssl/blob/master/crypto/rsa/rsa_pss.c */
 	/* there is no way to pass negative value here, we using maximal value for this */
 	if (param->sLen == ((CK_ULONG)1) << (sizeof(CK_ULONG) * CHAR_BIT - 1)) {
 		sLen = RSA_PSS_SALTLEN_AUTO;
-	} else if (param->sLen > INT_MAX) {
-		rv = CKR_MECHANISM_PARAM_INVALID;
-		goto end;
 	} else {
+		int pkey_bits = EVP_PKEY_bits(pkey);
+		size_t em_len = (pkey_bits > 0) ? (size_t)(pkey_bits - 1 + 7) / 8 : (size_t)EVP_PKEY_size(pkey);
+		size_t max_sLen = (em_len >= (size_t)md_size + 2) ? (em_len - md_size - 2) : 0;
+
+		if (param->sLen > max_sLen) {
+			rv = CKR_MECHANISM_PARAM_INVALID;
+			goto end;
+		}
 		sLen = (int)param->sLen;
 	}
 
@@ -953,17 +970,6 @@ verify_rsa_pss(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
 		sc_log_openssl(context);
 		sc_log(context, "Failed to initialize EVP_PKEY_CTX");
 		rv = CKR_GENERAL_ERROR;
-		goto end;
-	}
-
-	md_size = EVP_MD_size(pss_md);
-	if (md_size <= 0) {
-		sc_log_openssl(context);
-		rv = CKR_GENERAL_ERROR;
-		goto end;
-	}
-	if (data_len != (CK_ULONG)md_size) {
-		rv = CKR_SIGNATURE_INVALID;
 		goto end;
 	}
 

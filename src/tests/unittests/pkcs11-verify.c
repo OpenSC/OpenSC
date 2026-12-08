@@ -641,8 +641,8 @@ test_verify_rsa_pss(void **state)
 			NULL, 0, &mech, NULL, digest, digest_len, sig, (CK_ULONG)sig_len);
 	assert_int_equal(rv, CKR_OK);
 
-	/* Non-sentinel salt length > INT_MAX must be rejected */
-	params.sLen = (CK_ULONG)INT_MAX + 1UL;
+	/* Salt length exceeding maximum permissible for the key (k - 2 - hLen) must be rejected */
+	params.sLen = (CK_ULONG)EVP_PKEY_size(keys->rsa_pkey);
 	rv = sc_pkcs11_verify_data(keys->rsa_spki, keys->rsa_spki_len,
 			NULL, 0, &mech, NULL, digest, digest_len, sig, (CK_ULONG)sig_len);
 	assert_int_equal(rv, CKR_MECHANISM_PARAM_INVALID);
