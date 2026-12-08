@@ -756,6 +756,28 @@ else
 	OPENSSL_LIBS=""
 fi
 
+	#Check if EC is enabled (i.e., OPENSSL_NO_EC is NOT defined)
+	AC_MSG_CHECKING([if OpenSSL supports Elliptic Curve (EC)])
+	saved_CFLAGS="${CFLAGS}"
+	CFLAGS="${CFLAGS} ${OPENSSL_CFLAGS} ${CPPFLAGS}"
+	AC_COMPILE_IFELSE([
+	  AC_LANG_PROGRAM([[
+	    #include <openssl/opensslconf.h>
+	    #ifdef OPENSSL_NO_EC
+	    #error "OpenSSL was compiled without EC support"
+	    #endif
+	  ]], [[]])
+	], [
+	  AC_MSG_RESULT([yes])
+	  AC_DEFINE([HAVE_OPENSSL_EC], [1], [Define to 1 if OpenSSL has EC support])
+	  have_openssl_ec="yes"
+	], [
+	  AC_MSG_RESULT([no])
+	  have_openssl_ec="no"
+	])
+	CFLAGS="${saved_CFLAGS}"
+
+
 if test "${enable_cmocka}" = "detect"; then
 	if test "${have_cmocka}" = "yes" -a "${have_openssl}" = "yes"; then
 		enable_cmocka="yes"
@@ -870,18 +892,20 @@ else
 	OPENPACE_LIBS=""
 fi
 
-if  test "${enable_sm_nist}" = "yes"; then
+if test "${enable_sm_nist}" = "yes" -a "${enable_sm}" = "yes" -a "${enable_openssl}" = "yes" -a "${have_openssl_ec}" == "yes" ; then
 	AC_DEFINE([ENABLE_SM_NIST], [1], [Enable SM NIST])
+else
+	AC_MSG_WARN([ENABLE_SM_NIST requires ENABLE_SM and OpenSSL iconfigured with EC])
+	enable_sm_nist="no"
 fi
 
-if  test "${enable_piv_sm_nist}" = "yes"; then
-	if test "${enable_sm}" = "yes" -a "${enable_openssl}" = "yes" -a "${enable_sm_nist}" = "yes"; then
-		AC_DEFINE([ENABLE_PIV_SM_NIST], [1], [Enable PIV SM NIST])
-		# WIP enable_sm_nist will become the default
-	else
-		AC_MSG_WARN([ENABLE_PIV_SM_NIST requires ENABLE_SM_NIST, ENABLE_SM and ENABLE_OPENSSL])
+if  test "${enable_piv_sm_nist}" = "yes" -a "${enable_sm_nist}" = "yes" ; then
+	AC_DEFINE([ENABLE_PIV_SM_NIST], [1], [Enable PIV SM NIST])
+	# WIP enable_sm_nist will become the default
+else
+	AC_MSG_WARN([ENABLE_PIV_SM_NIST requires ENABLE_SM_NIST])
+	enable_piv_sm_nist="no"
 	fi
-fi
 
 if test "${enable_openct}" = "yes"; then
 	PKG_CHECK_MODULES(
