@@ -926,7 +926,7 @@ app default {
 		# Certificates of root CAs and/or intermediate certificates in the
 		# trust path of the "Secure Messaging Certificate Signer".
 		# The system admin is responsible for verifying these
-		# certificates and may want to check for revocation and experation
+		# certificates and may want to check for revocation and expiration
 		# from time to time.
 
 		# Other card drivers may also use NIST SM.
