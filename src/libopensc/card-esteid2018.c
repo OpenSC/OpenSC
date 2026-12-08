@@ -287,6 +287,11 @@ static int esteid_init(sc_card_t *card) {
 
 	_sc_card_add_ec_alg(card, 384, flags, ext_flags, NULL);
 
+	/* The PKCS#15 emulator covers the whole card; do not enumerate EF.DIR
+	 * applications, otherwise PKCS#11 creates a token for each of them. */
+	sc_free_apps(card);
+	card->app_count = 0;
+
 	LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
 }
 
