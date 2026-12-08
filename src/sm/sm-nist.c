@@ -1225,8 +1225,11 @@ sm_nist_open(struct sc_card *card)
 		goto err;
 
 err:
-	if (r != 0)
-		memset(&priv->sm_session, 0, sizeof(nist_sm_session_t));
+	if (r != 0) {
+		priv->params->flags &= ~NIST_SM_FLAGS_SM_IS_ACTIVE;
+		card->sm_ctx.sm_mode = SM_MODE_NONE;
+		nist_clear_sm_session(&priv->sm_session);
+	}
 	sc_log_openssl(card->ctx); /* catch any not logged above */
 
 	sc_unlock(card);
