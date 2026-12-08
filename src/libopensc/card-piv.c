@@ -4490,8 +4490,8 @@ piv_init(sc_card_t *card)
 			 * sm_cvc and sm_in_cvc both have EC_keys sm_in_cvc may have RSA signature.
 			 */
 			r = piv_get_cached_data(card, PIV_OBJ_SM_CERT_SIGNER, NULL, NULL);
-			 /* If not found, sm_nist_start will provide error messages */
-			
+			/* If not found, sm_nist_start will provide error messages */
+
 			if (r > 0) {
 				/* get the cvc_in_cert if present */
 				r = piv_cache_internal_data(card, PIV_OBJ_SM_CERT_SIGNER);
