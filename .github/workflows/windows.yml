@@ -55,14 +55,39 @@ jobs:
               export "$key=$value"
           done < VERSION.mk
           echo "ARTIFACT_NAME=${PRODUCT_NAME}-${PACKAGE_VERSION_MAJOR}.${PACKAGE_VERSION_MINOR}.${PACKAGE_VERSION_FIX}${PACKAGE_SUFFIX}_${{ matrix.platform }}" >> $GITHUB_ENV
-      - name: Install CPDK
-        run: choco install windows-cryptographic-provider-development-kit -y > $null
+      - name: Runner image version
+        id: image
+        shell: bash
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Cache build tools
+        id: tools-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            C:/Program Files (x86)/Windows Kits/10/Cryptographic Provider Development Kit/Include
+            ~/.dotnet/tools
+            ~/.wix
+            win32/packages
+          key: tools-${{ hashFiles('win32/setup-wix.ps1') }}-${{ steps.image.outputs.version }}
+      - name: Install CPDK and WiX
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        run: |
+          choco install windows-cryptographic-provider-development-kit -y > $null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -ExecutionPolicy Bypass -File win32/setup-wix.ps1
+      - name: Check out vcpkg baseline
+        if: matrix.configuration == 'Release'
+        shell: bash
+        run: |
+          BASELINE=$(jq -r '."builtin-baseline"' win32/vcpkg.json)
+          git -C "$VCPKG_INSTALLATION_ROOT" fetch --quiet origin "$BASELINE"
+          git -C "$VCPKG_INSTALLATION_ROOT" reset --quiet --hard "$BASELINE"
       - name: Cache vcpkg
         if: matrix.configuration == 'Release'
         uses: actions/cache@v6
         with:
           path: ${{ github.workspace }}/vcpkg_cache
-          key: vcpkg-${{ matrix.configuration }}-${{ matrix.platform }}-${{ hashFiles('win32/vcpkg.json', 'win32/ports/**') }}
+          key: vcpkg-${{ matrix.configuration }}-${{ matrix.platform }}-${{ hashFiles('win32/vcpkg.json', 'win32/ports/**') }}-${{ steps.image.outputs.version }}
       - name: Prepare vcpkg
         if: matrix.configuration == 'Release'
         env:
@@ -70,7 +95,7 @@ jobs:
         run: |
           $installed = "${{ github.workspace }}\vcpkg_installed"
           echo "VCPKG_INSTALLED=$installed" >> $env:GITHUB_ENV
-          C:\vcpkg\vcpkg install `
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg" install `
             --overlay-ports=${{ github.workspace }}/win32/ports `
             --triplet ${{ matrix.platform }}-windows-static `
             --x-feature=zlib `
@@ -78,8 +103,6 @@ jobs:
             --x-feature=tests `
             --x-manifest-root ${{ github.workspace }}/win32 `
             --x-install-root $installed
-      - name: Install WIX
-        run: powershell -ExecutionPolicy Bypass -File win32/setup-wix.ps1
       - name: Build OpenSC
         run: |
           $vsPath = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath

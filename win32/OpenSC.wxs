@@ -99,9 +99,6 @@
           </RegistryKey>
         </Component>
 
-        <?ifdef zlib ?>
-          <ComponentRef Id="zlib1.dll" />
-        <?endif?>
         <?ifdef OpenSSL ?>
           <ComponentRef Id="smm_local.dll" />
         <?endif?>
@@ -157,9 +154,6 @@
 
       <Feature Id="OpenSC_tools" Level="1" Title="Command line tools"
           Description="OpenSC tools for debugging and smart card personalization.">
-        <?ifdef zlib ?>
-          <File Directory="INSTALLDIR_TOOLS" Id="zlib1.dll" Source="$(var.zlib)\zlib1.dll" />
-        <?endif?>
         <File Id="opensc.dll" Directory="INSTALLDIR_TOOLS" Source="$(var.SOURCE_DIR)\src\libopensc\opensc.dll" />
         <Files Directory="INSTALLDIR_TOOLS" Include="$(var.SOURCE_DIR)\src\tools\*.exe" />
 
