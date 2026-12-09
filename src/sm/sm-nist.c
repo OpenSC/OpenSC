@@ -895,14 +895,17 @@ sm_nist_open(struct sc_card *card)
 	p += Qehlen;
 
 	r = sc_asn1_put_tag(0x82, NULL, 0, p, sbuflen - (p - sbuf), &p); /* null data */
-	if (r != SC_SUCCESS)
+	if (r != 0) { /* tag 82 with 00 for length */
+		if (r > 0)
+			r = SC_ERROR_INTERNAL;
 		goto err;
+	}
 
 	/* Step H3 send CBh||IDsh|| Qeh  Qeh in 04||x||y */
 	/* Or call sc_transmit directly */
 
 	r = nist_sm_general_io(card, 0x87, cs->p1, 0x04, sbuf, (p - sbuf), rbuf, rbuflen);
-	if (r <= 0)
+	if (r < 0)
 		goto err;
 
 	rbuflen = r;
