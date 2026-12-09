@@ -625,10 +625,6 @@ static CK_RV gostr3410_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len
 }
 #endif /* !defined(OPENSSL_NO_EC) */
 
-/* If no hash function was used, finish with RSA_public_decrypt().
- * If a hash function was used, we can make a big shortcut by
- *   finishing with EVP_VerifyFinal().
- */
 /* Digest for a PKCS#11 hash mechanism, used by RSA-PSS and RSA-OAEP */
 static EVP_MD *
 hash_mech_md(CK_MECHANISM_TYPE hash)
@@ -669,21 +665,410 @@ mgf1_md(CK_RSA_PKCS_MGF_TYPE mgf)
 	}
 }
 
-CK_RV sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
-			const CK_BYTE_PTR pubkey_params, CK_ULONG pubkey_params_len,
-			CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
-			CK_BYTE_PTR data, CK_ULONG data_len,
-			CK_BYTE_PTR signat, CK_ULONG signat_len)
+static CK_RV
+verify_evp_md(EVP_PKEY *pkey, int expected_key_type,
+		sc_pkcs11_operation_t *md,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
 {
-	int res;
+	int res = -1;
+	EVP_MD_CTX *md_ctx = DIGEST_CTX(md);
+
+	/* This does not really use the data argument, but the data
+	 * are already collected in the md_ctx
+	 */
+	sc_log(context, "Trying to verify using EVP");
+	if (EVP_PKEY_base_id(pkey) != expected_key_type) {
+		sc_log(context, "Unexpected key type %d (expected %d)",
+				EVP_PKEY_base_id(pkey), expected_key_type);
+		return CKR_KEY_TYPE_INCONSISTENT;
+	}
+	if (md_ctx == NULL) {
+		sc_log(context, "Missing digest context");
+		return CKR_GENERAL_ERROR;
+	}
+
+	if (expected_key_type == EVP_PKEY_EC) {
+		unsigned char *signat_tmp = NULL;
+		size_t signat_len_tmp = 0;
+		int r;
+
+		r = sc_asn1_sig_value_rs_to_sequence(context, signat,
+				signat_len, &signat_tmp, &signat_len_tmp);
+		if (r == 0 && signat_len_tmp <= UINT_MAX) {
+			res = sc_evp_verify_final(context, md_ctx, signat_tmp, (unsigned int)signat_len_tmp, pkey);
+		} else {
+			sc_log(context, "sc_asn1_sig_value_rs_to_sequence failed r:%d "
+					"or output too long signat_len_tmp:%zu",
+					r, signat_len_tmp);
+		}
+		free(signat_tmp);
+	} else {
+		if (signat_len <= UINT_MAX)
+			res = sc_evp_verify_final(context, md_ctx, signat, (unsigned int)signat_len, pkey);
+	}
+
+	if (res == 1) {
+		return CKR_OK;
+	} else if (res == 0) {
+		sc_log_openssl(context);
+		sc_log(context, "EVP_VerifyFinal(): Signature invalid");
+		return CKR_SIGNATURE_INVALID;
+	} else {
+		sc_log_openssl(context);
+		sc_log(context, "EVP_VerifyFinal() returned %d", res);
+		return CKR_GENERAL_ERROR;
+	}
+}
+
+/* If plain CKM_ECDSA (without any hashing) is used or card supports
+ * on-card CKM_ECDSA_SHAx only we land here. Since for CKM_ECDSA_SHAx no
+ * hashing happened in C_VerifyUpdate() we do it here instead.
+ */
+static CK_RV
+verify_ecdsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech,
+		CK_BYTE_PTR data, CK_ULONG data_len,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
+{
+	int res = -1;
+	size_t signat_len_tmp = 0;
+	unsigned char *signat_tmp = NULL;
+	unsigned char digest[EVP_MAX_MD_SIZE];
+	EVP_PKEY_CTX *ctx = NULL;
+	int r;
+
+	sc_log(context, "Trying to verify using EVP");
+
+	if (EVP_PKEY_base_id(pkey) != EVP_PKEY_EC) {
+		sc_log(context, "Unexpected key type %d for ECDSA", EVP_PKEY_base_id(pkey));
+		return CKR_KEY_TYPE_INCONSISTENT;
+	}
+
+	/* If needed, hash input first */
+	if (mech->mechanism != CKM_ECDSA) {
+		EVP_MD_CTX *mdctx;
+		EVP_MD *md2 = NULL;
+		unsigned int digest_len = 0;
+
+		switch (mech->mechanism) {
+		case CKM_ECDSA_SHA1:
+			md2 = sc_evp_md(context, "sha1");
+			break;
+		case CKM_ECDSA_SHA224:
+			md2 = sc_evp_md(context, "sha224");
+			break;
+		case CKM_ECDSA_SHA256:
+			md2 = sc_evp_md(context, "sha256");
+			break;
+		case CKM_ECDSA_SHA384:
+			md2 = sc_evp_md(context, "sha384");
+			break;
+		case CKM_ECDSA_SHA512:
+			md2 = sc_evp_md(context, "sha512");
+			break;
+		default:
+			return CKR_GENERAL_ERROR;
+		}
+		if (md2 == NULL) {
+			sc_log_openssl(context);
+			return CKR_GENERAL_ERROR;
+		}
+		if ((mdctx = EVP_MD_CTX_new()) == NULL) {
+			sc_log_openssl(context);
+			sc_evp_md_free(md2);
+			return CKR_HOST_MEMORY;
+		}
+		if (!EVP_DigestInit(mdctx, md2) ||
+				!EVP_DigestUpdate(mdctx, data, data_len) ||
+				!EVP_DigestFinal(mdctx, digest, &digest_len)) {
+			sc_log_openssl(context);
+			EVP_MD_CTX_free(mdctx);
+			sc_evp_md_free(md2);
+			return CKR_GENERAL_ERROR;
+		}
+		EVP_MD_CTX_free(mdctx);
+		sc_evp_md_free(md2);
+		data = digest;
+		data_len = digest_len;
+	}
+
+	ctx = sc_evp_pkey_ctx_new(context, pkey);
+	if (ctx == NULL) {
+		sc_log_openssl(context);
+		return CKR_HOST_MEMORY;
+	}
+
+	r = sc_asn1_sig_value_rs_to_sequence(context, signat, signat_len,
+			&signat_tmp, &signat_len_tmp);
+	if (r == 0 && EVP_PKEY_verify_init(ctx) == 1) {
+		res = EVP_PKEY_verify(ctx, signat_tmp, signat_len_tmp, data, data_len);
+	} else if (r != 0) {
+		sc_log(context, "sc_asn1_sig_value_rs_to_sequence failed r:%d", r);
+	}
+	free(signat_tmp);
+	EVP_PKEY_CTX_free(ctx);
+
+	if (res == 1) {
+		return CKR_OK;
+	} else if (res == 0) {
+		sc_log_openssl(context);
+		return CKR_SIGNATURE_INVALID;
+	} else {
+		sc_log_openssl(context);
+		return CKR_GENERAL_ERROR;
+	}
+}
+
+static CK_RV
+verify_eddsa(EVP_PKEY *pkey, CK_BYTE_PTR data, CK_ULONG data_len,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
+{
+#if defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448)
+	EVP_MD_CTX *md_ctx = NULL;
+	int pkey_size, r, res = -1, nid;
+
+	sc_log(context, "Trying to verify EdDSA using EVP");
+
+	nid = EVP_PKEY_base_id(pkey);
+	switch (nid) {
+#ifdef EVP_PKEY_ED25519
+	case EVP_PKEY_ED25519:
+		break;
+#endif
+#ifdef EVP_PKEY_ED448
+	case EVP_PKEY_ED448:
+		break;
+#endif
+	default:
+		sc_log(context, "Unexpected or unsuppored key type %d for CKM_EDDSA", nid);
+		return CKR_GENERAL_ERROR;
+	}
+
+	pkey_size = EVP_PKEY_size(pkey);
+	if (pkey_size <= 0) {
+		sc_log_openssl(context);
+		return CKR_GENERAL_ERROR;
+	}
+	if (signat_len != (CK_ULONG)pkey_size)
+		return CKR_SIGNATURE_INVALID;
+
+	md_ctx = EVP_MD_CTX_new();
+	if (md_ctx == NULL) {
+		sc_log_openssl(context);
+		return CKR_HOST_MEMORY;
+	}
+
+	r = sc_evp_digest_verify_init(context, md_ctx, NULL, NULL, pkey);
+	if (r == 1) {
+		res = EVP_DigestVerify(md_ctx, signat, signat_len, data, data_len);
+	}
+	EVP_MD_CTX_free(md_ctx);
+
+	if (res == 1) {
+		return CKR_OK;
+	} else if (res == 0) {
+		sc_log_openssl(context);
+		return CKR_SIGNATURE_INVALID;
+	} else {
+		sc_log_openssl(context);
+		return CKR_GENERAL_ERROR;
+	}
+#else
+	(void)pkey, (void)data, (void)data_len, (void)signat, (void)signat_len;
+	return CKR_FUNCTION_NOT_SUPPORTED;
+#endif
+}
+
+static CK_RV
+verify_rsa_pss(EVP_PKEY *pkey, CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
+		CK_BYTE_PTR data, CK_ULONG data_len,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
+{
+	CK_RV rv = CKR_GENERAL_ERROR;
+	const CK_RSA_PKCS_PSS_PARAMS *param = NULL;
+	EVP_MD *mgf_md = NULL, *pss_md = NULL;
+	EVP_PKEY_CTX *ctx = NULL;
+	unsigned char digest[EVP_MAX_MD_SIZE];
+	int sLen, md_size, res;
+
+	sc_log(context, "Trying to verify RSA-PSS using EVP");
+
+	if (EVP_PKEY_base_id(pkey) != EVP_PKEY_RSA)
+		return CKR_KEY_TYPE_INCONSISTENT;
+
+	rv = sc_pkcs11_validate_pss_params(mech);
+	if (rv != CKR_OK) {
+		sc_log(context, "Invalid PSS mechanism parameters");
+		return rv;
+	}
+
+	param = (const CK_RSA_PKCS_PSS_PARAMS *)mech->pParameter;
+	mgf_md = mgf1_md(param->mgf);
+	pss_md = hash_mech_md(param->hashAlg);
+	if (mgf_md == NULL || pss_md == NULL) {
+		rv = CKR_MECHANISM_PARAM_INVALID;
+		goto end;
+	}
+
+	md_size = EVP_MD_size(pss_md);
+	if (md_size <= 0) {
+		sc_log_openssl(context);
+		rv = CKR_GENERAL_ERROR;
+		goto end;
+	}
+
+	/* for the mechanisms with hash algorithm, the data
+	 * is already added to the hash buffer, so we need
+	 * to finish the hash operation here
+	 */
+	if (mech->mechanism != CKM_RSA_PKCS_PSS) {
+		EVP_MD_CTX *md_ctx = DIGEST_CTX(md);
+		unsigned int tmp_len;
+
+		if (!md_ctx || !EVP_DigestFinal(md_ctx, digest, &tmp_len)) {
+			sc_log_openssl(context);
+			rv = CKR_GENERAL_ERROR;
+			goto end;
+		}
+		data = digest;
+		data_len = tmp_len;
+	}
+
+	if (data_len != (CK_ULONG)md_size) {
+		rv = CKR_SIGNATURE_INVALID;
+		goto end;
+	}
+
+	/* special mode - autodetect sLen from signature */
+	/* https://github.com/openssl/openssl/blob/master/crypto/rsa/rsa_pss.c */
+	/* there is no way to pass negative value here, we using maximal value for this */
+	if (param->sLen == ((CK_ULONG)1) << (sizeof(CK_ULONG) * CHAR_BIT - 1)) {
+		sLen = RSA_PSS_SALTLEN_AUTO;
+	} else {
+		int pkey_bits = EVP_PKEY_bits(pkey);
+		size_t em_len = (pkey_bits > 0) ? (size_t)(pkey_bits - 1 + 7) / 8 : (size_t)EVP_PKEY_size(pkey);
+		size_t max_sLen = (em_len >= (size_t)md_size + 2) ? (em_len - md_size - 2) : 0;
+
+		if (param->sLen > max_sLen) {
+			rv = CKR_MECHANISM_PARAM_INVALID;
+			goto end;
+		}
+		sLen = (int)param->sLen;
+	}
+
+	ctx = sc_evp_pkey_ctx_new(context, pkey);
+	if (ctx == NULL) {
+		sc_log_openssl(context);
+		rv = CKR_HOST_MEMORY;
+		goto end;
+	}
+
+	if (EVP_PKEY_verify_init(ctx) != 1 ||
+			EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PSS_PADDING) != 1 ||
+			EVP_PKEY_CTX_set_signature_md(ctx, pss_md) != 1 ||
+			EVP_PKEY_CTX_set_rsa_pss_saltlen(ctx, sLen) != 1 ||
+			EVP_PKEY_CTX_set_rsa_mgf1_md(ctx, mgf_md) != 1) {
+		sc_log_openssl(context);
+		sc_log(context, "Failed to initialize EVP_PKEY_CTX");
+		rv = CKR_GENERAL_ERROR;
+		goto end;
+	}
+
+	res = EVP_PKEY_verify(ctx, signat, signat_len, data, data_len);
+	if (res == 1) {
+		rv = CKR_OK;
+	} else if (res == 0) {
+		sc_log_openssl(context);
+		rv = CKR_SIGNATURE_INVALID;
+	} else {
+		sc_log_openssl(context);
+		rv = CKR_GENERAL_ERROR;
+	}
+
+end:
+	EVP_PKEY_CTX_free(ctx);
+	sc_evp_md_free(mgf_md);
+	sc_evp_md_free(pss_md);
+	sc_log(context, "Returning %lu", rv);
+	return rv;
+}
+
+static CK_RV
+verify_rsa_raw(EVP_PKEY *pkey, int pad,
+		CK_BYTE_PTR data, CK_ULONG data_len,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
+{
+	CK_RV rv = CKR_GENERAL_ERROR;
+	unsigned char *rsa_out = NULL;
+	size_t rsa_outlen = 0;
+	int pkey_size = 0, res;
+	EVP_PKEY_CTX *ctx = NULL;
+
+	sc_log(context, "Trying to verify using low-level API");
+
+	if (EVP_PKEY_base_id(pkey) != EVP_PKEY_RSA)
+		return CKR_KEY_TYPE_INCONSISTENT;
+
+	ctx = sc_evp_pkey_ctx_new(context, pkey);
+	if (ctx == NULL) {
+		sc_log_openssl(context);
+		return CKR_HOST_MEMORY;
+	}
+
+	if (EVP_PKEY_verify_recover_init(ctx) != 1 ||
+			EVP_PKEY_CTX_set_rsa_padding(ctx, pad) != 1) {
+		sc_log_openssl(context);
+		goto end;
+	}
+
+	pkey_size = EVP_PKEY_size(pkey);
+	if (pkey_size <= 0) {
+		sc_log_openssl(context);
+		goto end;
+	}
+	rsa_outlen = (size_t)pkey_size;
+	rsa_out = calloc(1, rsa_outlen);
+	if (rsa_out == NULL) {
+		rv = CKR_HOST_MEMORY;
+		goto end;
+	}
+	res = EVP_PKEY_verify_recover(ctx, rsa_out, &rsa_outlen, signat, signat_len);
+	if (res == 1) {
+		if (rsa_outlen == data_len &&
+				(data_len == 0 || (data != NULL && memcmp(rsa_out, data, data_len) == 0)))
+			rv = CKR_OK;
+		else
+			rv = CKR_SIGNATURE_INVALID;
+	} else if (res == 0 || res == -1) {
+		/* OpenSSL returns 0 and LibreSSL returns -1 on RSA recovery/padding failure */
+		sc_log_openssl(context);
+		sc_log(context, "EVP_PKEY_verify_recover(): Signature invalid");
+		rv = CKR_SIGNATURE_INVALID;
+	} else {
+		sc_log_openssl(context);
+		sc_log(context, "EVP_PKEY_verify_recover() returned %d", res);
+	}
+
+end:
+	free(rsa_out);
+	EVP_PKEY_CTX_free(ctx);
+	return rv;
+}
+
+CK_RV
+sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
+		const CK_BYTE_PTR pubkey_params, CK_ULONG pubkey_params_len,
+		CK_MECHANISM_PTR mech, sc_pkcs11_operation_t *md,
+		CK_BYTE_PTR data, CK_ULONG data_len,
+		CK_BYTE_PTR signat, CK_ULONG signat_len)
+{
 	CK_RV rv = CKR_GENERAL_ERROR;
 	EVP_PKEY *pkey = NULL;
 	const unsigned char *pubkey_tmp = NULL;
-	EVP_MD_CTX *md_ctx = NULL;
-	int sLen;
 
-	if (mech->mechanism == CKM_GOSTR3410)
-	{
+	if (mech == NULL)
+		return CKR_ARGUMENTS_BAD;
+
+	if (mech->mechanism == CKM_GOSTR3410) {
 #if !defined(OPENSSL_NO_EC)
 		return gostr3410_verify_data(pubkey, pubkey_len,
 				pubkey_params, pubkey_params_len,
@@ -694,6 +1079,9 @@ CK_RV sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 #endif
 	}
 
+	if (pubkey == NULL || pubkey_len > LONG_MAX)
+		return CKR_ARGUMENTS_BAD;
+
 	/*
 	 * PKCS#11 does not define CKA_VALUE for public keys, and different cards
 	 * return either the raw or spki versions as defined in PKCS#15
@@ -702,375 +1090,61 @@ CK_RV sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 	 */
 	pubkey_tmp = pubkey; /* pass in so pubkey pointer is not modified */
 
-	pkey = d2i_PUBKEY(NULL, &pubkey_tmp, (long)pubkey_len);
+	pkey = sc_d2i_pubkey(context, &pubkey_tmp, (long)pubkey_len);
 	if (pkey == NULL) {
 		sc_log_openssl(context);
 		return CKR_GENERAL_ERROR;
 	}
 
-	if (md != NULL && (mech->mechanism == CKM_SHA1_RSA_PKCS
-		|| mech->mechanism == CKM_MD5_RSA_PKCS
-		|| mech->mechanism == CKM_RIPEMD160_RSA_PKCS
-		|| mech->mechanism == CKM_SHA224_RSA_PKCS
-		|| mech->mechanism == CKM_SHA256_RSA_PKCS
-		|| mech->mechanism == CKM_SHA384_RSA_PKCS
-		|| mech->mechanism == CKM_SHA512_RSA_PKCS
-		|| mech->mechanism == CKM_ECDSA_SHA1
-		|| mech->mechanism == CKM_ECDSA_SHA224
-		|| mech->mechanism == CKM_ECDSA_SHA256
-		|| mech->mechanism == CKM_ECDSA_SHA384
-		|| mech->mechanism == CKM_ECDSA_SHA512
-		)) {
-		md_ctx = DIGEST_CTX(md);
-
-		/* This does not really use the data argument, but the data
-		 * are already collected in the md_ctx
-		 */
-		sc_log(context, "Trying to verify using EVP");
-		if (md_ctx) {
-
-			if (EVP_PKEY_base_id(pkey) == EVP_PKEY_EC) {
-				unsigned char *signat_tmp = NULL;
-				size_t signat_len_tmp;
-				int r;
-				r = sc_asn1_sig_value_rs_to_sequence(NULL, signat,
-						signat_len, &signat_tmp, &signat_len_tmp);
-				if (r == 0 && signat_len_tmp < UINT_MAX) {
-					res = EVP_VerifyFinal(md_ctx, signat_tmp, (unsigned int) signat_len_tmp, pkey);
-				} else {
-					sc_log(context, "sc_asn1_sig_value_rs_to_sequence failed r:%d "
-							"or output too long signat_len_tmp:%zu",
-							r, signat_len_tmp);
-					res = -1;
-				}
-				free(signat_tmp);
-			} else {
-				if (signat_len <= UINT_MAX)
-					res = EVP_VerifyFinal(md_ctx, signat, (unsigned int)signat_len, pkey);
-				else
-					res = -1;
-			}
-		} else {
-			res = -1;
-		}
-		EVP_PKEY_free(pkey);
-		if (res == 1)
-			return CKR_OK;
-		else if (res == 0) {
-			sc_log_openssl(context);
-			sc_log(context, "EVP_VerifyFinal(): Signature invalid");
-			return CKR_SIGNATURE_INVALID;
-		} else {
-			sc_log_openssl(context);
-			sc_log(context, "EVP_VerifyFinal() returned %d\n", res);
-			return CKR_GENERAL_ERROR;
-		}
-	} else	/* If plain CKM_ECDSA (without any hashing) is used or card supports
-		 * on-card CKM_ECDSA_SHAx only we land here. Since for CKM_ECDSA_SHAx no
-		 * hashing happened in C_VerifyUpdate() we do it here instead.
-		 */
-		if (md == NULL && (mech->mechanism == CKM_ECDSA
-		    || mech->mechanism == CKM_ECDSA_SHA1
-		    || mech->mechanism == CKM_ECDSA_SHA224
-		    || mech->mechanism == CKM_ECDSA_SHA256
-		    || mech->mechanism == CKM_ECDSA_SHA384
-		    || mech->mechanism == CKM_ECDSA_SHA512)) {
-		size_t signat_len_tmp;
-		unsigned char *signat_tmp = NULL;
-		unsigned int mdbuf_len;
-		unsigned char *mdbuf = NULL;
-		EVP_PKEY_CTX *ctx;
-		int r;
-
-		sc_log(context, "Trying to verify using EVP");
-
-		/* If needed, hash input first
-		 */
-		if (mech->mechanism == CKM_ECDSA_SHA1
-		    || mech->mechanism == CKM_ECDSA_SHA224
-		    || mech->mechanism == CKM_ECDSA_SHA256
-		    || mech->mechanism == CKM_ECDSA_SHA384
-		    || mech->mechanism == CKM_ECDSA_SHA512) {
-			EVP_MD_CTX *mdctx;
-			EVP_MD *md = NULL;
-			switch (mech->mechanism) {
-				case CKM_ECDSA_SHA1:
-					md = sc_evp_md(context, "sha1");
-					break;
-				case CKM_ECDSA_SHA224:
-					md = sc_evp_md(context, "sha224");
-					break;
-				case CKM_ECDSA_SHA256:
-					md = sc_evp_md(context, "sha256");
-					break;
-				case CKM_ECDSA_SHA384:
-					md = sc_evp_md(context, "sha384");
-					break;
-				case CKM_ECDSA_SHA512:
-					md = sc_evp_md(context, "sha512");
-					break;
-				default:
-					EVP_PKEY_free(pkey);
-					return CKR_GENERAL_ERROR;
-			}
-			mdbuf_len = EVP_MD_size(md);
-			mdbuf = calloc(1, mdbuf_len);
-			if (mdbuf == NULL) {
-				EVP_PKEY_free(pkey);
-				sc_evp_md_free(md);
-				return CKR_DEVICE_MEMORY;
-			}
-			if ((mdctx = EVP_MD_CTX_new()) == NULL) {
-				sc_log_openssl(context);
-				free(mdbuf);
-				EVP_PKEY_free(pkey);
-				sc_evp_md_free(md);
-				return CKR_GENERAL_ERROR;
-			}
-			if (!EVP_DigestInit(mdctx, md)
-				|| !EVP_DigestUpdate(mdctx, data, data_len)
-				|| !EVP_DigestFinal(mdctx, mdbuf, &mdbuf_len)) {
-				sc_log_openssl(context);
-				EVP_PKEY_free(pkey);
-				EVP_MD_CTX_free(mdctx);
-				sc_evp_md_free(md);
-				free(mdbuf);
-				return CKR_GENERAL_ERROR;
-			}
-			EVP_MD_CTX_free(mdctx);
-			sc_evp_md_free(md);
-			data = mdbuf;
-			data_len = mdbuf_len;
-		}
-
-		res = 0;
-		switch (EVP_PKEY_base_id(pkey)) {
-		case EVP_PKEY_EC:
-			ctx = sc_evp_pkey_ctx_new(context, pkey);
-			r = sc_asn1_sig_value_rs_to_sequence(NULL, signat, signat_len,
-					&signat_tmp, &signat_len_tmp);
-			if (r == 0 && ctx && EVP_PKEY_verify_init(ctx) == 1) {
-				res = EVP_PKEY_verify(ctx, signat_tmp, signat_len_tmp, data, data_len);
-			}
-			free(signat_tmp);
-			EVP_PKEY_CTX_free(ctx);
-			break;
-#ifdef EVP_PKEY_ED25519
-		case EVP_PKEY_ED25519:
-#endif
-#ifdef EVP_PKEY_ED448
-		case EVP_PKEY_ED448:
-#endif
-#if defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448)
-			md_ctx = EVP_MD_CTX_create();
-			if (md_ctx == NULL) {
-				EVP_PKEY_free(pkey);
-				free(mdbuf);
-				return CKR_GENERAL_ERROR;
-			}
-
-			rv = EVP_DigestVerifyInit(md_ctx, NULL, NULL, NULL, pkey);
-			if (rv == 1) {
-				res = EVP_DigestVerify(md_ctx, signat, signat_len, data, data_len);
-			}
-			EVP_MD_CTX_free(md_ctx);
-			break;
-#endif /* defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448) */
-		default:
-			sc_log(context, "Unknown base type %u.", EVP_PKEY_base_id(pkey));
-		}
-
-		free(mdbuf);
-		EVP_PKEY_free(pkey);
-
-		if (res == 1) {
-			return CKR_OK;
-		} else if (res == 0) {
-			sc_log_openssl(context);
-			return CKR_SIGNATURE_INVALID;
-		} else {
-			sc_log_openssl(context);
-			return CKR_GENERAL_ERROR;
-		}
-	} else {
-		unsigned char *rsa_out = NULL, pad;
-		size_t rsa_outlen = 0;
-		int pkey_size = 0;
-		EVP_PKEY_CTX *ctx = sc_evp_pkey_ctx_new(context, pkey);
-		if (!ctx) {
-			sc_log_openssl(context);
-			EVP_PKEY_free(pkey);
-			return CKR_DEVICE_MEMORY;
-		}
-
-		sc_log(context, "Trying to verify using low-level API");
-		switch (mech->mechanism) {
-		case CKM_RSA_PKCS:
-		case CKM_MD5_RSA_PKCS:
-		case CKM_RIPEMD160_RSA_PKCS:
-		 	pad = RSA_PKCS1_PADDING;
-		 	break;
-		case CKM_RSA_X_509:
-			pad = RSA_NO_PADDING;
-			break;
-		case CKM_RSA_PKCS_PSS:
-		case CKM_SHA1_RSA_PKCS_PSS:
-		case CKM_SHA224_RSA_PKCS_PSS:
-		case CKM_SHA256_RSA_PKCS_PSS:
-		case CKM_SHA384_RSA_PKCS_PSS:
-		case CKM_SHA512_RSA_PKCS_PSS:
-			pad = RSA_NO_PADDING;
-			break;
-		default:
-			EVP_PKEY_free(pkey);
-			EVP_PKEY_CTX_free(ctx);
-			return CKR_ARGUMENTS_BAD;
-		}
-
-		if (EVP_PKEY_verify_recover_init(ctx) != 1 ||
-			EVP_PKEY_CTX_set_rsa_padding(ctx, pad) != 1) {
-			sc_log_openssl(context);
-			EVP_PKEY_CTX_free(ctx);
-			EVP_PKEY_free(pkey);
-			return CKR_GENERAL_ERROR;
-		}
-
-		pkey_size = EVP_PKEY_size(pkey);
-		if (pkey_size <= 0) {
-			sc_log_openssl(context);
-			EVP_PKEY_free(pkey);
-			EVP_PKEY_CTX_free(ctx);
-			return CKR_GENERAL_ERROR;
-		}
-		rsa_outlen = (size_t)pkey_size;
-		rsa_out = calloc(1, rsa_outlen);
-		if (rsa_out == NULL) {
-			EVP_PKEY_free(pkey);
-			EVP_PKEY_CTX_free(ctx);
-			return CKR_DEVICE_MEMORY;
-		}
-		if (EVP_PKEY_verify_recover(ctx, rsa_out, &rsa_outlen, signat, signat_len) != 1) {
-			sc_log_openssl(context);
-			free(rsa_out);
-			EVP_PKEY_free(pkey);
-			EVP_PKEY_CTX_free(ctx);
-			sc_log(context, "RSA_public_decrypt() returned %d\n", (int) rsa_outlen);
-			return CKR_GENERAL_ERROR;
-		}
-		EVP_PKEY_CTX_free(ctx);
-		/* For PSS mechanisms we can not simply compare the "decrypted"
-		 * data -- we need to verify the PSS padding is valid
-		 */
-		if (mech->mechanism == CKM_RSA_PKCS_PSS ||
-		    mech->mechanism == CKM_SHA1_RSA_PKCS_PSS ||
-		    mech->mechanism == CKM_SHA224_RSA_PKCS_PSS ||
-		    mech->mechanism == CKM_SHA256_RSA_PKCS_PSS ||
-		    mech->mechanism == CKM_SHA384_RSA_PKCS_PSS ||
-		    mech->mechanism == CKM_SHA512_RSA_PKCS_PSS) {
-			CK_RSA_PKCS_PSS_PARAMS* param = NULL;
-			EVP_MD *mgf_md = NULL, *pss_md = NULL;
-			unsigned char digest[EVP_MAX_MD_SIZE];
-
-			if (mech->pParameter == NULL || mech->ulParameterLen < sizeof(CK_RSA_PKCS_PSS_PARAMS)) {
-				free(rsa_out);
-				EVP_PKEY_free(pkey);
-				sc_log(context, "PSS mechanism requires valid parameter");
-				return CKR_MECHANISM_PARAM_INVALID;
-			}
-			rv = sc_pkcs11_validate_pss_params(mech);
-			if (rv != CKR_OK) {
-				free(rsa_out);
-				EVP_PKEY_free(pkey);
-				sc_log(context, "Invalid PSS mechanism parameters");
-				return rv;
-			}
-
-			param = (CK_RSA_PKCS_PSS_PARAMS*)mech->pParameter;
-			mgf_md = mgf1_md(param->mgf);
-			if (mgf_md == NULL) {
-				free(rsa_out);
-				EVP_PKEY_free(pkey);
-				return CKR_MECHANISM_PARAM_INVALID;
-			}
-
-			pss_md = hash_mech_md(param->hashAlg);
-			if (pss_md == NULL) {
-				sc_evp_md_free(mgf_md);
-				free(rsa_out);
-				EVP_PKEY_free(pkey);
-				return CKR_MECHANISM_PARAM_INVALID;
-			}
-
-			/* for the mechanisms with hash algorithm, the data
-			 * is already added to the hash buffer, so we need
-			 * to finish the hash operation here
-			 */
-			if (mech->mechanism != CKM_RSA_PKCS_PSS) {
-				EVP_MD_CTX *md_ctx = DIGEST_CTX(md);
-				unsigned char *tmp = digest;
-				unsigned int tmp_len;
-
-				if (!md_ctx || !EVP_DigestFinal(md_ctx, tmp, &tmp_len)) {
-					sc_log_openssl(context);
-					sc_evp_md_free(mgf_md);
-					sc_evp_md_free(pss_md);
-					free(rsa_out);
-					EVP_PKEY_free(pkey);
-					return CKR_GENERAL_ERROR;
-				}
-				data = tmp;
-				data_len = tmp_len;
-			}
-			rv = CKR_SIGNATURE_INVALID;
-
-			/* special mode - autodetect sLen from signature */
-			/* https://github.com/openssl/openssl/blob/master/crypto/rsa/rsa_pss.c */
-			/* there is no way to pass negative value here, we using maximal value for this */
-			if (((CK_ULONG) 1 ) << (sizeof(CK_ULONG) * CHAR_BIT -1) == param->sLen || param->sLen > INT_MAX)
-				sLen = RSA_PSS_SALTLEN_AUTO;
-			else
-				sLen = (int) param->sLen;
-
-			if ((ctx = sc_evp_pkey_ctx_new(context, pkey)) == NULL ||
-				EVP_PKEY_verify_init(ctx) != 1 ||
-				EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PSS_PADDING) != 1 ||
-				EVP_PKEY_CTX_set_signature_md(ctx, pss_md) != 1 ||
-				EVP_PKEY_CTX_set_rsa_pss_saltlen(ctx, sLen) != 1 ||
-				EVP_PKEY_CTX_set_rsa_mgf1_md(ctx, mgf_md) != 1) {
-				sc_log_openssl(context);
-				sc_evp_md_free(mgf_md);
-				sc_evp_md_free(pss_md);
-				free(rsa_out);
-				EVP_PKEY_free(pkey);
-				EVP_PKEY_CTX_free(ctx);
-				sc_log(context, "Failed to initialize EVP_PKEY_CTX");
-				return rv;
-			}
-
-			if (data_len == (unsigned int)EVP_MD_size(pss_md) &&
-					EVP_PKEY_verify(ctx, signat, signat_len, data, data_len) == 1) {
-				rv = CKR_OK;
-			} else {
-				sc_log_openssl(context);
-			}
-			EVP_PKEY_free(pkey);
-			EVP_PKEY_CTX_free(ctx);
-			sc_evp_md_free(mgf_md);
-			sc_evp_md_free(pss_md);
-			free(rsa_out);
-			sc_log(context, "Returning %lu", rv);
-			return rv;
-		} else {
-			EVP_PKEY_free(pkey);
-		}
-
-		if ((unsigned int) rsa_outlen == data_len && memcmp(rsa_out, data, data_len) == 0)
-			rv = CKR_OK;
+	switch (mech->mechanism) {
+	case CKM_SHA1_RSA_PKCS:
+	case CKM_MD5_RSA_PKCS:
+	case CKM_RIPEMD160_RSA_PKCS:
+	case CKM_SHA224_RSA_PKCS:
+	case CKM_SHA256_RSA_PKCS:
+	case CKM_SHA384_RSA_PKCS:
+	case CKM_SHA512_RSA_PKCS:
+		rv = verify_evp_md(pkey, EVP_PKEY_RSA, md, signat, signat_len);
+		break;
+	case CKM_ECDSA_SHA1:
+	case CKM_ECDSA_SHA224:
+	case CKM_ECDSA_SHA256:
+	case CKM_ECDSA_SHA384:
+	case CKM_ECDSA_SHA512:
+		if (md != NULL)
+			rv = verify_evp_md(pkey, EVP_PKEY_EC, md, signat, signat_len);
 		else
-			rv = CKR_SIGNATURE_INVALID;
-		free(rsa_out);
+			rv = verify_ecdsa(pkey, mech, data, data_len, signat, signat_len);
+		break;
+	case CKM_ECDSA:
+		if (md == NULL)
+			rv = verify_ecdsa(pkey, mech, data, data_len, signat, signat_len);
+		else
+			rv = CKR_ARGUMENTS_BAD;
+		break;
+	case CKM_EDDSA:
+		rv = verify_eddsa(pkey, data, data_len, signat, signat_len);
+		break;
+	case CKM_RSA_PKCS_PSS:
+	case CKM_SHA1_RSA_PKCS_PSS:
+	case CKM_SHA224_RSA_PKCS_PSS:
+	case CKM_SHA256_RSA_PKCS_PSS:
+	case CKM_SHA384_RSA_PKCS_PSS:
+	case CKM_SHA512_RSA_PKCS_PSS:
+		rv = verify_rsa_pss(pkey, mech, md, data, data_len, signat, signat_len);
+		break;
+	case CKM_RSA_PKCS:
+		rv = verify_rsa_raw(pkey, RSA_PKCS1_PADDING, data, data_len, signat, signat_len);
+		break;
+	case CKM_RSA_X_509:
+		rv = verify_rsa_raw(pkey, RSA_NO_PADDING, data, data_len, signat, signat_len);
+		break;
+	default:
+		rv = CKR_ARGUMENTS_BAD;
+		break;
 	}
 
+	EVP_PKEY_free(pkey);
 	return rv;
 }
 
@@ -1119,7 +1193,10 @@ sc_pkcs11_encrypt_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 		return CKR_MECHANISM_INVALID;
 	}
 
-	pkey = d2i_PUBKEY(NULL, &pubkey_tmp, pubkey_len);
+	if (pubkey == NULL || pubkey_len > LONG_MAX)
+		return CKR_ARGUMENTS_BAD;
+
+	pkey = sc_d2i_pubkey(context, &pubkey_tmp, (long)pubkey_len);
 	if (pkey == NULL) {
 		sc_log_openssl(context);
 		return CKR_GENERAL_ERROR;
