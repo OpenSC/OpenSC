@@ -54,12 +54,16 @@ jobs:
           path: |
             tests/*.log
             src/tests/unittests/*.log
-      - &use_cache
-        uses: actions/cache@v6
-        id: cache-build
+      - name: Pack build tree
+        if: matrix.arch == 'amd64' && (matrix.build != 'dist' || matrix.dist == '24.04') # used by later jobs
+        run: tar --exclude-vcs -cf "$RUNNER_TEMP/build-tree.tar" .
+      - name: Upload build tree
+        if: matrix.arch == 'amd64' && (matrix.build != 'dist' || matrix.dist == '24.04')
+        uses: actions/upload-artifact@v7
         with:
-          path: ./*
-          key: ${{ runner.os }}-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.build }}-${{ github.sha }}
+          name: build-tree-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.build }}
+          path: ${{ runner.temp }}/build-tree.tar
+          retention-days: 1
       - name: Upload build artifacts
         if: matrix.build == 'dist'
         uses: actions/upload-artifact@v7
@@ -148,11 +152,14 @@ jobs:
           packages: ${{ env.BASE_DEPS }}
           version: apt-24.04-amd64-base
           execute_install_scripts: true
-      - uses: actions/cache@v6
-        id: cache-build
+      - name: Download build tree
+        uses: actions/download-artifact@v8
         with:
-          path: ./*
-          key: ${{ runner.os }}-24.04-amd64-valgrind-${{ github.sha }}
+          name: build-tree-24.04-amd64-valgrind
+          path: ${{ runner.temp }}
+      - &extract_build
+        name: Extract build tree
+        run: tar -xf "$RUNNER_TEMP/build-tree.tar"
       - run: .github/setup-linux.sh clang-tidy
       - run: .github/build.sh clang-tidy
 
@@ -175,7 +182,13 @@ jobs:
     runs-on: ubuntu-${{ matrix.dist }}
     needs: [build]
     steps:
-      - *use_cache
+      - &download_build
+        name: Download build tree
+        uses: actions/download-artifact@v8
+        with:
+          name: build-tree-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.build }}
+          path: ${{ runner.temp }}
+      - *extract_build
       - run: git clone $JCARDSIM
       - uses: actions/setup-java@v6
         with:
@@ -197,7 +210,8 @@ jobs:
     runs-on: ubuntu-${{ matrix.dist }}
     needs: [build]
     steps:
-      - *use_cache
+      - *download_build
+      - *extract_build
       - run: .github/setup-linux.sh ${{ matrix.target }} debug
       - run: .github/test-${{ matrix.target }}.sh
 
@@ -232,12 +246,14 @@ jobs:
             config.log
             tests/*.log
             src/tests/unittests/*.log
-      - uses: actions/cache@v6
-        id: cache-build
-        if: ${{ success() }}
+      - name: Pack build tree
+        run: tar --exclude-vcs -cf "$RUNNER_TEMP/build-tree.tar" .
+      - name: Upload build tree
+        uses: actions/upload-artifact@v7
         with:
-          path: ./*
-          key: ${{ runner.os }}-libressl-${{ github.sha }}
+          name: build-tree-libressl
+          path: ${{ runner.temp }}/build-tree.tar
+          retention-days: 1
       - if: ${{ steps.libressl-cache.outputs.cache-hit != 'true' }}
         name: Cache LibreSSL build
         uses: actions/cache/save@v6
@@ -260,11 +276,12 @@ jobs:
           packages: ${{ env.BASE_DEPS }}
           version: apt-latest-base
           execute_install_scripts: true
-      - uses: actions/cache@v6
-        id: cache-build
+      - name: Download build tree
+        uses: actions/download-artifact@v8
         with:
-          path: ./*
-          key: ${{ runner.os }}-libressl-${{ github.sha }}
+          name: build-tree-libressl
+          path: ${{ runner.temp }}
+      - *extract_build
       - run: .github/setup-linux.sh ${{ matrix.target }} libressl
       - run: .github/test-${{ matrix.target }}.sh
       - run: .github/test-${{ matrix.target }}.sh valgrind
@@ -276,11 +293,12 @@ jobs:
     runs-on: ubuntu-latest
     needs: [build, build-mingw]
     steps:
-      - uses: actions/cache@v6
-        id: cache-build
+      - name: Download build tree
+        uses: actions/download-artifact@v8
         with:
-          path: ./*
-          key: ${{ runner.os }}-24.04-amd64-dist-${{ github.sha }}
+          name: build-tree-24.04-amd64-dist
+          path: ${{ runner.temp }}
+      - *extract_build
       - name: Pull mingw build artifacts
         uses: actions/download-artifact@v8
         with:
