@@ -778,7 +778,12 @@ piv_sm_nist_pre_transmit_callback(sc_card_t *card, sc_apdu_t *apdu)
 		break;
 	case 0x24: /* CHANGE REFERENCE DATA */
 		break;
+	case 0x2C: /* RESET RETRY COUNTER */
+		break;
+	case 0x47: /* GERERATE KEY PAIR */
+		break;
 	case 0x86: /* GENERAL AUTHENTICATE */
+		break;
 	case 0x87: /* GENERAL AUTHENTICATE */
 		break;
 	default: /* just issue the plain apdu */
