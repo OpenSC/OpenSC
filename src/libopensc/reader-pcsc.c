@@ -713,10 +713,9 @@ static int pcsc_disconnect(sc_reader_t * reader)
 	if (!priv->gpriv->cardmod && !(reader->ctx->flags & SC_CTX_FLAG_TERMINATE)) {
 		LONG rv = priv->gpriv->SCardDisconnect(priv->pcsc_card, priv->gpriv->disconnect_action);
 		PCSC_TRACE(reader, "SCardDisconnect returned", rv);
-		if (rv == SCARD_S_SUCCESS) {
-			// Card was successfully disconnected, reset the card handle
-			priv->pcsc_card = 0;
-		}
+		/* The handle is unusable afterwards even if disconnecting failed,
+		 * e.g. with SCARD_E_INVALID_HANDLE after the reader was reattached. */
+		priv->pcsc_card = 0;
 	}
 	reader->flags &= SC_READER_REMOVED;
 	return SC_SUCCESS;
@@ -1852,6 +1851,14 @@ static int pcsc_wait_for_event(sc_context_t *ctx, unsigned int event_mask, sc_re
 					if ((prev_state & SCARD_STATE_PRESENT) && !(state & SCARD_STATE_PRESENT)) {
 						sc_log(ctx, "card removed event");
 						*event |= SC_EVENT_CARD_REMOVED;
+					}
+
+					/* Requires pcsc-lite 1.6.5+ to function properly */
+					if ((prev_state & SCARD_STATE_PRESENT) && (state & SCARD_STATE_PRESENT)
+							&& (state & 0xFFFF0000) != (prev_state & 0xFFFF0000)) {
+						sc_log(ctx, "card swapped event");
+						*event |= SC_EVENT_CARD_REMOVED;
+						*event |= SC_EVENT_CARD_INSERTED;
 					}
 
 					if ((state & SCARD_STATE_UNKNOWN) && !(prev_state & SCARD_STATE_UNKNOWN)) {
