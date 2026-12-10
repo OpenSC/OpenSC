@@ -157,6 +157,7 @@ sc_pkcs15_card_new
 sc_pkcs15_change_pin
 sc_pkcs15_compare_id
 sc_pkcs15_compute_signature
+sc_pkcs15_decapsulate
 sc_pkcs15_decipher
 sc_pkcs15_decode_aodf_entry
 sc_pkcs15_decode_cdf_entry
