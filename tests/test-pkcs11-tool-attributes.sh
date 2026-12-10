@@ -51,13 +51,15 @@ assert $? "The secret key was not private by default"
 # --public makes it public, and cannot be used with --private.
 $PKCS11_TOOL "${PRIV_ARGS[@]}" --keygen --key-type AES:16 --label attr-aes-public --id 25 --public
 assert $? "Failed to generate a public AES key"
-$PKCS11_TOOL "${PRIV_ARGS[@]}" --type secrkey --id 25 --read-attribute CKA_PRIVATE > attrs.out
-assert $? "Failed to read CKA_PRIVATE from the public secret key"
+$PKCS11_TOOL "${PUB_ARGS[@]}" --type secrkey --id 25 --read-attribute CKA_PRIVATE > attrs.out
+assert $? "Failed to read CKA_PRIVATE from the public secret key without a login"
 grep -qx "CKA_PRIVATE: false" attrs.out
 assert $? "The secret key generated with --public is not public"
-$PKCS11_TOOL "${PRIV_ARGS[@]}" --keygen --key-type AES:16 --id 26 --private --public > /dev/null 2>&1
+$PKCS11_TOOL "${PRIV_ARGS[@]}" --keygen --key-type AES:16 --id 26 --private --public > /dev/null 2> priv-pub.err
 [[ $? != 0 ]]
 assert $? "--private and --public were accepted together"
+grep -q "cannot be used together" priv-pub.err
+assert $? "--private with --public failed without the mutual exclusion message"
 
 $PKCS11_TOOL "${PRIV_ARGS[@]}" --type secrkey --id 21 --read-attribute no_such_attribute > /dev/null 2>&1
 [[ $? != 0 ]]
@@ -122,6 +124,6 @@ echo "Cleanup"
 echo "======================================================="
 token_cleanup
 
-rm -f attrs.out set-id.err
+rm -f attrs.out set-id.err priv-pub.err
 
 exit $ERRORS
