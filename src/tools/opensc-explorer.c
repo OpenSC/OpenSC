@@ -130,103 +130,101 @@ struct command {
 	const char *	help;
 };
 
-static struct command	cmds[] = {
-	{ do_echo,
-		"echo",	"[<string> ...]",
-		"display arguments"			},
-	{ do_ls,
-		"ls",	"[<pattern> ...]",
-		"list files in the current DF"		},
-	{ do_find,
-		"find",	"[<start-id> [<end-id>]]",
-		"find all files in the current DF"	},
-	{ do_find_tags,
-		"find_tags",	"[<start-tag> [<end-tag>]]",
-		"find all tags of data objects in the current context"	},
-	{ do_cd,
-		"cd",	"{.. | <file-id> | aid:<DF-name>}",
-		"change to another DF"			},
-	{ do_cat,
-		"cat",	"[{<file-id> | sfi:<sfi-id>} [<rec-no>]]"
-	,	"print the contents of [a record in] an EF"		},
-	{ do_info,
-		"info",	"[<file-id>]",
-		"display attributes of card file"	},
-	{ do_create,
-		"create",	"<file-id> <size>",
-		"create a new EF"			},
-	{ do_mkdir,
-		"mkdir",	"<file-id> <size>",
-		"create a new DF"			},
-	{ do_delete,
-		"delete",	"<file-id>",
-		"remove an EF/DF"			},
-	{ do_delete,
-		"rm",	"<file-id>",
-		"remove an EF/DF"			},
-	{ do_pininfo,
-		"pin_info",	"{CHV|KEY|AUT|PRO}<key-ref>",
-		"get information on PIN or key from the card"	},
-	{ do_verify,
-		"verify",	"{CHV|KEY|AUT|PRO}<key-ref> [<pin>]",
-		"present a PIN or key to the card"	},
-	{ do_change,
-		"change",	"CHV<pin-ref> [[<old-pin>] <new-pin>]",
-		"change a PIN"                          },
-	{ do_unblock,
-		"unblock",	"CHV<pin-ref> [<puk> [<new-pin>]]",
-		"unblock a PIN"                         },
-	{ do_put,
-		"put",	"<file-id> [<input-file>]",
-		"copy a local file to the card"		},
-	{ do_get,
-		"get",	"<file-id> [<output-file>]",
-		"copy an EF to a local file"		},
-	{ do_get_record,
-		"get_record",	"<file-id> <rec-no> [<output-file>]",
-		"copy a record of an EF to a local file"	},
-	{ do_get_data,
-		"do_get",	"<hex-tag> [<output-file>]",
-		"get a data object"			},
-	{ do_put_data,
-		"do_put",	"<hex-tag> <data>",
-		"put a data object"			},
-	{ do_erase,
-		"erase",	"",
-		"erase card"				},
-	{ do_random,
-		"random",	"<count> [<output-file>]",
-		"obtain <count> random bytes from card"	},
-	{ do_update_record,
-		"update_record", "<file-id> <rec-no> <rec-offs> <data>",
-		"update record"				},
-	{ do_update_binary,
-		"update_binary", "<file-id> <offs> <data>",
-		"update binary"				},
-	{ do_apdu,
-		"apdu",	"<data> ...",
-		"send a custom apdu command"		},
-	{ do_asn1,
-		"asn1",	"[<file-id> [<rec-no>] [<offs>]]",
-		"decode an ASN.1 file or record"	},
-	{ do_sm,
-		"sm",	"{open|close}",
-		"call SM 'open' or 'close' handlers, if available"},
-	{ do_debug,
-		"debug",	"[<value>]",
-		"get/set the debug level"		},
-	{ do_quit,
-		"quit",	"",
-		"quit this program"			},
-	{ do_quit,
-		"exit",	"",
-		"quit this program"			},
-	{ do_help,
-		"help",	"",
-		"show this help"			},
-	{ NULL, NULL, NULL, NULL }
+static struct command cmds[] = {
+		{do_echo,
+			"echo",			"[<string> ...]",
+			"display arguments"												 },
+		{do_ls,
+			"ls",		      "[<pattern> ...]",
+			"list files in the current DF"										      },
+		{do_find,
+			"find",			"[<start-id> [<end-id>]]",
+			"find all files in the current DF"										  },
+		{do_find_tags,
+			"find_tags",	     "[<start-tag> [<end-tag>]]",
+			"find all tags of data objects in the current context"							      },
+		{do_cd,
+			"cd",		      "{.. | <file-id> | aid:<DF-name> | path:<AID>}",
+			"change to another file or DF"										      },
+		{do_cat,
+			"cat",		       "[{<file-id> | sfi:<sfi-id>} [<rec-no>]]",	  "print the contents of [a record in] an EF"},
+		{do_info,
+			"info",			"[<file-id>]",
+			"display attributes of card file"										   },
+		{do_create,
+			"create",		  "<file-id> <size>",
+			"create a new EF"												   },
+		{do_mkdir,
+			"mkdir",		 "<file-id> <size>",
+			"create a new DF"												   },
+		{do_delete,
+			"delete",		  "<file-id>",
+			"remove an EF/DF"												   },
+		{do_delete,
+			"rm",		      "<file-id>",
+			"remove an EF/DF"												   },
+		{do_pininfo,
+			"pin_info",		    "{CHV|KEY|AUT|PRO}<key-ref>",
+			"get information on PIN or key from the card"									     },
+		{do_verify,
+			"verify",		  "{CHV|KEY|AUT|PRO}<key-ref> [<pin>]",
+			"present a PIN or key to the card"										  },
+		{do_change,
+			"change",		  "CHV<pin-ref> [[<old-pin>] <new-pin>]",
+			"change a PIN"												      },
+		{do_unblock,
+			"unblock",		   "CHV<pin-ref> [<puk> [<new-pin>]]",
+			"unblock a PIN"												     },
+		{do_put,
+			"put",		       "<file-id> [<input-file>]",
+			"copy a local file to the card"										     },
+		{do_get,
+			"get",		       "<file-id> [<output-file>]",
+			"copy an EF to a local file"											},
+		{do_get_record,
+			"get_record",	      "<file-id> <rec-no> [<output-file>]",
+			"copy a record of an EF to a local file"									    },
+		{do_get_data,
+			"do_get",		  "<hex-tag> [<output-file>]",
+			"get a data object"												 },
+		{do_put_data,
+			"do_put",		  "<hex-tag> <data>",
+			"put a data object"												 },
+		{do_erase,
+			"erase",		 "",
+			"erase card"													},
+		{do_random,
+			"random",		  "<count> [<output-file>]",
+			"obtain <count> random bytes from card"									     },
+		{do_update_record,
+			"update_record",	 "<file-id> <rec-no> <rec-offs> <data>",
+			"update record"												     },
+		{do_update_binary,
+			"update_binary",	 "<file-id> <offs> <data>",
+			"update binary"												     },
+		{do_apdu,
+			"apdu",			"<data> ...",
+			"send a custom apdu command"											},
+		{do_asn1,
+			"asn1",			"[<file-id> [<rec-no>] [<offs>]]",
+			"decode an ASN.1 file or record"										    },
+		{do_sm,
+			"sm",		      "{open|close}",
+			"call SM 'open' or 'close' handlers, if available"								  },
+		{do_debug,
+			"debug",		 "[<value>]",
+			"get/set the debug level"											   },
+		{do_quit,
+			"quit",			"",
+			"quit this program"												 },
+		{do_quit,
+			"exit",			"",
+			"quit this program"												 },
+		{do_help,
+			"help",			"",
+			"show this help"												    },
+		{NULL,	       NULL, NULL,					    NULL				       }
 };
-
 
 static char *path_to_filename(const sc_path_t *path, const char sep, size_t rec)
 {
@@ -387,14 +385,25 @@ arg_to_path(const char *arg, sc_path_t *path, int is_id)
 	memset(path, 0, sizeof(sc_path_t));
 
 	if (strncasecmp(arg, "aid:", strlen("aid:")) == 0) {
-		/* DF aid */
+		/* DF name */
 		const char *p = arg + strlen("aid:");
 		int r;
 
 		path->type = SC_PATH_TYPE_DF_NAME;
 		path->len  = sizeof(path->value);
 		if ((r = sc_hex_to_bin(p, path->value, &path->len)) < 0) {
-			fprintf(stderr, "Error parsing AID: %s\n", p);
+			fprintf(stderr, "Error parsing DF name: %s\n", p);
+			return r;
+		}
+	} else if (strncasecmp(arg, "path:", strlen("path:")) == 0) {
+		/* AID path */
+		const char *p = arg + strlen("path:");
+		int r;
+
+		path->type = SC_PATH_TYPE_PATH;
+		path->len = sizeof(path->value);
+		if ((r = sc_hex_to_bin(p, path->value, &path->len)) < 0) {
+			fprintf(stderr, "Error parsing AID path: %s\n", p);
 			return r;
 		}
 	} else {
@@ -722,6 +731,7 @@ static int do_cd(int argc, char **argv)
 {
 	sc_path_t path;
 	sc_file_t *file;
+	int is_aid_path;
 	int r;
 
 	if (argc != 1)
@@ -754,6 +764,7 @@ static int do_cd(int argc, char **argv)
 		current_path = path;
 		return 0;
 	}
+	is_aid_path = strncasecmp(argv[0], "path:", strlen("path:")) == 0;
 	if (arg_to_path(argv[0], &path, 0) != 0)
 		return usage(do_cd);
 
@@ -762,10 +773,10 @@ static int do_cd(int argc, char **argv)
 		r = sc_select_file(card, &path, &file);
 	sc_unlock(card);
 	if (r) {
-		check_ret(r, SC_AC_OP_SELECT, "unable to select DF", current_file);
+		check_ret(r, SC_AC_OP_SELECT, "unable to select file", current_file);
 		return -1;
 	}
-	if ((file->type != SC_FILE_TYPE_DF) && (file->type != SC_FILE_TYPE_UNKNOWN) &&
+	if (!is_aid_path && (file->type != SC_FILE_TYPE_DF) && (file->type != SC_FILE_TYPE_UNKNOWN) &&
 			(card->type != SC_CARD_TYPE_BELPIC_EID)) {
 		fprintf(stderr, "Error: file is not a DF.\n");
 		sc_file_free(file);
