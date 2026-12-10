@@ -290,6 +290,7 @@ struct sc_card;
  *	- 'encode apdu' - SM encoding of the raw APDU;
  *	- 'decrypt response' - decode card answer;
  *	- 'close' - close SM session.
+ *	- 'stop' - called from sc_sm_stop() to give more control over using close.
  */
 struct sm_card_operations {
 	int (*open)(struct sc_card *card);
@@ -301,6 +302,7 @@ struct sm_card_operations {
 			unsigned char * buf, size_t count);
 	int (*update_binary)(struct sc_card *card, unsigned int idx,
 			const unsigned char * buf, size_t count);
+	int (*stop)(struct sc_card *card);
 };
 
 /*

@@ -198,6 +198,16 @@ sc_sm_stop(struct sc_card *card)
     int r = SC_SUCCESS;
 
     if (card) {
+	if (card->ctx)
+		SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
+
+	/* Not all SMs need to be closed on failure */
+	if (card->sm_ctx.sm_mode == SM_MODE_TRANSMIT
+		&& card->sm_ctx.ops.stop) {
+		r = card->sm_ctx.ops.stop(card);
+		return r;
+	}
+
         if (card->sm_ctx.sm_mode == SM_MODE_TRANSMIT
                 && card->sm_ctx.ops.close)
             r = card->sm_ctx.ops.close(card);
