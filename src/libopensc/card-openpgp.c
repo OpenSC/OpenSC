@@ -115,6 +115,25 @@ static pgp_ec_curves_alt_t ec_curves_alt[] = {
 		{{{-1}},				  {{-1}},		  0  }	/* This entry must not be touched. */
 };
 
+/*
+ * Internal: find alternative curve entry for Curve25519 or Ed25519.
+ * Matches either the RFC 8410 OID or the pre-RFC 8410 OID.
+ */
+static pgp_ec_curves_alt_t *
+pgp_find_alt_curve(const struct sc_object_id *oid)
+{
+	size_t i;
+
+	if (!oid)
+		return NULL;
+
+	for (i = 0; ec_curves_alt[i].size > 0; i++) {
+		if (sc_compare_oid(oid, &ec_curves_alt[i].oid_alt) ||
+		    sc_compare_oid(oid, &ec_curves_alt[i].oid))
+			return &ec_curves_alt[i];
+	}
+	return NULL;
+}
 #endif /* ENABLE_OPENSSL */
 
 static pgp_ec_curves_t *ec_curves_openpgp = ec_curves_openpgp34 + 4;
@@ -309,7 +328,7 @@ get_full_pgp_aid(sc_card_t *card, sc_file_t *file)
 
 	if (file != NULL) {
 		/* explicitly get the full aid */
-		r = sc_get_data(card, 0x004F, file->name, sizeof file->name);
+		r = sc_get_data(card, DO_AID, file->name, sizeof file->name);
 		file->namelen = MAX(r, 0);
 	}
 
@@ -856,10 +875,10 @@ pgp_decode_kdf_do(sc_card_t *card, struct pgp_priv_data *priv)
 	}
 
 	switch (*p) {
-	case 0x08:
+	case OPENPGP_HASH_ALGO_SHA256:
 		pin_kdf_info->hash_algo = "SHA256";
 		break;
-	case 0x0A:
+	case OPENPGP_HASH_ALGO_SHA512:
 		pin_kdf_info->hash_algo = "SHA512";
 		break;
 	default:
@@ -943,8 +962,8 @@ pgp_get_card_features(sc_card_t *card)
 
 	if (priv->bcd_version >= OPENPGP_CARD_2_0) {
 		/* get card capabilities from "historical bytes" DO */
-		if ((pgp_get_blob(card, priv->mf, 0x5f52, &blob) >= 0) &&
-		    (blob->data != NULL) && (blob->data[0] == 0x00)) {
+		if ((pgp_get_blob(card, priv->mf, DO_HIST_BYTES, &blob) >= 0) &&
+				(blob->data != NULL) && (blob->data[0] == 0x00)) {
 
 			if (blob->len > 4) {
 				pgp_parse_hist_bytes(card, blob->data+1, blob->len-4);
@@ -967,13 +986,13 @@ pgp_get_card_features(sc_card_t *card)
 	if (priv->bcd_version >= OPENPGP_CARD_3_4) {
 		/* Parse supported algorithms from Algorithm Information DO
 		 * see OpenPGP card spec 3.4 section 4.4.3.11 */
-		if (pgp_get_blob(card, priv->mf, 0x00fa, &blobfa) >= 0) {
+		if (pgp_get_blob(card, priv->mf, DO_ALGO_INFO, &blobfa) >= 0) {
 			pgp_blob_t *child;
 			pgp_enumerate_blob(card, blobfa);
 			/* There will be multiple children with the same ID, but
 			 * different algos, so we need to iterate over all of them */
 			for (child = blobfa->files; child; child = child->next) {
-				if ((child->id < 0x00c1) || (child->id > 0x00c3))
+				if ((child->id < DO_ALGO_ATTR_SIG) || (child->id > DO_ALGO_ATTR_AUT))
 					continue;
 				sc_cardctl_openpgp_key_gen_store_info_t key_info;
 				if (pgp_parse_algo_attr_blob(card, child, &key_info) >= 0)
@@ -989,8 +1008,8 @@ pgp_get_card_features(sc_card_t *card)
 	    (pgp_get_blob(card, blob6e, 0x0073, &blob73) >= 0)) {
 
 		/* get "extended capabilities" DO */
-		if ((pgp_get_blob(card, blob73, 0x00c0, &blob) >= 0) &&
-		    (blob->data != NULL) && (blob->len > 0)) {
+		if ((pgp_get_blob(card, blob73, DO_EXT_CAPABILITIES, &blob) >= 0) &&
+				(blob->data != NULL) && (blob->len > 0)) {
 			if ((blob->data[0] & 0x01) && (priv->bcd_version >= OPENPGP_CARD_3_3)) {
 				priv->ext_caps |= EXT_CAP_KDF_DO;
 			}
@@ -1051,8 +1070,8 @@ pgp_get_card_features(sc_card_t *card)
 		}
 
 		/* get max. PIN length from "CHV status bytes" DO */
-		if ((pgp_get_blob(card, blob73, 0x00c4, &blob) >= 0) &&
-			(blob->data != NULL) && (blob->len > 1)) {
+		if ((pgp_get_blob(card, blob73, DO_CHV_STATUS, &blob) >= 0) &&
+				(blob->data != NULL) && (blob->len > 1)) {
 			/* 2nd byte in "CHV status bytes" DO means "max. PIN length" */
 			card->max_pin_len = blob->data[1];
 		}
@@ -1088,7 +1107,7 @@ pgp_get_card_features(sc_card_t *card)
 		 * algorithm is found in the "algorithm attributes" DOs, it is supported by the card as
 		 * well and therefore added
 		 * see OpenPGP card spec 1.1 & 2.x section 4.3.3.6 / v3.x section 4.4.3.7 */
-		for (i = 0x00c1; i <= 0x00c3; i++) {
+		for (i = DO_ALGO_ATTR_SIG; i <= DO_ALGO_ATTR_AUT; i++) {
 			sc_cardctl_openpgp_key_gen_store_info_t key_info;
 
 			sc_log(card->ctx, "Parsing algorithm attributes DO %uX" , i);
@@ -1100,7 +1119,6 @@ pgp_get_card_features(sc_card_t *card)
 					LOG_TEST_RET(card->ctx, SC_ERROR_INTERNAL, "Cannot add algorithm");
 			}
 		}
-
 	}
 
 	LOG_FUNC_RETURN(card->ctx, handled_algos);
@@ -1871,10 +1889,17 @@ pgp_get_pubkey_pem(sc_card_t *card, unsigned int tag, u8 *buf, size_t buf_len)
 		&& (r = pgp_read_blob(card, pubkey_blob)) >= 0) {
 
 		switch(tag & 0xFFFE) {
-			case DO_SIGN: aa_tag = 0x00C1; break;
-			case DO_ENCR: aa_tag = 0x00C2; break;
-			case DO_AUTH: aa_tag = 0x00C3; break;
-			default: r = SC_ERROR_INCORRECT_PARAMETERS;
+		case DO_SIGN:
+			aa_tag = DO_ALGO_ATTR_SIG;
+			break;
+		case DO_ENCR:
+			aa_tag = DO_ALGO_ATTR_DEC;
+			break;
+		case DO_AUTH:
+			aa_tag = DO_ALGO_ATTR_AUT;
+			break;
+		default:
+			r = SC_ERROR_INCORRECT_PARAMETERS;
 		}
 
 		/* Get EC parameters from Algorithm Attribute if present */
@@ -2116,7 +2141,7 @@ pgp_put_data_plain(sc_card_t *card, unsigned int tag, const u8 *buf, size_t buf_
 	LOG_FUNC_CALLED(card->ctx);
 
 	/* Extended Header list (DO 004D) needs a variant of PUT DATA command */
-	if (tag == 0x004D) {
+	if (tag == DO_EXT_HEADER_LIST) {
 		ins = 0xDB;
 		p1 = 0x3F;
 		p2 = 0xFF;
@@ -2480,7 +2505,7 @@ pgp_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		u8 c4data[10];
 		int r;
 
-		r = sc_get_data(card, 0x00c4, c4data, sizeof(c4data));
+		r = sc_get_data(card, DO_CHV_STATUS, c4data, sizeof(c4data));
 		LOG_TEST_RET(card->ctx, r, "reading CHV status bytes failed");
 
 		if (r != 7)
@@ -2879,18 +2904,16 @@ pgp_update_new_algo_attr(sc_card_t *card, sc_cardctl_openpgp_key_gen_store_info_
 			unsigned char *aoid = NULL; /* ASN1 */
 			size_t aoid_len;
 			struct sc_object_id *scoid = NULL;
+			pgp_ec_curves_alt_t *curve = NULL;
 
 			scoid = &key_info->u.ec.oid;
 			/*
 			 * Current OpenPGP cards use pre RFC8410 OIDs for ECDH and EdDSA
 			 * so convert to older versions of the OIDs.
 			 */
-			for (i = 0; ec_curves_alt[i].size > 0; i++) {
-				if (sc_compare_oid(scoid, &ec_curves_alt[i].oid_alt)) {
-					scoid = &ec_curves_alt[i].oid;
-					break;
-				}
-			}
+			curve = pgp_find_alt_curve(scoid);
+			if (curve)
+				scoid = &curve->oid;
 
 			r = sc_encode_oid(card->ctx, scoid, &aoid, &aoid_len);
 			LOG_TEST_RET(card->ctx, r, "invalid ec oid");
@@ -2995,11 +3018,60 @@ pgp_store_creationtime(sc_card_t *card, u8 key_id, time_t *outtime)
 	sc_log(card->ctx, "Creation time %s.", timestring);
 	/* Code borrowed from GnuPG */
 	ulong2bebytes(buf, (unsigned long)createtime);
-	r = pgp_put_data(card, 0x00CD + key_id, buf, 4);
+	r = pgp_put_data(card, DO_CREATIONTIME_BASE + key_id, buf, 4);
 	LOG_TEST_RET(card->ctx, r, "Cannot write to DO");
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
+/**
+ * Encode a big-endian binary value as OpenPGP MPI (RFC 4880, section 3.2):
+ * two bytes of bit count followed by the value without leading zero bytes.
+ * If out is NULL, only outsize may be written.
+ */
+int
+pgp_mpi_encode(const u8 *be_bin, size_t be_bin_len, u8 **out, size_t *outsize)
+{
+	size_t bits = 0;
+	size_t len;
+	u8 c;
+
+	if (!out && !outsize)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	if (be_bin == NULL && be_bin_len > 0)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	while (be_bin_len > 0 && *be_bin == 0) {
+		be_bin++;
+		be_bin_len--;
+	}
+
+	if (be_bin_len > 0) {
+		bits = be_bin_len * 8;
+		for (c = be_bin[0]; !(c & 0x80); c <<= 1)
+			bits--;
+	}
+
+	if (bits > 0xFFFF)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	len = 2 + be_bin_len;
+
+	if (outsize != NULL)
+		*outsize = len;
+
+	if (out != NULL) {
+		u8 *p = *out;
+
+		if (p == NULL && !(p = *out = malloc(len)))
+			return SC_ERROR_OUT_OF_MEMORY;
+		ushort2bebytes(p, (unsigned short)bits);
+		if (be_bin_len > 0)
+			memcpy(p + 2, be_bin, be_bin_len);
+	}
+
+	return SC_SUCCESS;
+}
 
 /**
  * Internal: calculate and store PGP fingerprints.
@@ -3014,18 +3086,23 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 	size_t fp_buffer_len;
 	u8 *p; /* use this pointer to set fp_buffer content */
 	size_t pk_packet_len;
-	unsigned int tag = 0x00C6 + key_info->key_id;
+	unsigned int tag = DO_FP_BASE + key_info->key_id;
 	pgp_blob_t *fpseq_blob = NULL;
 	u8 *newdata = NULL;
 	int r;
-	u8 *oidv = NULL;
-	size_t oidv_len = 0;
+	u8 *oid = NULL;
+	size_t oid_len = 0;
+	u8 *ecpoint = NULL;
+	size_t ecpoint_len = 0;
+	size_t field_length = 0;
+	size_t mpi_len = 0;
 
 	LOG_FUNC_CALLED(card->ctx);
 
 	/* constructing public-key packet length */
 	/* RSA */
 	if (key_info->algorithm == SC_OPENPGP_KEYALGO_RSA) {
+		size_t m_len = 0, e_len = 0;
 
 		if (key_info->u.rsa.modulus == NULL
 			|| key_info->u.rsa.exponent == NULL
@@ -3037,41 +3114,83 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 			goto err;
 		}
 
+		r = pgp_mpi_encode(key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len), NULL, &m_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA modulus MPI");
+		r = pgp_mpi_encode(key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len), NULL, &e_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA exponent MPI");
+
 		/* https://tools.ietf.org/html/rfc4880  page 41, 72 */
-		pk_packet_len =   1   /* version number */
-				+ 4   /* creation time */
-				+ 1   /* algorithm */
-				+ 2   /* algorithm-specific fields: RSA modulus+exponent */
-				+ (BYTES4BITS(key_info->u.rsa.modulus_len))
-				+ 2
-				+ (BYTES4BITS(key_info->u.rsa.exponent_len));
+		pk_packet_len = 1   /* version number */
+				+ 4 /* creation time */
+				+ 1 /* algorithm */
+				+ m_len + e_len;
 
 	}
 	/* ECC */
 	else if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH || /* also includes XEDDSA */
 			key_info->algorithm == SC_OPENPGP_KEYALGO_ECDSA ||
 			key_info->algorithm == SC_OPENPGP_KEYALGO_EDDSA) {
+		const struct sc_object_id *scoid = &key_info->u.ec.oid;
+		int is_25519 = 0;
+		pgp_ec_curves_alt_t *curve = NULL;
+		size_t ecp_len = 0;
+
 		if (key_info->u.ec.ecpointQ == NULL || (key_info->u.ec.ecpointQ_len) == 0) {
 			sc_log(card->ctx, "Error: ecpoint required!");
 			r = SC_ERROR_INVALID_ARGUMENTS;
 			goto err;
 		}
 
-		/* TODO check if we need OID conversion similar as in `pgp_update_new_algo_attr()` */
-		if (SC_SUCCESS == sc_asn1_encode_object_id(&oidv, &oidv_len, &key_info->u.ec.oidv)) {
-			key_info->u.ec.oidv_len = oidv_len;
-		} else {
-			key_info->u.ec.oidv_len = 0;
+		/* OpenPGP uses the pre RFC8410 OIDs for Curve25519 and Ed25519,
+		 * same as in pgp_update_new_algo_attr() */
+		curve = pgp_find_alt_curve(scoid);
+		if (curve) {
+			scoid = &curve->oid;
+			is_25519 = 1;
 		}
+
+		/* OID content bytes, without tag and length (RFC 6637, section 9) */
+		r = sc_asn1_encode_object_id(&oid, &oid_len, scoid);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Invalid EC OID");
+		if (oid_len == 0 || oid_len > 254) {
+			r = SC_ERROR_INVALID_ARGUMENTS;
+			LOG_TEST_GOTO_ERR(card->ctx, r, "Invalid EC OID length");
+		}
+
+		if (is_25519 && key_info->u.ec.ecpointQ_len == 32) {
+			/* native Curve25519/Ed25519 point gets 0x40 prefix in OpenPGP */
+			ecpoint_len = key_info->u.ec.ecpointQ_len + 1;
+			ecpoint = malloc(ecpoint_len);
+			if (ecpoint == NULL) {
+				r = SC_ERROR_NOT_ENOUGH_MEMORY;
+				goto err;
+			}
+			ecpoint[0] = OPENPGP_POINT_FORMAT_25519;
+			memcpy(ecpoint + 1, key_info->u.ec.ecpointQ, key_info->u.ec.ecpointQ_len);
+			field_length = 255;
+		} else {
+			ecpoint_len = key_info->u.ec.ecpointQ_len;
+			ecpoint = malloc(ecpoint_len);
+			if (ecpoint == NULL) {
+				r = SC_ERROR_NOT_ENOUGH_MEMORY;
+				goto err;
+			}
+			memcpy(ecpoint, key_info->u.ec.ecpointQ, ecpoint_len);
+			/* uncompressed point 04 || X || Y */
+			field_length = is_25519 ? 255 : (ecpoint_len - 1) / 2 * 8;
+		}
+
+		r = pgp_mpi_encode(ecpoint, ecpoint_len, NULL, &ecp_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode EC point MPI");
 
 		/* https://tools.ietf.org/html/rfc4880  page 41, 72
 		 * and https://tools.ietf.org/html/rfc6637 section 9 (page 8 and 9) */
-		pk_packet_len = 1			       /* version number */
-				+ 4			       /* creation time */
-				+ 1			       /* algorithm */
-				+ 1			       /* oid len */
-				+ key_info->u.ec.oidv_len      /* oid */
-				+ key_info->u.ec.ecpointQ_len; /* ecpoint */
+		pk_packet_len = 1	   /* version number */
+				+ 4	   /* creation time */
+				+ 1	   /* algorithm */
+				+ 1	   /* oid len */
+				+ oid_len  /* oid */
+				+ ecp_len; /* ecpoint */
 
 		/* KDF parameters for ECDH */
 		if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH) {
@@ -3095,72 +3214,56 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 	}
 
 	/* constructing public-key packet */
-	p[0] = 0x99;   /* http://tools.ietf.org/html/rfc4880  page 71 */
-	ushort2bebytes(++p, (unsigned short)pk_packet_len);
-	/* start pk_packet */
+	*p++ = OPENPGP_FINGERPRINT_V4_TAG; /* http://tools.ietf.org/html/rfc4880  page 71 */
+	ushort2bebytes(p, (unsigned short)pk_packet_len);
 	p += 2;
-	*p = 4;        /* Version 4 key */
-	ulong2bebytes(++p, (unsigned long)ctime);    /* Creation time */
+	/* start pk_packet */
+	*p++ = OPENPGP_KEY_VERSION_4;		/* Version 4 key */
+	ulong2bebytes(p, (unsigned long)ctime); /* Creation time */
 	p += 4;
 
 	/* RSA */
 	if (key_info->algorithm == SC_OPENPGP_KEYALGO_RSA) {
-		unsigned short bytes_length = 0;
-
-		*p = 1; /* Algorithm ID, RSA */
-		p += 1;
-
-		/* Modulus */
-		bytes_length = BYTES4BITS(key_info->u.rsa.modulus_len);
-		ushort2bebytes(p, (unsigned short)key_info->u.rsa.modulus_len);
-		p += 2;
-		memcpy(p, key_info->u.rsa.modulus, bytes_length);
-		p += bytes_length;
-
-		/* Exponent */
-		bytes_length = BYTES4BITS(key_info->u.rsa.exponent_len);
-		ushort2bebytes(p, (unsigned short)key_info->u.rsa.exponent_len);
-		p += 2;
-		memcpy(p, key_info->u.rsa.exponent, bytes_length);
+		*p++ = SC_OPENPGP_KEYALGO_RSA; /* Algorithm ID, RSA */
+		r = pgp_mpi_encode(key_info->u.rsa.modulus, BYTES4BITS(key_info->u.rsa.modulus_len), &p, &mpi_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA modulus MPI");
+		p += mpi_len;
+		r = pgp_mpi_encode(key_info->u.rsa.exponent, BYTES4BITS(key_info->u.rsa.exponent_len), &p, &mpi_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode RSA exponent MPI");
+		p += mpi_len;
 	}
 	/* ECC */
 	else if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH || /* includes XEDDSA */
 			key_info->algorithm == SC_OPENPGP_KEYALGO_ECDSA ||
 			key_info->algorithm == SC_OPENPGP_KEYALGO_EDDSA) {
 		/* Algorithm ID, see https://tools.ietf.org/html/rfc6637#section-5 */
-		*p = key_info->algorithm + 6;
-		p += 1;
-		*p = oidv_len;
-		p += 1;
-		if (oidv != NULL) {
-			memcpy(p, oidv, oidv_len);
-			p += oidv_len;
-		}
-		memcpy(p, key_info->u.ec.ecpointQ, key_info->u.ec.ecpointQ_len);
+		*p++ = key_info->algorithm;
+		*p++ = (u8)oid_len;
+		memcpy(p, oid, oid_len);
+		p += oid_len;
+		r = pgp_mpi_encode(ecpoint, ecpoint_len, &p, &mpi_len);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot encode EC point MPI");
+		p += mpi_len;
 
 		/* KDF parameters for ECDH */
 		if (key_info->algorithm == SC_OPENPGP_KEYALGO_ECDH) {
 			/* https://tools.ietf.org/html/rfc6637#section-8
 			 * This is copied from GnuPG's ecdh_params() function in app-openpgp.c */
-			p += BYTES4BITS(key_info->u.ec.ecpointQ_len);
-			*p = 0x03; /* number of bytes following */
-			p += 1;
-			*p = 0x01; /* version of this format */
-			p += 1;
-			if (key_info->u.ec.key_length <= 256) { /* ec bit size <= 256 */
-				*p = 0x08;	/* KDF algo */
-				*(p+1) = 0x07;	/* KEK algo */
-			} else if (key_info->u.ec.key_length <= 384) { /* ec bit size <= 384 */
-				*p = 0x09;	/* KDF algo */
-				*(p+1) = 0x08;	/* KEK algo */
-			} else {		/* ec bit size = 512 or 521*/
-				*p = 0x0a;	/* KDF algo */
-				*(p+1) = 0x09;	/* KEK algo */
+			*p++ = OPENPGP_ECDH_KDF_PARAMS_LEN;	 /* number of bytes following */
+			*p++ = OPENPGP_ECDH_KDF_VERSION_1;	 /* version of this format */
+			if (field_length <= 256) {		 /* ec bit size <= 256 */
+				*p++ = OPENPGP_HASH_ALGO_SHA256; /* KDF algo */
+				*p++ = OPENPGP_SYM_ALGO_AES128;	 /* KEK algo */
+			} else if (field_length <= 384) {	 /* ec bit size <= 384 */
+				*p++ = OPENPGP_HASH_ALGO_SHA384; /* KDF algo */
+				*p++ = OPENPGP_SYM_ALGO_AES256;	 /* KEK algo */
+			} else {				 /* ec bit size = 512 or 521 */
+				*p++ = OPENPGP_HASH_ALGO_SHA512; /* KDF algo */
+				*p++ = OPENPGP_SYM_ALGO_AES256;	 /* KEK algo */
 			}
 		}
 	} else {
 		r = SC_ERROR_NOT_SUPPORTED;
-		goto err;
 	}
 
 	p = NULL;
@@ -3175,12 +3278,12 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 
 	/* update the blob containing fingerprints (00C5) */
 	sc_log(card->ctx, "Updating fingerprint blob 00C5.");
-	fpseq_blob = pgp_find_blob(card, 0x00C5);
+	fpseq_blob = pgp_find_blob(card, DO_FINGERPRINTS);
 	if (fpseq_blob == NULL) {
 		r = SC_ERROR_OUT_OF_MEMORY;
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Cannot find blob 00C5");
 	}
-	if (20U * key_info->key_id > fpseq_blob->len) {
+	if ((size_t)SHA_DIGEST_LENGTH * key_info->key_id > fpseq_blob->len) {
 		r = SC_ERROR_OBJECT_NOT_VALID;
 		LOG_TEST_GOTO_ERR(card->ctx, r, "The 00C5 blob is not large enough");
 	}
@@ -3194,16 +3297,17 @@ pgp_calculate_and_store_fingerprint(sc_card_t *card, time_t ctime,
 
 	memcpy(newdata, fpseq_blob->data, fpseq_blob->len);
 	/* move p to the portion holding the fingerprint of the current key */
-	p = newdata + 20 * (key_info->key_id - 1);
+	p = newdata + SHA_DIGEST_LENGTH * (key_info->key_id - 1);
 	/* copy new fingerprint value */
-	memcpy(p, fingerprint, 20);
+	memcpy(p, fingerprint, SHA_DIGEST_LENGTH);
 	/* set blob's data */
 	pgp_set_blob(fpseq_blob, newdata, fpseq_blob->len);
 
 err:
 	free(fp_buffer);
 	free(newdata);
-	free(oidv);
+	free(oid);
+	free(ecpoint);
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
@@ -3906,7 +4010,7 @@ pgp_store_key(sc_card_t *card, sc_cardctl_openpgp_key_gen_store_info_t *key_info
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Failed to build Extended Header list");
 
 		/* write to DO */
-		r = pgp_put_data(card, 0x4D, data, len);
+		r = pgp_put_data(card, DO_EXT_HEADER_LIST, data, len);
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Failed to write to DO 004D");
 
 		/* store creation time */
@@ -4083,11 +4187,11 @@ gnuk_delete_key(sc_card_t *card, u8 key_id)
 
 	/* delete fingerprint */
 	sc_log(ctx, "Delete fingerprints");
-	r = pgp_put_data(card, 0xC6 + key_id, NULL, 0);
+	r = pgp_put_data(card, DO_FP_BASE + key_id, NULL, 0);
 	LOG_TEST_RET(ctx, r, "Failed to delete fingerprints");
 	/* delete creation time */
 	sc_log(ctx, "Delete creation time");
-	r = pgp_put_data(card, 0xCD + key_id, NULL, 0);
+	r = pgp_put_data(card, DO_CREATIONTIME_BASE + key_id, NULL, 0);
 	LOG_TEST_RET(ctx, r, "Failed to delete creation time");
 
 	/* rewrite Extended Header List */
@@ -4100,7 +4204,7 @@ gnuk_delete_key(sc_card_t *card, u8 key_id)
 	else if (key_id == SC_OPENPGP_KEY_AUTH)
 		ushort2bebytes(data+2, DO_AUTH);
 
-	r = pgp_put_data(card, 0x4D, data, sizeof(data));
+	r = pgp_put_data(card, DO_EXT_HEADER_LIST, data, sizeof(data));
 
 	LOG_FUNC_RETURN(ctx, r);
 }
@@ -4203,7 +4307,7 @@ static int pgp_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 		/* check whether applet is still selected */
 		unsigned char aid[16];
 
-		r = sc_get_data(card, 0x004F, aid, sizeof aid);
+		r = sc_get_data(card, DO_AID, aid, sizeof aid);
 		if ((size_t) r != priv->mf->file->namelen
 				|| 0 != memcmp(aid, priv->mf->file->name, r)) {
 			/* reselect is required */
