@@ -217,11 +217,12 @@
 							<arg choice="plain"><literal>..</literal></arg>
 							<arg choice="plain"><replaceable>file-id</replaceable></arg>
 							<arg choice="plain"><literal>aid:</literal><replaceable>DF-name</replaceable></arg>
+							<arg choice="plain"><literal>path:</literal><replaceable>AID</replaceable></arg>
 						</group>
 					</term>
 					<listitem>
 						<para>
-							Change to another DF specified by the argument passed.
+							Change to another file or DF specified by the argument passed.
 							If the argument given is <literal>..</literal>,
 							then move up one level in the file system hierarchy.
 							If it is a <replaceable>file-id</replaceable>,
@@ -231,6 +232,9 @@
 							<literal>aid:</literal><replaceable>DF-name</replaceable>,
 							then jump to the MF of the application denoted by
 							<replaceable>DF-name</replaceable>.
+							If it is an AID given as
+							<literal>path:</literal><replaceable>AID</replaceable>,
+							then select it as a path (SELECT P1=08).
 						</para>
 					</listitem>
 				</varlistentry>
