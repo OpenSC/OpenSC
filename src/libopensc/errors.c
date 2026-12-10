@@ -143,9 +143,9 @@ const char *sc_strerror(int error)
 	const unsigned int sm_base = -SC_ERROR_SM;
 
 	const char *misc_errors[] = {
-		"Unknown error",
-		"PKCS#15 compatible smart card not found",
-	};
+			"Unknown error",
+			"PKCS#15 compatible smart card not found",
+			"Certificate verification failed"};
 	const unsigned int misc_base = -SC_ERROR_UNKNOWN;
 
 	const char *no_errors = "Success";

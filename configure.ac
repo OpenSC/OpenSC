@@ -253,11 +253,20 @@ AC_ARG_ENABLE(
 	[enable_sm="yes"]
 )
 
+# build SM: NIST sp800-73-4
 AC_ARG_ENABLE(
-	[piv-sm],
-	[AS_HELP_STRING([--enable-piv-sm],[enable SM in PIV card driver linkage @<:@disabled@:>@])],
+	[sm-nist],
+	[AS_HELP_STRING([--disable-sm-nist],[disable SM NIST (sm/sm_nist) for card drivers @<:@enabled@:>@])],
 	,
-	[enable_piv_sm="no"]
+	[enable_sm_nist="yes"]
+)
+
+# use sm-nist in PIV card driver
+AC_ARG_ENABLE(
+	[piv-sm-nist],
+	[AS_HELP_STRING([--disable-piv-sm-nist],[disable SM (sm/sm_nist) in PIV card driver @<:@enabled@:>@])],
+	,
+	[enable_piv_sm_nist="yes"]
 )
 
 AC_ARG_ENABLE(
@@ -747,6 +756,28 @@ else
 	OPENSSL_LIBS=""
 fi
 
+	#Check if EC is enabled (i.e., OPENSSL_NO_EC is NOT defined)
+	AC_MSG_CHECKING([if OpenSSL supports Elliptic Curve (EC)])
+	saved_CFLAGS="${CFLAGS}"
+	CFLAGS="${CFLAGS} ${OPENSSL_CFLAGS} ${CPPFLAGS}"
+	AC_COMPILE_IFELSE([
+	  AC_LANG_PROGRAM([[
+	    #include <openssl/opensslconf.h>
+	    #ifdef OPENSSL_NO_EC
+	    #error "OpenSSL was compiled without EC support"
+	    #endif
+	  ]], [[]])
+	], [
+	  AC_MSG_RESULT([yes])
+	  AC_DEFINE([HAVE_OPENSSL_EC], [1], [Define to 1 if OpenSSL has EC support])
+	  have_openssl_ec="yes"
+	], [
+	  AC_MSG_RESULT([no])
+	  have_openssl_ec="no"
+	])
+	CFLAGS="${saved_CFLAGS}"
+
+
 if test "${enable_cmocka}" = "detect"; then
 	if test "${have_cmocka}" = "yes" -a "${have_openssl}" = "yes"; then
 		enable_cmocka="yes"
@@ -861,13 +892,20 @@ else
 	OPENPACE_LIBS=""
 fi
 
-if  test "${enable_piv_sm}" = "yes"; then
-	if test "${enable_sm}" = "yes" -a "${enable_openssl}" = "yes" ; then
-		AC_DEFINE([ENABLE_PIV_SM], [1], [Enable PIV SM])
-	else
-		AC_MSG_ERROR([ENABLE_PIV_SM requires ENABLE_SM and ENABLE_OPENSSL])
-	fi
+if test "${enable_sm_nist}" = "yes" -a "${enable_sm}" = "yes" -a "${enable_openssl}" = "yes" -a "${have_openssl_ec}" == "yes" ; then
+	AC_DEFINE([ENABLE_SM_NIST], [1], [Enable SM NIST])
+else
+	AC_MSG_WARN([ENABLE_SM_NIST requires ENABLE_SM and OpenSSL iconfigured with EC])
+	enable_sm_nist="no"
 fi
+
+if  test "${enable_piv_sm_nist}" = "yes" -a "${enable_sm_nist}" = "yes" ; then
+	AC_DEFINE([ENABLE_PIV_SM_NIST], [1], [Enable PIV SM NIST])
+	# WIP enable_sm_nist will become the default
+else
+	AC_MSG_WARN([ENABLE_PIV_SM_NIST requires ENABLE_SM_NIST])
+	enable_piv_sm_nist="no"
+	fi
 
 if test "${enable_openct}" = "yes"; then
 	PKG_CHECK_MODULES(
@@ -1246,7 +1284,8 @@ minidriver support:      ${enable_minidriver}
 SM support:              ${enable_sm}
 SM default module:       ${DEFAULT_SM_MODULE}
 SM default path:         $(eval eval eval echo "${DEFAULT_SM_MODULE_PATH}")
-PIV SM support:          ${enable_piv_sm}
+SM sm-nist support:	 ${enable_sm_nist}
+PIV driver use sm-nist:  ${enable_piv_sm_nist}
 DNIe UI support:         ${enable_dnie_ui}
 Notification support:    ${enable_notify}
 Code coverage:           ${enable_code_coverage}
