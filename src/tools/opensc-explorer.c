@@ -144,8 +144,8 @@ static struct command	cmds[] = {
 		"find_tags",	"[<start-tag> [<end-tag>]]",
 		"find all tags of data objects in the current context"	},
 	{ do_cd,
-		"cd",	"{.. | <file-id> | aid:<DF-name>}",
-		"change to another DF"			},
+		"cd",	"{.. | <file-id> | aid:<DF-name> | path:<AID>}",
+		"change to another file or DF"		},
 	{ do_cat,
 		"cat",	"[{<file-id> | sfi:<sfi-id>} [<rec-no>]]"
 	,	"print the contents of [a record in] an EF"		},
@@ -387,14 +387,25 @@ arg_to_path(const char *arg, sc_path_t *path, int is_id)
 	memset(path, 0, sizeof(sc_path_t));
 
 	if (strncasecmp(arg, "aid:", strlen("aid:")) == 0) {
-		/* DF aid */
+		/* DF name */
 		const char *p = arg + strlen("aid:");
 		int r;
 
 		path->type = SC_PATH_TYPE_DF_NAME;
 		path->len  = sizeof(path->value);
 		if ((r = sc_hex_to_bin(p, path->value, &path->len)) < 0) {
-			fprintf(stderr, "Error parsing AID: %s\n", p);
+			fprintf(stderr, "Error parsing DF name: %s\n", p);
+			return r;
+		}
+	} else if (strncasecmp(arg, "path:", strlen("path:")) == 0) {
+		/* AID path */
+		const char *p = arg + strlen("path:");
+		int r;
+
+		path->type = SC_PATH_TYPE_PATH;
+		path->len  = sizeof(path->value);
+		if ((r = sc_hex_to_bin(p, path->value, &path->len)) < 0) {
+			fprintf(stderr, "Error parsing AID path: %s\n", p);
 			return r;
 		}
 	} else {
@@ -722,6 +733,7 @@ static int do_cd(int argc, char **argv)
 {
 	sc_path_t path;
 	sc_file_t *file;
+	int is_aid_path;
 	int r;
 
 	if (argc != 1)
@@ -754,6 +766,7 @@ static int do_cd(int argc, char **argv)
 		current_path = path;
 		return 0;
 	}
+	is_aid_path = strncasecmp(argv[0], "path:", strlen("path:")) == 0;
 	if (arg_to_path(argv[0], &path, 0) != 0)
 		return usage(do_cd);
 
@@ -762,10 +775,10 @@ static int do_cd(int argc, char **argv)
 		r = sc_select_file(card, &path, &file);
 	sc_unlock(card);
 	if (r) {
-		check_ret(r, SC_AC_OP_SELECT, "unable to select DF", current_file);
+		check_ret(r, SC_AC_OP_SELECT, "unable to select file", current_file);
 		return -1;
 	}
-	if ((file->type != SC_FILE_TYPE_DF) && (file->type != SC_FILE_TYPE_UNKNOWN) &&
+	if (!is_aid_path && (file->type != SC_FILE_TYPE_DF) && (file->type != SC_FILE_TYPE_UNKNOWN) &&
 			(card->type != SC_CARD_TYPE_BELPIC_EID)) {
 		fprintf(stderr, "Error: file is not a DF.\n");
 		sc_file_free(file);
