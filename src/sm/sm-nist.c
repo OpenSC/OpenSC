@@ -223,6 +223,7 @@ static int sm_nist_finish(sc_card_t *card, const struct iso_sm_ctx *ctx,
 		sc_apdu_t *apdu);
 static void sm_nist_clear_free(const struct iso_sm_ctx *ctx);
 static int sm_nist_close(sc_card_t *card);
+static int sm_nist_stop(sc_card_t *card);
 
 static void nist_inc(u8 *counter, size_t size);
 static int nist_get_asn1_obj(sc_context_t *ctx, void *arg, const u8 *obj, size_t len, int depth);
@@ -664,8 +665,11 @@ nist_sm_general_io(sc_card_t *card, int ins, int p1, int p2,
 
 	if (apdu.sw1 == 0x69 && apdu.sw2 == 0x88)
 		r = SC_ERROR_SM_INVALID_SESSION_KEY;
+	else if (apdu.sw1 == 0x69 && apdu.sw2 == 0x82)
+		r = SC_ERROR_SM_NO_SESSION_KEYS;
 	else
 		r = sc_check_sw(card, apdu.sw1, apdu.sw2);
+
 	if (r < 0) {
 		sc_log(card->ctx, "Card returned error ");
 		goto err;
@@ -1557,8 +1561,14 @@ sm_nist_start(sc_card_t *card, sm_nist_params_t *params)
 	/* We want to control if SM is on or not from driver, so set it off. */
 	card->sm_ctx.sm_mode = SM_MODE_NONE;
 
-	/* Add next line after iso_sm_start so not called from iso_sm_start before we really start */
+	/* Add next lines after iso_sm_start so not called from 
+	 * iso_sm_start before we really start.
+	 * sc_sm_stop() will call sm_nist_stop if present
+	 * sm_nist_close() is now only called of there is no sm_nist_stop
+	 * sm_nist_close() is called from card driver finish  
+	 */
 	card->sm_ctx.ops.close = sm_nist_close;
+	card->sm_ctx.ops.stop = sm_nist_stop;
 	card->sm_ctx.ops.open = sm_nist_open;
 
 	/* do not add to card->sm_ctx.open */
@@ -1997,6 +2007,20 @@ err:
 	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_SM, r);
 }
 
+static int sm_nist_stop(sc_card_t *card)
+{
+	int r = 0;
+	if (!card)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_SM);
+
+	/* TODO try and restart SM-NIST? */
+	r = 0; 
+	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_SM, r);
+}
+
+/* only use to clear SM as disconect */
 static int
 sm_nist_close(sc_card_t *card)
 {
