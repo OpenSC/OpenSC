@@ -4797,13 +4797,6 @@ piv_logout(sc_card_t *card)
 
 	LOG_FUNC_CALLED(card->ctx);
 
-	/* TODO may not want to do this if "leave" is default */
-	switch (card->type) {
-	case SC_CARD_TYPE_PIV_II_800_73_4:
-		break;
-	default:
-		LOG_FUNC_RETURN(card->ctx, SC_ERROR_NOT_SUPPORTED);
-	}
 	if (priv) {
 		/* logout defined since 800-73-4 */
 		r = iso7816_logout(card, priv->pin_preference);
