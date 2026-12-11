@@ -2021,7 +2021,7 @@ sm_nist_stop(sc_card_t *card)
 	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_SM, r);
 }
 
-/* only use to clear SM as disconect */
+/* only use to clear SM as disconnect */
 static int
 sm_nist_close(sc_card_t *card)
 {
