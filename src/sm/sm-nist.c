@@ -899,7 +899,7 @@ sm_nist_open(struct sc_card *card)
 	p += Qehlen;
 
 	r = sc_asn1_put_tag(0x82, NULL, 0, p, sbuflen - (p - sbuf), &p); /* null data */
-	if (r != 0) { /* tag 82 with 00 for length */
+	if (r != 0) {							 /* tag 82 with 00 for length */
 		if (r > 0)
 			r = SC_ERROR_INTERNAL;
 		goto err;
@@ -1561,11 +1561,11 @@ sm_nist_start(sc_card_t *card, sm_nist_params_t *params)
 	/* We want to control if SM is on or not from driver, so set it off. */
 	card->sm_ctx.sm_mode = SM_MODE_NONE;
 
-	/* Add next lines after iso_sm_start so not called from 
+	/* Add next lines after iso_sm_start so not called from
 	 * iso_sm_start before we really start.
 	 * sc_sm_stop() will call sm_nist_stop if present
 	 * sm_nist_close() is now only called of there is no sm_nist_stop
-	 * sm_nist_close() is called from card driver finish  
+	 * sm_nist_close() is called from card driver finish
 	 */
 	card->sm_ctx.ops.close = sm_nist_close;
 	card->sm_ctx.ops.stop = sm_nist_stop;
@@ -2007,7 +2007,8 @@ err:
 	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_SM, r);
 }
 
-static int sm_nist_stop(sc_card_t *card)
+static int
+sm_nist_stop(sc_card_t *card)
 {
 	int r = 0;
 	if (!card)
@@ -2016,7 +2017,7 @@ static int sm_nist_stop(sc_card_t *card)
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_SM);
 
 	/* TODO try and restart SM-NIST? */
-	r = 0; 
+	r = 0;
 	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_SM, r);
 }
 
