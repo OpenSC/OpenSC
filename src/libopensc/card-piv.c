@@ -780,7 +780,7 @@ piv_sm_nist_pre_transmit_callback(sc_card_t *card, sc_apdu_t *apdu)
 		break;
 	case 0x2C: /* RESET RETRY COUNTER */
 		break;
-	case 0x47: /* GERERATE KEY PAIR */
+	case 0x47: /* GENERATE KEY PAIR */
 		break;
 	case 0x86: /* GENERAL AUTHENTICATE */
 		break;
