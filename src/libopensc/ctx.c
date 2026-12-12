@@ -141,6 +141,9 @@ static const struct _sc_driver_entry internal_card_drivers[] = {
 
 /* Here should be placed drivers that need some APDU transactions in the
  * driver's `match_card()` function. */
+#ifdef ENABLE_OPENSSL
+	{ "cie",        (void *(*)(void)) sc_get_cie_driver },
+#endif
 	{ "esteid2018",	(void *(*)(void)) sc_get_esteid2018_driver },
 	{ "esteid2025",	(void *(*)(void)) sc_get_esteid2025_driver },
 	/* srbeid: Serbian cards with CardEdge PKI applet (eID, health, PKS).

@@ -5,6 +5,10 @@ DISTCLEANFILES = opensc.conf.example
 
 EXTRA_DIST = $(CV_CERTS) Makefile.mak
 
+if ENABLE_OPENSSL
+dist_pkgdata_DATA = cie-csca.pem
+endif
+
 SUFFIXES = .in
 
 dist_noinst_DATA = opensc.conf opensc.conf.example.in

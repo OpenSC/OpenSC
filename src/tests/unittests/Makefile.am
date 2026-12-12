@@ -67,6 +67,14 @@ compression_LDADD = $(LDADD) $(OPTIONAL_ZLIB_LIBS)
 endif
 
 if ENABLE_OPENSSL
+if ENABLE_STATIC
+noinst_PROGRAMS += cie
+TESTS += cie
+
+cie_SOURCES = cie.c
+cie_LDFLAGS = -static
+endif
+
 noinst_PROGRAMS += sm
 TESTS += sm
 

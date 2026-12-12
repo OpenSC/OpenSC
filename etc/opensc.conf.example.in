@@ -165,6 +165,18 @@ app default {
 		# module = @LIBDIR@@LIB_PRE@card_customcos@DYN_LIB_EXT@;
 	# }
 
+	# Italian CIE 3.0 passive authentication (Specifiche Chip 6.10.5).
+	# OpenSC checks EF.SOD and the Document Signer chain at the current
+	# time. It does not check revocation. A missing bundle or an invalid
+	# chain prevents initialization. To replace the installed bundle,
+	# supply a PEM file containing only trusted Italian CSCA roots.
+	# Setting verify_sod to false removes issuer authentication and can
+	# expose the PIN to a counterfeit card.
+	# card_driver cie {
+		# verify_sod = true;
+		# csca_file = "@pkgdatadir@/cie-csca.pem";
+	# }
+
 	card_driver npa {
 		# German ID card requires the CAN to be verified before QES PIN. This,
 		# however, is not part of the PKCS#15 profile of the card. So for
