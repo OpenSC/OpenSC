@@ -4220,12 +4220,6 @@ piv_match_card_continued(sc_card_t *card)
 		}
 	}
 
-#ifdef PIV_SM_NIST
-	/* Discovery object has pin policy. 800-74-4 bits, its at least SC_CARD_TYPE_PIV_II_800_73_4 */
-	if ((priv->pin_policy & (PIV_PP_OCC | PIV_PP_VCI_IMPL | PIV_PP_VCI_WITHOUT_PC)) != 0) {
-		card->type = SC_CARD_TYPE_PIV_II_800_73_4;
-	}
-#endif /* PIV_SM_NIST */
 	sc_debug(card->ctx, SC_LOG_DEBUG_MATCH, "PIV_MATCH card->type:%d r2:%d CI:%08x r:%d\n", card->type, r2, priv->card_issues, r);
 
 	/*
