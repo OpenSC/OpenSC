@@ -4557,8 +4557,8 @@ piv_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 			 * 63 0X rather than 63 CX indicate the number of remaining PIN retries.
 			 * Perhaps they misread the spec and thought 0xCX meant "clear" or "don't care", not a literal 0xC!
 			 */
-			if (priv->pin_cmd_verify && sw1 == 0x63U) {
-				priv->pin_cmd_verify_sw2 |= 0xC0U; /* make it easier to test in other code */
+			if (priv->pin_cmd_verify && sw1 == 0x63) {
+				priv->pin_cmd_verify_sw2 |= 0xC0; /* make it easier to test in other code */
 				if ((sw2 & ~0x0fU) == 0x00U) {
 					sc_log(card->ctx, "Verification failed (remaining tries: %d)", (sw2 & 0x0f));
 					return SC_ERROR_PIN_CODE_INCORRECT;
@@ -4654,7 +4654,9 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 	struct sc_card_driver *iso_drv = sc_get_iso7816_driver();
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
-	sc_log(card->ctx, "piv_pin_cmd tries_left=%d, logged_in=%d", priv->tries_left, priv->logged_in);
+	sc_log(card->ctx, "piv_pin_cmd last known tries_left=%d, logged_in=%d sw1:%2.2X sw2:%2.2X",
+			priv->tries_left, priv->logged_in, priv->pin_cmd_verify_sw1, priv->pin_cmd_verify_sw2);
+
 	if (data->cmd == SC_PIN_CMD_CHANGE) {
 		size_t i = 0;
 		if (data->pin2.len < 6) {
@@ -4667,36 +4669,13 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		}
 	}
 
-	priv->pin_cmd_verify_sw1 = 0x00U;
-
-	if (data->cmd == SC_PIN_CMD_GET_INFO) { /* fill in what we think it should be */
-		priv->pin_cmd_verify = 1;	/* tell piv_check_sw its a verify to save sw1, sw2 */
-		r = iso_drv->ops->pin_cmd(card, data);
-		priv->pin_cmd_verify = 0;
-		sc_log(card->ctx, "piv_pin_cmd get info r:%d", r);
-		if (r >= 0)
-			priv->logged_in = SC_PIN_STATE_LOGGED_IN;
-		else
-			priv->logged_in = SC_PIN_STATE_LOGGED_OUT;
-
+	if (data->cmd == SC_PIN_CMD_GET_INFO) {
 		/*
 		 * If called to check on the login state for a context specific login
 		 * return not logged in. Needed because of logic in e6f7373ef066
 		 */
 		if (data->pin_type == SC_AC_CONTEXT_SPECIFIC) {
 			data->pin1.logged_in = SC_PIN_STATE_LOGGED_OUT;
-			LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
-		}
-
-		if (priv->logged_in & SC_PIN_STATE_LOGGED_IN) {
-			/* Avoid status requests when the user is logged in to handle NIST
-			 * 800-73-4 Part 2:
-			 * The PKI cryptographic function (see Table 4b) is protected with
-			 * a “PIN Always” or “OCC Always” access rule. In other words, the
-			 * PIN or OCC data must be submitted and verified every time
-			 * immediately before a digital signature key operation.  This
-			 * ensures cardholder participation every time the private key is
-			 * used for digital signature generation */
 			LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
 		}
 	}
@@ -4714,11 +4693,16 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		r = sc_lock(card);
 		if (r != SC_SUCCESS) {
 			sc_log(card->ctx, "sc_lock failed");
-			return r;
+			LOG_FUNC_RETURN(card->ctx, r);
 		}
 	}
 
-	priv->pin_cmd_verify = 1; /* tell piv_check_sw its a verify to save sw1, sw2 */
+	/* For commands that change or query login state */
+	/* piv_logout will set priv->logged_in = SC_PIN_STATE_LOGGED_OUT */
+	if (data->cmd == SC_PIN_CMD_VERIFY || SC_PIN_CMD_GET_INFO)
+		priv->pin_cmd_verify = 1;
+
+	/* Do the command */
 	r = iso_drv->ops->pin_cmd(card, data);
 	priv->pin_cmd_verify = 0;
 
@@ -4730,7 +4714,7 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		r = SC_ERROR_NOT_SUPPORTED;
 	}
 
-	/* if verify failed, release the lock */
+	/* if verify failed, release the lock for context_specific */
 	if (data->cmd == SC_PIN_CMD_VERIFY && r < 0 && priv->context_specific) {
 		sc_log(card->ctx, "Clearing CONTEXT_SPECIFIC");
 		priv->context_specific = 0;
@@ -4738,7 +4722,7 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 	}
 
 	/* if access to applet is know to be reset by other driver  we select_aid and try again */
-	if (priv->card_issues & CI_OTHER_AID_LOSE_STATE && priv->pin_cmd_verify_sw1 == 0x6DU) {
+	if (priv->card_issues & CI_OTHER_AID_LOSE_STATE && priv->pin_cmd_verify_sw1 == 0x6D) {
 		sc_log(card->ctx, "AID may be lost doing piv_find_aid and retry pin_cmd");
 		piv_find_aid(card);
 
@@ -4746,13 +4730,14 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		r = iso_drv->ops->pin_cmd(card, data);
 		priv->pin_cmd_verify = 0;
 	}
+	if ((data->cmd == SC_PIN_CMD_VERIFY || data->cmd == SC_PIN_CMD_GET_INFO) && priv->pin_cmd_verify_sw1 == 0X63) {
+		priv->tries_left = priv->pin_cmd_verify_sw2 & 0x0F;
+	}
 
 	/* If verify worked, we are logged_in */
 	if (data->cmd == SC_PIN_CMD_VERIFY) {
-		if (r >= 0) {
+		if (r >= 0 && priv->pin_cmd_verify_sw1 == 0x90) {
 			priv->logged_in = SC_PIN_STATE_LOGGED_IN;
-			/* the card reset its retry counter; the reset value is issuer dependent */
-			priv->tries_left = -1;
 		} else {
 			priv->logged_in = SC_PIN_STATE_LOGGED_OUT;
 		}
@@ -4764,13 +4749,13 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 	if (data->cmd == SC_PIN_CMD_GET_INFO) {
 		if (priv->card_issues & CI_CANT_USE_GETDATA_FOR_STATE) {
 			sc_log(card->ctx, "CI_CANT_USE_GETDATA_FOR_STATE set, assume logged_in=%d", priv->logged_in);
-			data->pin1.logged_in = priv->logged_in; /* use what ever we saw last */
+			data->pin1.logged_in = priv->logged_in; /* use whatever we saw last */
 		} else if (priv->card_issues & CI_VERIFY_LC0_FAIL &&
-				priv->pin_cmd_verify_sw1 == 0x63U) { /* can not use modified return codes from iso->drv->pin_cmd */
+				priv->pin_cmd_verify_sw1 == 0x63) { /* can not use modified return codes from iso->drv->pin_cmd */
 			/* try another method, looking at a protected object this may require adding one of these to NEO */
 			r = piv_check_protected_objects(card);
 			if (r == SC_SUCCESS)
-				data->pin1.logged_in = SC_PIN_STATE_LOGGED_IN;
+				data->pin1.logged_in = priv->logged_in = SC_PIN_STATE_LOGGED_IN;
 			else if (r == SC_ERROR_PIN_CODE_INCORRECT) {
 				if (priv->card_issues & CI_CANT_USE_GETDATA_FOR_STATE) { /* we still can not determine login state */
 
@@ -4785,7 +4770,8 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		priv->tries_left = data->pin1.tries_left;
 	}
 
-	sc_log(card->ctx, "piv_pin_cmd tries_left=%d, logged_in=%d", priv->tries_left, priv->logged_in);
+	sc_log(card->ctx, "piv_pin_cmd tries_left=%d, logged_in=%d sw1:%2.2X sw2:%2.2X",
+			priv->tries_left, priv->logged_in, priv->pin_cmd_verify_sw1, priv->pin_cmd_verify_sw2);
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
