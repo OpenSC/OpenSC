@@ -288,6 +288,9 @@ app <replaceable>application</replaceable> {
 						Configuration of the card driver where <replaceable>name</replaceable> is one of:
 						<itemizedlist>
 							<listitem><para>
+									<literal>cie</literal>: See <xref linkend="cie"/>
+							</para></listitem>
+							<listitem><para>
 									<literal>npa</literal>: See <xref linkend="npa"/>
 							</para></listitem>
 							<listitem><para>
@@ -726,6 +729,33 @@ app <replaceable>application</replaceable> {
 					</para></listitem>
 				</varlistentry>
 
+			</variablelist>
+		</refsect2>
+
+		<refsect2 id="cie">
+			<title>Configuration Options for the Italian CIE 3.0</title>
+			<variablelist>
+				<varlistentry>
+					<term><option>verify_sod = <replaceable>bool</replaceable>;</option></term>
+					<listitem><para>
+						Verify the signature on EF.SOD and the Document Signer
+						chain before sending the PIN. This is enabled by default.
+						OpenSC checks certificate validity at the current time
+						but does not check revocation. Verification failure
+						prevents authentication. Disabling this check can
+						expose the PIN to a counterfeit card.
+					</para></listitem>
+				</varlistentry>
+				<varlistentry>
+					<term><option>csca_file = <replaceable>filename</replaceable>;</option></term>
+					<listitem><para>
+						Use a PEM file of trusted Italian Country Signing
+						Certification Authority (CSCA) roots in place of the
+						installed <filename>cie-csca.pem</filename> bundle.
+						When verification is enabled, the driver cannot
+						initialize without a readable trust bundle.
+					</para></listitem>
+				</varlistentry>
 			</variablelist>
 		</refsect2>
 

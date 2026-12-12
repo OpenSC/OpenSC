@@ -178,6 +178,8 @@ sc_pkcs15emu_cie_init(sc_pkcs15_card_t *p15card)
 
 	/* Require a fresh login instead of replaying the PIN after SM loss. */
 	p15card->opts.use_pin_cache = 0;
+	/* Use the certificate on the card when checking the signed objects. */
+	p15card->opts.use_file_cache = SC_PKCS15_OPTS_CACHE_NO_FILES;
 	set_string(&p15card->tokeninfo->label, "CIE 3.0");
 	set_string(&p15card->tokeninfo->manufacturer_id, "IPZS");
 	p15card->tokeninfo->flags = SC_PKCS15_TOKEN_READONLY;

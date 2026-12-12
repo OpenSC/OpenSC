@@ -26,6 +26,7 @@
  * The IAS implementation in https://github.com/italia/cie-middleware-linux
  * (cie-pkcs11/CSP/IAS.cpp) provides the card-specific APDU sequences.
  * DAPP proves possession of the key corresponding to EF.Int.Kpub (1004).
+ * By default, EF.SOD authenticates the key before DAPP (section 6.10.5).
  */
 
 #ifdef HAVE_CONFIG_H
@@ -39,8 +40,12 @@
 
 #include <openssl/bn.h>
 #include <openssl/crypto.h>
+#ifndef OPENSSL_NO_CMS
+#include <openssl/cms.h>
+#endif
 #include <openssl/evp.h>
 #include <openssl/rand.h>
+#include <openssl/x509v3.h>
 
 #include "internal.h"
 
@@ -51,7 +56,30 @@
 #define CIE_BUF_SIZE 1024
 #define CIE_MAX_DO   600
 
+#define CIE_SOD_MAX_SIZE  16384
+#define CIE_CERT_MAX_SIZE 4096
+
+enum cie_digest {
+	CIE_DIGEST_DH,
+	CIE_DIGEST_SERIAL,
+	CIE_DIGEST_CERT,
+	CIE_DIGEST_DAPP,
+	CIE_DIGEST_COUNT
+};
+
+struct cie_sod {
+	const EVP_MD *md;
+	u8 digest[CIE_DIGEST_COUNT][EVP_MAX_MD_SIZE];
+};
+
 struct cie_priv {
+	const char *csca_file;
+#ifdef _WIN32
+	char csca_path[PATH_MAX];
+#endif
+	struct cie_sod sod;
+	size_t cert_len;
+	int cert_selected;
 	int family;
 	int sm_ready;
 	int reader_reset;
@@ -235,6 +263,9 @@ cie_invalidate_session(struct cie_priv *priv)
 {
 	priv->sm_ready = 0;
 	priv->reader_reset = 0;
+	priv->cert_len = 0;
+	priv->cert_selected = 0;
+	sc_mem_clear(&priv->sod, sizeof(priv->sod));
 	priv->sec_env_valid = 0;
 	sc_mem_clear(priv->enc_key, sizeof(priv->enc_key));
 	sc_mem_clear(priv->mac_key, sizeof(priv->mac_key));
@@ -1777,6 +1808,186 @@ cleanup:
 	return rv;
 }
 
+#ifndef OPENSSL_NO_CMS
+/*
+ * CIE 3.0, section 6.10.5. Client authentication needs four signed
+ * digests. OpenCIE's VerifyLdsSecurityObject also treats the group
+ * numbers A1..A5 as octets, even when encoded as negative INTEGERs.
+ */
+static int
+cie_parse_lds(struct cie_sod *sod, const u8 *p, size_t len)
+{
+	const u8 *end = p + len;
+	struct cie_tlv seq, version, alg, groups, item, id, hash;
+	static const u8 sha2[] = {0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02};
+	unsigned int seen = 0;
+	static const u8 tags[] = {0x1B, 0xA2, 0xA3, 0xA4};
+
+	if (cie_tlv_next(&p, end, &seq) || seq.tag != 0x30 || p != end)
+		return SC_ERROR_INVALID_DATA;
+	p = seq.val;
+	if (cie_tlv_next(&p, end, &version) || version.tag != 2 || version.len != 1 ||
+			cie_tlv_next(&p, end, &alg) || alg.tag != 0x30 ||
+			cie_tlv_next(&p, end, &groups) || groups.tag != 0x30)
+		return SC_ERROR_INVALID_DATA;
+	if (version.val[0] == 1) {
+		if (cie_tlv_next(&p, end, &item) || item.tag != 0x30)
+			return SC_ERROR_INVALID_DATA;
+	} else if (version.val[0] != 0)
+		return SC_ERROR_INVALID_DATA;
+	if (p != end)
+		return SC_ERROR_INVALID_DATA;
+
+	p = alg.val;
+	end = p + alg.len;
+	if (cie_tlv_next(&p, end, &item) || item.tag != 6 || item.len != sizeof(sha2) + 1 ||
+			memcmp(item.val, sha2, sizeof(sha2)) ||
+			(p != end && (end - p != 2 || p[0] != 5 || p[1] != 0)))
+		return SC_ERROR_INVALID_DATA;
+	if (item.val[sizeof(sha2)] == 1)
+		sod->md = EVP_sha256();
+	else if (item.val[sizeof(sha2)] == 3)
+		sod->md = EVP_sha512();
+	else
+		return SC_ERROR_NOT_SUPPORTED;
+
+	p = groups.val;
+	end = p + groups.len;
+	while (p < end) {
+		const u8 *q;
+		unsigned int index;
+
+		if (cie_tlv_next(&p, end, &item) || item.tag != 0x30)
+			return SC_ERROR_INVALID_DATA;
+		q = item.val;
+		if (cie_tlv_next(&q, p, &id) || id.tag != 2 ||
+				!(id.len == 1 || (id.len == 2 && id.val[0] == 0 && id.val[1] >= 0x80)) ||
+				cie_tlv_next(&q, p, &hash) || hash.tag != 4 ||
+				hash.len != (size_t)EVP_MD_size(sod->md) || q != p)
+			return SC_ERROR_INVALID_DATA;
+		for (index = 0; index < CIE_DIGEST_COUNT; index++) {
+			if (tags[index] != id.val[id.len - 1])
+				continue;
+			if (seen & (1u << index))
+				return SC_ERROR_INVALID_DATA;
+			seen |= 1u << index;
+			memcpy(sod->digest[index], hash.val, hash.len);
+			break;
+		}
+	}
+	return seen == (1u << CIE_DIGEST_COUNT) - 1 ? SC_SUCCESS : SC_ERROR_INVALID_DATA;
+}
+#endif
+
+static int
+cie_verify_sod(struct cie_priv *priv, const u8 *p, size_t len)
+{
+#ifdef OPENSSL_NO_CMS
+	return SC_ERROR_NOT_SUPPORTED;
+#else
+	struct cie_tlv outer;
+	const u8 *end = p + len;
+	CMS_ContentInfo *cms = NULL;
+	X509_STORE *store = NULL;
+	STACK_OF(CMS_SignerInfo) * signers;
+	CMS_SignerInfo *si;
+	X509_ALGOR *md, *sig;
+	X509 *signer = NULL;
+	BIO *out = NULL;
+	char *content;
+	long size;
+	char oid[32];
+	int rv = SC_ERROR_SM_AUTHENTICATION_FAILED;
+
+	if (cie_tlv_next(&p, end, &outer) || outer.tag != 0x77)
+		return SC_ERROR_INVALID_DATA;
+	end = p;
+	p = outer.val;
+	cms = d2i_CMS_ContentInfo(NULL, &p, (long)outer.len);
+	if (!cms || p != end || OBJ_obj2nid(CMS_get0_type(cms)) != NID_pkcs7_signed ||
+			CMS_is_detached(cms) != 0 || !CMS_get0_eContentType(cms) ||
+			OBJ_obj2txt(oid, sizeof(oid), CMS_get0_eContentType(cms), 1) <= 0 ||
+			strcmp(oid, "2.23.136.1.1.1"))
+		goto done;
+	signers = CMS_get0_SignerInfos(cms);
+	if (sk_CMS_SignerInfo_num(signers) != 1)
+		goto done;
+	si = sk_CMS_SignerInfo_value(signers, 0);
+	CMS_SignerInfo_get0_algs(si, NULL, NULL, &md, &sig);
+	if (CMS_signed_get_attr_count(si) <= 0 ||
+			(OBJ_obj2nid(md->algorithm) != NID_sha256 && OBJ_obj2nid(md->algorithm) != NID_sha512) ||
+			(OBJ_obj2nid(sig->algorithm) != NID_rsaEncryption &&
+					OBJ_obj2nid(sig->algorithm) != NID_sha256WithRSAEncryption &&
+					OBJ_obj2nid(sig->algorithm) != NID_rsassaPss))
+		goto done;
+
+	/* Document Signers are not S/MIME signers. Use only the configured
+	 * CSCA roots, with normal chain and time checks. */
+	store = X509_STORE_new();
+	out = BIO_new(BIO_s_mem());
+	if (!out || !store || !X509_STORE_load_locations(store, priv->csca_file, NULL) ||
+			!X509_STORE_set_purpose(store, X509_PURPOSE_ANY) ||
+			CMS_verify(cms, NULL, store, NULL, out, CMS_BINARY | CMS_NOCRL) != 1)
+		goto done;
+	CMS_SignerInfo_get0_algs(si, NULL, &signer, NULL, NULL);
+	if (!signer || X509_check_ca(signer) || !(X509_get_key_usage(signer) & KU_DIGITAL_SIGNATURE))
+		goto done;
+	size = BIO_get_mem_data(out, &content);
+	if (size > 0)
+		rv = cie_parse_lds(&priv->sod, (const u8 *)content, (size_t)size);
+done:
+	BIO_free(out);
+	X509_STORE_free(store);
+	CMS_ContentInfo_free(cms);
+	return rv;
+#endif
+}
+
+static int
+cie_check_digest(const struct cie_sod *sod, enum cie_digest group, const u8 *data, size_t len)
+{
+	u8 hash[EVP_MAX_MD_SIZE];
+	unsigned int size;
+
+	if (!sod->md || EVP_Digest(data, len, hash, &size, sod->md, NULL) != 1 ||
+			CRYPTO_memcmp(hash, sod->digest[group], size))
+		return SC_ERROR_SM_AUTHENTICATION_FAILED;
+	return SC_SUCCESS;
+}
+
+/* Bind the values used by GET DATA to the signed EF.DH DomainParameters. */
+static int
+cie_check_dh(const struct cie_priv *priv, const u8 *data, size_t len)
+{
+	const u8 *p = data;
+	const u8 *values[] = {priv->dh_p, priv->dh_q, priv->dh_g};
+	size_t sizes[] = {priv->dh_p_len, priv->dh_q_len, priv->dh_g_len};
+	struct cie_tlv seq, field;
+	size_t i;
+	int rv;
+
+	if (cie_tlv_next(&p, data + len, &seq) || seq.tag != 0x7F49)
+		return SC_ERROR_INVALID_DATA;
+	rv = cie_check_digest(&priv->sod, CIE_DIGEST_DH, data, p - data);
+	if (rv != SC_SUCCESS)
+		return rv;
+	for (i = 0; i < 3; i++) {
+		if (!cie_tlv_find(seq.val, seq.len, 0x81 + i, &field))
+			return SC_ERROR_INVALID_DATA;
+		while (field.len && !*field.val) {
+			field.val++;
+			field.len--;
+		}
+		while (sizes[i] && !*values[i]) {
+			values[i]++;
+			sizes[i]--;
+		}
+		if (!field.len || field.len != sizes[i] || memcmp(field.val, values[i], field.len))
+			return SC_ERROR_SM_AUTHENTICATION_FAILED;
+	}
+	return SC_SUCCESS;
+}
+
 static int
 cie_read_dapp_pubkey(sc_card_t *card, struct cie_priv *priv)
 {
@@ -1790,6 +2001,15 @@ cie_read_dapp_pubkey(sc_card_t *card, struct cie_priv *priv)
 			&derlen);
 	if (rv != SC_SUCCESS)
 		return rv;
+	if (priv->csca_file) {
+		const u8 *p = der;
+		struct cie_tlv key;
+
+		if (cie_tlv_next(&p, der + derlen, &key) || key.tag != 0x30)
+			return SC_ERROR_INVALID_DATA;
+		rv = cie_check_digest(&priv->sod, CIE_DIGEST_DAPP, der, p - der);
+		LOG_TEST_RET(card->ctx, rv, "CIE chip key does not match EF.SOD");
+	}
 	rv = cie_parse_rsa_pubkey(der, derlen, &mod, &modlen, &exp, &explen);
 	if (rv != SC_SUCCESS)
 		return rv;
@@ -1816,7 +2036,8 @@ static int
 cie_handshake(sc_card_t *card)
 {
 	struct cie_priv *priv = DRVDATA(card);
-	u8 pan[128];
+	u8 pan[128], dh[2048];
+	size_t dhlen = 0;
 	size_t panlen = 0;
 	int rv;
 
@@ -1843,15 +2064,36 @@ cie_handshake(sc_card_t *card)
 		memcpy(card->serialnr.value, pan, card->serialnr.len);
 	}
 
+	if (priv->csca_file) {
+		rv = cie_read_ef_plain(card, CIE_FID_DH, dh, sizeof(dh), &dhlen);
+		if (rv != SC_SUCCESS)
+			return rv;
+	}
 	rv = cie_select_aid(card, cie_aid, sizeof(cie_aid));
 	if (rv != SC_SUCCESS)
 		return rv;
+	if (priv->csca_file) {
+		u8 *sod = malloc(CIE_SOD_MAX_SIZE);
+		size_t len;
+
+		if (!sod)
+			return SC_ERROR_OUT_OF_MEMORY;
+		rv = cie_read_ef_plain(card, CIE_FID_SOD, sod, CIE_SOD_MAX_SIZE, &len);
+		if (rv == SC_SUCCESS)
+			rv = cie_verify_sod(priv, sod, len);
+		free(sod);
+		LOG_TEST_RET(card->ctx, rv, "CIE SOD verification failed");
+	}
 	rv = cie_read_dapp_pubkey(card, priv);
 	if (rv != SC_SUCCESS)
 		return rv;
 	rv = cie_init_dh_param(card, priv);
 	if (rv != SC_SUCCESS)
 		return rv;
+	if (priv->csca_file) {
+		rv = cie_check_dh(priv, dh, dhlen);
+		LOG_TEST_RET(card->ctx, rv, "CIE DH parameters do not match EF.SOD");
+	}
 	rv = cie_init_ext_auth(card, priv);
 	if (rv != SC_SUCCESS)
 		return rv;
@@ -1997,6 +2239,41 @@ cie_match_card(sc_card_t *card)
 }
 
 static int
+cie_configure_sod(sc_card_t *card, struct cie_priv *priv)
+{
+	const scconf_block *block = sc_get_conf_block(card->ctx, "card_driver", "cie", 1);
+	const char *verify = scconf_get_str(block, "verify_sod", "true");
+
+	/* scconf_get_bool also treats misspelled values as false. */
+	if (!strcasecmp(verify, "false")) {
+		sc_log(card->ctx, "CIE passive authentication disabled by configuration");
+		return SC_SUCCESS;
+	}
+	if (strcasecmp(verify, "true"))
+		return SC_ERROR_INCONSISTENT_CONFIGURATION;
+
+	priv->csca_file = scconf_get_str(block, "csca_file", NULL);
+	if (!priv->csca_file) {
+#ifdef _WIN32
+		char dir[PATH_MAX];
+		size_t len = sizeof(dir) - 1;
+		int rv = sc_ctx_win32_get_config_value(NULL, "ProfileDir", NULL, dir, &len);
+
+		if (rv != SC_SUCCESS || !len || !dir[0])
+			return SC_ERROR_INCONSISTENT_CONFIGURATION;
+		dir[len] = '\0';
+		rv = snprintf(priv->csca_path, sizeof(priv->csca_path), "%s\\cie-csca.pem", dir);
+		if (rv < 0 || (size_t)rv >= sizeof(priv->csca_path))
+			return SC_ERROR_BUFFER_TOO_SMALL;
+		priv->csca_file = priv->csca_path;
+#else
+		priv->csca_file = CIE_CSCA_FILE;
+#endif
+	}
+	return *priv->csca_file ? SC_SUCCESS : SC_ERROR_INCONSISTENT_CONFIGURATION;
+}
+
+static int
 cie_init(sc_card_t *card)
 {
 	struct cie_priv *priv;
@@ -2007,6 +2284,11 @@ cie_init(sc_card_t *card)
 	if (priv == NULL)
 		return SC_ERROR_OUT_OF_MEMORY;
 	card->drv_data = priv;
+	rv = cie_configure_sod(card, priv);
+	if (rv != SC_SUCCESS) {
+		cie_finish(card);
+		return rv;
+	}
 	priv->family = cie_family_from_atr(card);
 	if (priv->family == CIE_FAMILY_UNKNOWN) {
 		cie_finish(card);
@@ -2070,12 +2352,14 @@ cie_select_file(sc_card_t *card, const struct sc_path *path,
 		rv = cie_ensure_sm(card);
 		if (rv != SC_SUCCESS)
 			return rv;
+		DRVDATA(card)->cert_selected = 0;
 		rv = cie_sm_send(card, 0x00, 0xA4, 0x02, 0x04, fbuf, 2, -1,
 				NULL, 0, NULL, &sw);
 		if (rv != SC_SUCCESS)
 			return rv;
 		if (sw != 0x9000)
 			return cie_check_sw(card, sw);
+		DRVDATA(card)->cert_selected = fid == CIE_FID_CERT;
 	}
 
 	if (file_out != NULL) {
@@ -2085,8 +2369,11 @@ cie_select_file(sc_card_t *card, const struct sc_path *path,
 		file->path = *path;
 		file->type = fid == 0x3F00 ? SC_FILE_TYPE_DF : SC_FILE_TYPE_WORKING_EF;
 		file->ef_structure = SC_FILE_EF_TRANSPARENT;
-		/* Upper bound for EF.Cert_CIE. sc_read_binary stops at EOF. */
-		file->size = fid == 0x3F00 ? 0 : 4096;
+		/* Use the known DER length to avoid a further EOF probe. */
+		if (fid == CIE_FID_CERT && DRVDATA(card)->cert_len)
+			file->size = DRVDATA(card)->cert_len;
+		else
+			file->size = fid == 0x3F00 ? 0 : CIE_CERT_MAX_SIZE;
 		*file_out = file;
 	}
 	return SC_SUCCESS;
@@ -2096,6 +2383,7 @@ static int
 cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
 		size_t count, unsigned long *flags)
 {
+	struct cie_priv *priv = DRVDATA(card);
 	size_t got = 0;
 	unsigned int sw = 0;
 	int rv;
@@ -2106,8 +2394,13 @@ cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
 	if (idx > 0x7FFF)
 		return SC_ERROR_OFFSET_TOO_LARGE;
 	/* A new handshake cannot restore the selected EF or PIN. */
-	if (!DRVDATA(card)->sm_ready)
+	if (!priv->sm_ready)
 		return SC_ERROR_SM_NOT_INITIALIZED;
+	if (priv->cert_selected && priv->cert_len) {
+		if (idx >= priv->cert_len)
+			return SC_ERROR_FILE_END_REACHED;
+		count = MIN(count, priv->cert_len - idx);
+	}
 	/* The middleware reads EF contents 128 bytes at a time; larger SM
 	 * responses do not fit the card's short-APDU response buffer. */
 	if (count > 128)
@@ -2119,7 +2412,7 @@ cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
 		return rv;
 	/* Only a verified DO 99 permits rebuilding READ BINARY with a
 	 * corrected DO 97. Short Le=00 means 256, never zero. */
-	if ((sw >> 8) == 0x6C && DRVDATA(card)->sm_ready) {
+	if ((sw >> 8) == 0x6C && priv->sm_ready) {
 		size_t le = (sw & 0xFF) ? (sw & 0xFF) : 256;
 		if (le > count)
 			return SC_ERROR_BUFFER_TOO_SMALL;
@@ -2128,14 +2421,26 @@ cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
 		if (rv != SC_SUCCESS)
 			return rv;
 	}
-	if (sw == 0x6B00)
+	if (sw == 0x6B00 || (sw == 0x6282 && !got))
 		return SC_ERROR_FILE_END_REACHED;
-	if (sw == 0x6282)
-		return got > 0 ? (int)got : SC_ERROR_FILE_END_REACHED;
-	if (sw != 0x9000)
+	if (sw != 0x9000 && sw != 0x6282)
 		return cie_check_sw(card, sw);
 	if (!got || got > count)
 		return SC_ERROR_INVALID_DATA;
+	/* Without SOD verification, learn the DER boundary on the first
+	 * read. A complete header suffices even if the body spans APDUs. */
+	if (priv->cert_selected && !priv->csca_file && !idx && buf && buf[0] == 0x30) {
+		const u8 *p = buf;
+		unsigned int cla, tag;
+		size_t len;
+
+		rv = sc_asn1_read_tag(&p, got, &cla, &tag, &len);
+		if ((rv == SC_SUCCESS || rv == SC_ERROR_ASN1_END_OF_CONTENTS) &&
+				len && len <= CIE_CERT_MAX_SIZE - (size_t)(p - buf)) {
+			priv->cert_len = (p - buf) + len;
+			got = MIN(got, priv->cert_len);
+		}
+	}
 	return (int)got;
 }
 
@@ -2261,6 +2566,63 @@ cie_valid_pin(const u8 *pin, size_t len)
 	return 1;
 }
 
+/* OpenCIE cie_enable.cpp hashes nine serial bytes and the ASN.1 extent
+ * of EF.Cert_CIE. Check both before reporting a successful login. */
+static int
+cie_check_private_files(sc_card_t *card)
+{
+	struct cie_priv *priv = DRVDATA(card);
+	u8 data[CIE_CERT_MAX_SIZE];
+	sc_path_t path;
+	size_t used = 0;
+	int rv;
+
+	sc_format_path("3F001002", &path);
+	rv = cie_select_file(card, &path, NULL);
+	if (rv != SC_SUCCESS)
+		goto done;
+	rv = cie_read_binary(card, 0, data, sizeof(data), NULL);
+	if (rv < 9) {
+		if (rv >= 0)
+			rv = SC_ERROR_INVALID_DATA;
+		goto done;
+	}
+	rv = cie_check_digest(&priv->sod, CIE_DIGEST_SERIAL, data, 9);
+	if (rv != SC_SUCCESS)
+		goto done;
+
+	sc_format_path("3F001003", &path);
+	rv = cie_select_file(card, &path, NULL);
+	if (rv != SC_SUCCESS)
+		goto done;
+	while (used < sizeof(data)) {
+		const u8 *p = data;
+		struct cie_tlv cert;
+
+		rv = cie_read_binary(card, (unsigned int)used, data + used, sizeof(data) - used, NULL);
+		if (rv < 0)
+			goto done;
+		if (!rv)
+			break;
+		used += rv;
+		/* Stop at the DER boundary, excluding any EF padding. */
+		if (cie_tlv_next(&p, data + used, &cert) == SC_SUCCESS && cert.tag == 0x30) {
+			rv = cie_check_digest(&priv->sod, CIE_DIGEST_CERT, data, p - data);
+			if (rv == SC_SUCCESS)
+				priv->cert_len = p - data;
+			goto done;
+		}
+	}
+	rv = SC_ERROR_INVALID_DATA;
+done:
+	sc_mem_clear(data, sizeof(data));
+	if (rv != SC_SUCCESS) {
+		sc_log(card->ctx, "CIE passive authentication failed after PIN verification");
+		cie_invalidate_session(priv);
+	}
+	return rv;
+}
+
 static int
 cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 {
@@ -2300,6 +2662,8 @@ cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 				NULL, &sw);
 		if (rv != SC_SUCCESS)
 			return rv;
+		if (sw == 0x9000 && priv->csca_file)
+			return cie_check_private_files(card);
 		return cie_pin_result(card, sw, data);
 	case SC_PIN_CMD_CHANGE:
 		if (!cie_valid_pin(data->pin1.data, data->pin1.len) ||

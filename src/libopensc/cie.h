@@ -37,8 +37,10 @@
 #define CIE_FID_CERT	     0x1003
 #define CIE_FID_INT_KPUB     0x1004
 #define CIE_FID_SERVIZI_KPUB 0x1005
+#define CIE_FID_SOD	     0x1006
 #define CIE_FID_CIE_KPUB     0x1007
 #define CIE_FID_PAN	     0xD003 /* EF.SN.ICC, under MF */
+#define CIE_FID_DH	     0xD004 /* EF.DH, under MF */
 
 /* Key and PIN references (ISO 7816-8 / IAS). */
 #define CIE_PIN_REF	     0x81
