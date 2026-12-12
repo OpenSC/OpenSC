@@ -10956,31 +10956,13 @@ p11_utf8_to_string(CK_UTF8CHAR *string, size_t len)
 static CK_BBOOL
 p11_is_percent_format_reserved_char(CK_UTF8CHAR c)
 {
-	switch (c) {
-	case ' ':
-	case '!':
-	case '"':
-	case '#':
-	case '$':
-	case '%':
-	case '&':
-	case '\'':
-	case '(':
-	case ')':
-	case '*':
-	case '+':
-	case ',':
-	case '/':
-	case ':':
-	case ';':
-	case '=':
-	case '?':
-	case '@':
-	case '[':
-	case ']':
-		return CK_TRUE;
-	}
-	return CK_FALSE;
+	/* Only the unreserved characters of RFC 3986 are copied as they are.
+	 * All other bytes (control characters, characters not allowed in a URI
+	 * like <>\^`{|} and the bytes of multi-byte UTF-8 sequences) are encoded. */
+	if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+			c == '-' || c == '.' || c == '_' || c == '~')
+		return CK_FALSE;
+	return CK_TRUE;
 }
 
 static const char *
