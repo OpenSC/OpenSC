@@ -49,25 +49,17 @@ jobs:
 
   test-freehsm:
     runs-on: ubuntu-24.04
-    # FreeHSM needs OpenSSL 3.5, which Ubuntu 24.04 does not have
     container:
-      image: debian:trixie
+      image: fedora:latest
     env:
       SOURCE_PATH: ./
       BUILD_PATH: ./
     steps:
-      - name: Install dependencies
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq git python3 $BASE_DEPS
       - name: Checkout Repository
         uses: actions/checkout@v7
-      - name: Build FreeHSM
-        run: |
-          git clone --depth 1 --branch "$FREEHSM_VERSION"             https://github.com/afchine1337/freehsm /tmp/freehsm
-          make -C /tmp/freehsm PROFILE=all-mechanisms
-          install -m 755 /tmp/freehsm/libfreehsm.so /usr/local/lib/
-      - name: Build OpenSC
+      - name: Setup Fedora
+        run: .github/setup-fedora.sh freehsm
+      - name: Install OpenSC
         run: .github/build.sh
       - name: Test FreeHSM
         run: tests/test-freehsm.sh
@@ -125,14 +117,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
       - name: Setup Fedora
-        run: .github/setup-fedora.sh kryoptic
-      - name: Build FreeHSM
-        run: |
-          dnf install -y git python3
-          git clone --depth 1 --branch "$FREEHSM_VERSION" \
-            https://github.com/afchine1337/freehsm /tmp/freehsm
-          make -C /tmp/freehsm PROFILE=all-mechanisms
-          install -m 755 /tmp/freehsm/libfreehsm.so /usr/local/lib/
+        run: .github/setup-fedora.sh kryoptic freehsm
       - name: Install OpenSC
         run: .github/build.sh
       - name: Interoperability tests
