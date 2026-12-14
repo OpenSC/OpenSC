@@ -11,8 +11,8 @@ fi
 
 source $SOURCE_PATH/tests/common.sh $TOKENTYPE
 
-if [ "${TOKENTYPE}" != "kryoptic" ]; then
-    echo "WARNING: ML-KEM is only tested with kryoptic"
+if [ "${TOKENTYPE}" != "kryoptic" ] && [ "${TOKENTYPE}" != "freehsm" ]; then
+    echo "WARNING: ML-KEM is only tested with kryoptic and freehsm"
     exit 77
 fi
 
