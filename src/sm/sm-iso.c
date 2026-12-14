@@ -498,9 +498,6 @@ static int sm_encrypt(const struct iso_sm_ctx *ctx, sc_card_t *card,
 			} else {
 				sm_apdu->le = sm_apdu->resplen;
 			}
-		} else {
-			sm_apdu->le = SC_MAX_APDU_RESP_SIZE;
-			sm_apdu->resplen = SC_MAX_APDU_RESP_SIZE;
 		}
 	}
 
