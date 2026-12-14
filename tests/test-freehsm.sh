@@ -10,10 +10,12 @@ make check \
 	test-pkcs11-tool-allowed-mechanisms.sh
 	test-pkcs11-tool-attributes.sh
 	test-pkcs11-tool-import.sh
+	test-pkcs11-tool-kem.sh
 	test-pkcs11-tool-sign-verify.sh
 	test-pkcs11-tool-sym-crypt-test.sh
 	test-pkcs11-tool-test.sh
-	test-pkcs11-tool-unwrap-wrap-test.sh'
+	test-pkcs11-tool-unwrap-wrap-test.sh
+	test-pkcs11-tool-uri-with-slot-id.sh'
 RV=$?
 popd
 if [ $RV -ne 0 ]; then

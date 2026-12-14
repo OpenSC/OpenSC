@@ -25,7 +25,7 @@ assert $? "Failed to set up card"
 # which will also work for other keys, and will not require openssl pkey
 
 KEYTYPES=("RSA" "EC")
-if [[ "$TOKENTYPE" == "kryoptic" ]]; then
+if [[ "$TOKENTYPE" == "kryoptic" || "$TOKENTYPE" == "freehsm" ]]; then
     KEYTYPES+=("ML-DSA-87" "ML-KEM-512" "SLH-DSA-SHA2-256F" "Ed25519" "Ed448")
 fi
 
