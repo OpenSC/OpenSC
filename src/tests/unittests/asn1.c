@@ -130,10 +130,17 @@ TORTURE_OID_ERROR(first_32b_overflow, "\x88\x80\x80\x80\x50\x04\x03", SC_ERROR_N
 	static void torture_format_oid_##name(void **state) \
 	{ \
 		struct sc_object_id ref_oid = {{__VA_ARGS__}}; \
-		struct sc_object_id oid; \
+		struct sc_object_id oid, decoded; \
+		u8 *buf = NULL; \
+		size_t buflen = 0; \
 \
 		assert_int_equal(sc_format_oid(&oid, text), SC_SUCCESS); \
 		assert_int_equal(sc_compare_oid(&ref_oid, &oid), 1); \
+		/* What is read from text can be written as DER and read again */ \
+		assert_int_equal(sc_asn1_encode_object_id(&buf, &buflen, &oid), SC_SUCCESS); \
+		assert_int_equal(sc_asn1_decode_object_id(buf, buflen, &decoded), SC_SUCCESS); \
+		assert_int_equal(sc_compare_oid(&oid, &decoded), 1); \
+		free(buf); \
 	}
 #define TORTURE_FORMAT_OID_ERROR(name, text) \
 	static void torture_format_oid_##name(void **state) \
@@ -145,16 +152,20 @@ TORTURE_OID_ERROR(first_32b_overflow, "\x88\x80\x80\x80\x50\x04\x03", SC_ERROR_N
 	}
 
 TORTURE_FORMAT_OID(ecpubkey, "1.2.840.10045.2.1", 1, 2, 840, 10045, 2, 1, -1)
-/* As many arcs as struct sc_object_id holds */
-TORTURE_FORMAT_OID(max_arcs, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16",
-		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+/* An arc of 0 is one digit: first, in the middle and last */
+TORTURE_FORMAT_OID(zero_arcs, "0.1.0.2.0", 0, 1, 0, 2, 0, -1)
+/* As many arcs as sc_asn1_decode_object_id() takes */
+TORTURE_FORMAT_OID(max_arcs, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15",
+		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, -1)
 #if INT_MAX == 2147483647
 TORTURE_FORMAT_OID(int_max, "2.5.4.2147483647", 2, 5, 4, 2147483647, -1)
 #endif
 
 /* Negative tests */
-/* One arc more than struct sc_object_id holds */
-TORTURE_FORMAT_OID_ERROR(too_many_arcs, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16.17")
+/* More arcs than sc_asn1_decode_object_id() takes */
+TORTURE_FORMAT_OID_ERROR(too_many_arcs, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16")
+TORTURE_FORMAT_OID_ERROR(too_many_arcs_dot, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16.")
+TORTURE_FORMAT_OID_ERROR(far_too_many_arcs, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16.17")
 /* Arcs that do not fit an int */
 TORTURE_FORMAT_OID_ERROR(int_overflow, "2.5.4.2147483648")
 TORTURE_FORMAT_OID_ERROR(uint_overflow, "2.5.4.4294967297")
@@ -163,10 +174,22 @@ TORTURE_FORMAT_OID_ERROR(long_overflow, "2.5.4.99999999999999999999")
 TORTURE_FORMAT_OID_ERROR(empty_first, ".1.2")
 TORTURE_FORMAT_OID_ERROR(empty_middle, "1..2")
 TORTURE_FORMAT_OID_ERROR(empty_last, "1.2.")
+TORTURE_FORMAT_OID_ERROR(max_arcs_dot, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.")
 TORTURE_FORMAT_OID_ERROR(sign_first, "+1.2.3")
 TORTURE_FORMAT_OID_ERROR(minus_first, "-2.5")
 TORTURE_FORMAT_OID_ERROR(space_first, " 1.2.3")
+TORTURE_FORMAT_OID_ERROR(sign_later, "1.+2")
+TORTURE_FORMAT_OID_ERROR(minus_later, "1.-2")
+TORTURE_FORMAT_OID_ERROR(space_later, "1. 2")
 TORTURE_FORMAT_OID_ERROR(empty, "")
+/* Text after the last arc */
+TORTURE_FORMAT_OID_ERROR(letter_last, "1.2.3x")
+TORTURE_FORMAT_OID_ERROR(space_last, "1.2.3 ")
+/* Arcs with leading zeros */
+TORTURE_FORMAT_OID_ERROR(zero_led_first, "01.2.3")
+TORTURE_FORMAT_OID_ERROR(zero_led_middle, "1.02.3")
+TORTURE_FORMAT_OID_ERROR(zero_led_last, "1.2.03")
+TORTURE_FORMAT_OID_ERROR(zeros_arc, "1.00.3")
 
 #define TORTURE_INTEGER(name, asn1_data, int_value) \
 	static void torture_asn1_integer_## name (void **state) \
@@ -891,21 +914,34 @@ int main(void)
 		cmocka_unit_test(torture_asn1_oid_non_minimal_second),
 		/* OBJECT ID from text */
 		cmocka_unit_test(torture_format_oid_ecpubkey),
+		cmocka_unit_test(torture_format_oid_zero_arcs),
 		cmocka_unit_test(torture_format_oid_max_arcs),
 #if INT_MAX == 2147483647
 		cmocka_unit_test(torture_format_oid_int_max),
 #endif
 		cmocka_unit_test(torture_format_oid_too_many_arcs),
+		cmocka_unit_test(torture_format_oid_too_many_arcs_dot),
+		cmocka_unit_test(torture_format_oid_far_too_many_arcs),
 		cmocka_unit_test(torture_format_oid_int_overflow),
 		cmocka_unit_test(torture_format_oid_uint_overflow),
 		cmocka_unit_test(torture_format_oid_long_overflow),
 		cmocka_unit_test(torture_format_oid_empty_first),
 		cmocka_unit_test(torture_format_oid_empty_middle),
 		cmocka_unit_test(torture_format_oid_empty_last),
+		cmocka_unit_test(torture_format_oid_max_arcs_dot),
 		cmocka_unit_test(torture_format_oid_sign_first),
 		cmocka_unit_test(torture_format_oid_minus_first),
 		cmocka_unit_test(torture_format_oid_space_first),
+		cmocka_unit_test(torture_format_oid_sign_later),
+		cmocka_unit_test(torture_format_oid_minus_later),
+		cmocka_unit_test(torture_format_oid_space_later),
 		cmocka_unit_test(torture_format_oid_empty),
+		cmocka_unit_test(torture_format_oid_letter_last),
+		cmocka_unit_test(torture_format_oid_space_last),
+		cmocka_unit_test(torture_format_oid_zero_led_first),
+		cmocka_unit_test(torture_format_oid_zero_led_middle),
+		cmocka_unit_test(torture_format_oid_zero_led_last),
+		cmocka_unit_test(torture_format_oid_zeros_arc),
 		/* BIT FIELD */
 		cmocka_unit_test(torture_asn1_bit_field_zero),
 		cmocka_unit_test(torture_asn1_bit_field_one),
