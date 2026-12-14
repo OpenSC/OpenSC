@@ -6818,6 +6818,10 @@ register_mldsa_mechanisms(struct sc_pkcs11_card *p11card, unsigned long flags,
 	mech_info.ulMinKeySize = min_key_size;
 	mech_info.ulMaxKeySize = max_key_size;
 
+#if defined(ENABLE_OPENSSL) && defined(EVP_PKEY_ML_DSA_44)
+	mech_info.flags |= CKF_VERIFY;
+#endif
+
 	mt = sc_pkcs11_new_fw_mechanism(CKM_ML_DSA, &mech_info, CKK_ML_DSA, NULL, NULL, NULL);
 	if (!mt)
 		return CKR_HOST_MEMORY;
@@ -6826,11 +6830,6 @@ register_mldsa_mechanisms(struct sc_pkcs11_card *p11card, unsigned long flags,
 	if (rc != CKR_OK)
 		return rc;
 
-#ifdef ENABLE_OPENSSL
-	/* TODO verification using OpenSSL
-	mech_info.flags |= CKF_VERIFY;
-	*/
-#endif
 	// TODO add HASH algorithms
 
 	if (flags & SC_ALGORITHM_ONBOARD_KEY_GEN) {
@@ -6893,7 +6892,7 @@ register_slhdsa_mechanisms(struct sc_pkcs11_card *p11card, unsigned long flags,
 	mech_info.ulMinKeySize = min_key_size;
 	mech_info.ulMaxKeySize = max_key_size;
 
-#ifdef ENABLE_OPENSSL
+#if defined(ENABLE_OPENSSL) && defined(EVP_PKEY_SLH_DSA_SHA2_128S)
 	mech_info.flags |= CKF_VERIFY;
 #endif
 	// TODO add HASH algorithms?
