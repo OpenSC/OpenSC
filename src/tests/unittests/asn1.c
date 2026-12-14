@@ -125,6 +125,49 @@ TORTURE_OID_ERROR(last_32b_overflow, "\x55\x04\x88\x80\x80\x80\x00", SC_ERROR_NO
 TORTURE_OID_ERROR(first_32b_overflow, "\x88\x80\x80\x80\x50\x04\x03", SC_ERROR_NOT_SUPPORTED)
 /* TODO SC_MAX_OBJECT_ID_OCTETS */
 
+/* sc_format_oid() reads an OID written as dotted decimal text */
+#define TORTURE_FORMAT_OID(name, text, ...) \
+	static void torture_format_oid_##name(void **state) \
+	{ \
+		struct sc_object_id ref_oid = {{__VA_ARGS__}}; \
+		struct sc_object_id oid; \
+\
+		assert_int_equal(sc_format_oid(&oid, text), SC_SUCCESS); \
+		assert_int_equal(sc_compare_oid(&ref_oid, &oid), 1); \
+	}
+#define TORTURE_FORMAT_OID_ERROR(name, text) \
+	static void torture_format_oid_##name(void **state) \
+	{ \
+		struct sc_object_id oid; \
+\
+		assert_int_equal(sc_format_oid(&oid, text), SC_ERROR_INVALID_ARGUMENTS); \
+		assert_int_equal(sc_valid_oid(&oid), 0); \
+	}
+
+TORTURE_FORMAT_OID(ecpubkey, "1.2.840.10045.2.1", 1, 2, 840, 10045, 2, 1, -1)
+/* As many arcs as struct sc_object_id holds */
+TORTURE_FORMAT_OID(max_arcs, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16",
+		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+#if INT_MAX == 2147483647
+TORTURE_FORMAT_OID(int_max, "2.5.4.2147483647", 2, 5, 4, 2147483647, -1)
+#endif
+
+/* Negative tests */
+/* One arc more than struct sc_object_id holds */
+TORTURE_FORMAT_OID_ERROR(too_many_arcs, "1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16.17")
+/* Arcs that do not fit an int */
+TORTURE_FORMAT_OID_ERROR(int_overflow, "2.5.4.2147483648")
+TORTURE_FORMAT_OID_ERROR(uint_overflow, "2.5.4.4294967297")
+TORTURE_FORMAT_OID_ERROR(long_overflow, "2.5.4.99999999999999999999")
+/* Arcs that are not decimal numbers */
+TORTURE_FORMAT_OID_ERROR(empty_first, ".1.2")
+TORTURE_FORMAT_OID_ERROR(empty_middle, "1..2")
+TORTURE_FORMAT_OID_ERROR(empty_last, "1.2.")
+TORTURE_FORMAT_OID_ERROR(sign_first, "+1.2.3")
+TORTURE_FORMAT_OID_ERROR(minus_first, "-2.5")
+TORTURE_FORMAT_OID_ERROR(space_first, " 1.2.3")
+TORTURE_FORMAT_OID_ERROR(empty, "")
+
 #define TORTURE_INTEGER(name, asn1_data, int_value) \
 	static void torture_asn1_integer_## name (void **state) \
 	{ \
@@ -846,6 +889,23 @@ int main(void)
 		cmocka_unit_test(torture_asn1_oid_first_32b_overflow),
 		cmocka_unit_test(torture_asn1_oid_non_minimal),
 		cmocka_unit_test(torture_asn1_oid_non_minimal_second),
+		/* OBJECT ID from text */
+		cmocka_unit_test(torture_format_oid_ecpubkey),
+		cmocka_unit_test(torture_format_oid_max_arcs),
+#if INT_MAX == 2147483647
+		cmocka_unit_test(torture_format_oid_int_max),
+#endif
+		cmocka_unit_test(torture_format_oid_too_many_arcs),
+		cmocka_unit_test(torture_format_oid_int_overflow),
+		cmocka_unit_test(torture_format_oid_uint_overflow),
+		cmocka_unit_test(torture_format_oid_long_overflow),
+		cmocka_unit_test(torture_format_oid_empty_first),
+		cmocka_unit_test(torture_format_oid_empty_middle),
+		cmocka_unit_test(torture_format_oid_empty_last),
+		cmocka_unit_test(torture_format_oid_sign_first),
+		cmocka_unit_test(torture_format_oid_minus_first),
+		cmocka_unit_test(torture_format_oid_space_first),
+		cmocka_unit_test(torture_format_oid_empty),
 		/* BIT FIELD */
 		cmocka_unit_test(torture_asn1_bit_field_zero),
 		cmocka_unit_test(torture_asn1_bit_field_one),
