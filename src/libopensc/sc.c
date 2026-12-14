@@ -277,9 +277,13 @@ int sc_format_oid(struct sc_object_id *oid, const char *in)
 	/* Each arc is a decimal number, the first one too */
 	if (!isdigit((unsigned char)*p))
 		goto out;
-	for (ii=0; ii < SC_MAX_OBJECT_ID_OCTETS; ii++)   {
+	/* As in sc_asn1_decode_object_id(), the last element of oid->value stays -1 */
+	for (ii = 0; ii < SC_MAX_OBJECT_ID_OCTETS - 1; ii++) {
 		long value;
 
+		/* An arc with leading zeros is not stored as written */
+		if (p[0] == '0' && isdigit((unsigned char)p[1]))
+			goto out;
 		errno = 0;
 		value = strtol(p, &q, 10);
 		/* An arc is stored as an int, as in sc_asn1_decode_object_id() */
@@ -294,8 +298,8 @@ int sc_format_oid(struct sc_object_id *oid, const char *in)
 
 		p = q + 1;
 	}
-	/* More arcs than oid->value holds */
-	if (ii == SC_MAX_OBJECT_ID_OCTETS)
+	/* More arcs than sc_asn1_decode_object_id() takes */
+	if (ii == SC_MAX_OBJECT_ID_OCTETS - 1)
 		goto out;
 
 	if (!sc_valid_oid(oid))
