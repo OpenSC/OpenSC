@@ -4698,7 +4698,7 @@ piv_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 
 	/* For commands that change or query login state */
 	/* piv_logout will set priv->logged_in = SC_PIN_STATE_LOGGED_OUT */
-	if (data->cmd == SC_PIN_CMD_VERIFY || SC_PIN_CMD_GET_INFO)
+	if (data->cmd == SC_PIN_CMD_VERIFY || data->cmd == SC_PIN_CMD_GET_INFO)
 		priv->pin_cmd_verify = 1;
 
 	/* Do the command */
