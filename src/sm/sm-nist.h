@@ -66,6 +66,9 @@ extern "C" {
 #define NIST_SM_CONTACTLESS			0x00010000lu /* contacless */
 #define NIST_SM_FLAGS_FORCE_SM_ON		0x00020000lu /* override sm_nist_pre and use SM */
 #define NIST_SM_FLAGS_FORCE_SM_OFF		0x00040000lu /* override sm-nist_pre and not use SM */
+#define NIST_SM_FLAGS_PAIRING_PRESENT		0x00080000lu /* Pairing code present and parsed */
+#define NIST_SM_FLAGS_PAIRING_FAILED		0x00100000lu /* Pairing code provided */
+#define NIST_SM_FLAGS_PAIRING_REQUIRED		0x00200000lu /* Pairing code required for contactless but not present */
 // clang-format on
 
 /* 800-73-4  4.1.5 Card Verifiable Certificates */

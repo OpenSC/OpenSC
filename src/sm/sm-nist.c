@@ -282,6 +282,9 @@ Q2OS(int fsize, u8 *Q, size_t Qlen, u8 *OS, size_t *OSlen)
 /*
  * If needed, send VCI pairing code to card just after the
  * SM key establishment. Called from sm_nist_start under same lock
+ * NIST SP 800-73pt1-5 footnote:
+ * "11 The sole use of the pairing code is the establishment of a VCI.
+ * Its use over the contact interface serves no purpose."
  */
 static int
 sm_nist_send_vci_pairing_code(struct sc_card *card, sm_nist_params_t *params)
@@ -290,17 +293,26 @@ sm_nist_send_vci_pairing_code(struct sc_card *card, sm_nist_params_t *params)
 	sc_apdu_t plain;
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	if (params->flags & NIST_SM_VCI_WITHOUT_PC)
-		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_SUCCESS); /* Not needed */
-
+	/* only needed to establish VCI over contactless */
 	if (!(params->flags & NIST_SM_CONTACTLESS))
 		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_SUCCESS);
 
-	if (params->pairing_code[0] == 0x00)
+	/* if card supports VCI */
+	/* Some "PIV-like" cards allow pins and crypto over contactless,
+	 * so we are not testing it here 
+	 * Real PIV cards will enforce no pins or crypto 
+	 * if ((params->flags & NIST_SM_VCI_IMPL) == 0)
+	 *	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_SUCCESS);
+	 */
+
+	/* if pairing code not needed for VCI */
+	if (params->flags & NIST_SM_VCI_WITHOUT_PC)
 		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_SUCCESS);
 
-	if ((params->flags & NIST_SM_VCI_IMPL) == 0)
-		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_SUCCESS);
+	if (!(params->flags & NIST_SM_FLAGS_PAIRING_PRESENT)) {
+		sc_log(card->ctx, "Required SM pairing code not present");
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_SM);
+	}
 
 	/* really just another PIN */
 	sc_format_apdu(card, &plain, SC_APDU_CASE_3_SHORT, 0x20, 0x00, 0x98);
@@ -316,6 +328,11 @@ sm_nist_send_vci_pairing_code(struct sc_card *card, sm_nist_params_t *params)
 	}
 
 	r = sc_check_sw(card, plain.sw1, plain.sw2);
+	if (r < 0) {
+		sc_log(card->ctx, "pairing code login failed");
+		params->flags |= NIST_SM_FLAGS_PAIRING_FAILED;
+	}
+
 	if (r == SC_SUCCESS)
 		params->flags |= NIST_SM_VCI_ACTIVE;
 
@@ -430,9 +447,11 @@ sm_nist_load_options(sc_card_t *card, sm_nist_params_t *params, char *prefix)
 
 	if ((option = getenv("NIST_SM_PAIRING_CODE")) != NULL) {
 		sc_log(card->ctx, "getenv(\"NIST_SM_PAIRING_CODE\") found");
-		if (sm_nist_parse_pairing_code(card, option) == SC_SUCCESS) {
-			memcpy(params->pairing_code, option, NIST_SM_PAIRING_CODE_LEN);
-		}
+		r = sm_nist_parse_pairing_code(card, option);
+		if (r < 0)
+			goto err;
+		memcpy(params->pairing_code, option, NIST_SM_PAIRING_CODE_LEN);
+		params->flags |= NIST_SM_FLAGS_PAIRING_PRESENT;
 	}
 
 	strcpy(bufu + prefix_len, "_USE_SM");
