@@ -4493,6 +4493,11 @@ piv_init(sc_card_t *card)
 			r = sm_nist_start(card, &priv->sm_params);
 			sc_log(card->ctx, "sm_nist_start returned:%d", r);
 
+			if (priv->sm_params.flags & NIST_SM_FLAGS_PAIRING_FAILED) {
+				sc_log(card->ctx, "Pairing code required but missing or wrong value");
+				LOG_FUNC_RETURN(card->ctx, SC_ERROR_NOT_ALLOWED);
+			}
+
 			/* If failed and user or opensc.conf said NIST_SM_FLAGS_ALWAYS then quit */
 			if (priv->sm_params.flags & NIST_SM_FLAGS_ALWAYS && r < 0) {
 				sc_log(card->ctx, "User has requested PIV_SM_FLAGS_ALWAYS, SM has failed to start, don't use the card");
