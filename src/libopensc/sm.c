@@ -207,10 +207,9 @@ sc_sm_stop(struct sc_card *card)
 		    return r;
 	    }
 
-	if (card->sm_ctx.sm_mode == SM_MODE_TRANSMIT
-                && card->sm_ctx.ops.close)
-            r = card->sm_ctx.ops.close(card);
-        card->sm_ctx.sm_mode = SM_MODE_NONE;
+	    if (card->sm_ctx.sm_mode == SM_MODE_TRANSMIT && card->sm_ctx.ops.close)
+		    r = card->sm_ctx.ops.close(card);
+	    card->sm_ctx.sm_mode = SM_MODE_NONE;
     }
 
     return r;
