@@ -299,8 +299,8 @@ sm_nist_send_vci_pairing_code(struct sc_card *card, sm_nist_params_t *params)
 
 	/* if card supports VCI */
 	/* Some "PIV-like" cards allow pins and crypto over contactless,
-	 * so we are not testing it here 
-	 * Real PIV cards will enforce no pins or crypto 
+	 * so we are not testing it here
+	 * Real PIV cards will enforce no pins or crypto
 	 * if ((params->flags & NIST_SM_VCI_IMPL) == 0)
 	 *	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_SUCCESS);
 	 */
