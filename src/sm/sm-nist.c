@@ -22,6 +22,8 @@
 #include "config.h"
 #endif
 
+#if defined(ENABLE_SM_NIST)
+
 #include "libopensc/asn1.h"
 #include "libopensc/internal.h"
 #include "libopensc/log.h"
@@ -32,7 +34,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(ENABLE_SM_NIST) && defined(ENABLE_SM) && !defined(OPENSSL_NO_EC) && OPENSSL_VERSION_NUMBER >= 0x10100000L
 #include "sm-nist.h"
 #include <openssl/bio.h>
 #include <openssl/buffer.h>
@@ -2170,6 +2171,4 @@ err:
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
-#else  /* correct versions of OpenSSL or not enabled */
-// TODO add dummy  sm_nist_start
 #endif /* ENABLE_SM_NIST */
