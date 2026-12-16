@@ -297,6 +297,9 @@ enum {
 
 	/* Bit4id Digital-DNA (NXP ChipDoc, Italian CNS/eID) */
 	SC_CARD_TYPE_CHIPDOC_IT = 46000,
+
+	/* cv cryptovision ePKI cPKCS-15 applet */
+	SC_CARD_TYPE_EPKI = 47000,
 };
 
 extern sc_card_driver_t *sc_get_default_driver(void);
@@ -338,6 +341,7 @@ extern sc_card_driver_t *sc_get_esteid2025_driver(void);
 extern sc_card_driver_t *sc_get_idprime_driver(void);
 extern sc_card_driver_t *sc_get_edo_driver(void);
 extern sc_card_driver_t *sc_get_nqApplet_driver(void);
+extern sc_card_driver_t *sc_get_epki_driver(void);
 extern sc_card_driver_t *sc_get_skeid_driver(void);
 extern sc_card_driver_t *sc_get_eoi_driver(void);
 extern sc_card_driver_t *sc_get_chipdocit_driver(void);
