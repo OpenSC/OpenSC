@@ -189,11 +189,17 @@ static BIGNUM * cf2bn(const u8 *buf, size_t bufsize, BIGNUM *num)
 	return BN_bin2bn(tmp, (int)bufsize, num);
 }
 
-static int bn2cf(const BIGNUM *num, u8 *buf)
+static int
+bn2cf(const BIGNUM *num, u8 *buf, size_t buflen)
 {
 	u8 tmp[512];
 	int r;
 
+	if (!num || !buf)
+		return -1;
+	r = BN_num_bytes(num);
+	if (r < 0 || (size_t)r > sizeof(tmp) || (size_t)r > buflen)
+		return -1;
 	r = BN_bn2bin(num, tmp);
 	if (r <= 0)
 		return r;
@@ -817,8 +823,8 @@ static int encode_private_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	int r;
 	int rv = 0;
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
-	const BIGNUM *rsa_p, *rsa_q, *rsa_dmp1, *rsa_dmq1, *rsa_iqmp;
-	RSA *rsa = EVP_PKEY_get1_RSA(pkey);
+	const BIGNUM *rsa_p = NULL, *rsa_q = NULL, *rsa_dmp1 = NULL, *rsa_dmq1 = NULL, *rsa_iqmp = NULL;
+	RSA *rsa = NULL;
 #else
 	BIGNUM *rsa_p = NULL, *rsa_q = NULL, *rsa_dmp1 = NULL, *rsa_dmq1 = NULL, *rsa_iqmp = NULL;
 #endif
@@ -846,6 +852,13 @@ static int encode_private_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	*p++ = opt_key_num;
 
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
+	rsa = EVP_PKEY_get1_RSA(pkey);
+	if (rsa == NULL) {
+		sc_log_openssl(ctx);
+		fprintf(stderr, "Invalid private key.\n");
+		rv = 2;
+		goto end;
+	}
 	RSA_get0_factors(rsa, &rsa_p, &rsa_q);
 #else
 	if (EVP_PKEY_get_bn_param(pkey, "rsa-factor1", &rsa_p) != 1 ||
@@ -857,7 +870,7 @@ static int encode_private_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	}
 #endif
 
-	r = bn2cf(rsa_p, bnbuf);
+	r = bn2cf(rsa_p, bnbuf, sizeof(bnbuf));
 	if (r != base) {
 		fprintf(stderr, "Invalid private key.\n");
 		rv = 2;
@@ -866,7 +879,7 @@ static int encode_private_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	memcpy(p, bnbuf, base);
 	p += base;
 
-	r = bn2cf(rsa_q, bnbuf);
+	r = bn2cf(rsa_q, bnbuf, sizeof(bnbuf));
 	if (r != base) {
 		fprintf(stderr, "Invalid private key.\n");
 		rv = 2;
@@ -887,7 +900,7 @@ static int encode_private_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 		goto end;
 	}
 #endif
-	r = bn2cf(rsa_iqmp, bnbuf);
+	r = bn2cf(rsa_iqmp, bnbuf, sizeof(bnbuf));
 	if (r != base) {
 		fprintf(stderr, "Invalid private key.\n");
 		rv = 2;
@@ -896,7 +909,7 @@ static int encode_private_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	memcpy(p, bnbuf, base);
 	p += base;
 
-	r = bn2cf(rsa_dmp1, bnbuf);
+	r = bn2cf(rsa_dmp1, bnbuf, sizeof(bnbuf));
 	if (r != base) {
 		fprintf(stderr, "Invalid private key.\n");
 		rv = 2;
@@ -905,7 +918,7 @@ static int encode_private_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	memcpy(p, bnbuf, base);
 	p += base;
 
-	r = bn2cf(rsa_dmq1, bnbuf);
+	r = bn2cf(rsa_dmq1, bnbuf, sizeof(bnbuf));
 	if (r != base) {
 		fprintf(stderr, "Invalid private key.\n");
 		rv = 2;
@@ -938,7 +951,7 @@ static int encode_public_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	int r;
 	int rv = 0;
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
-	const BIGNUM *rsa_n, *rsa_e;
+	const BIGNUM *rsa_n = NULL, *rsa_e = NULL;
 	RSA *rsa = NULL;
 #else
 	BIGNUM *rsa_n = NULL, *rsa_e = NULL;
@@ -967,6 +980,13 @@ static int encode_public_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	*p++ = opt_key_num;
 
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
+	rsa = EVP_PKEY_get1_RSA(pkey);
+	if (rsa == NULL) {
+		sc_log_openssl(ctx);
+		fprintf(stderr, "Invalid public key.\n");
+		rv = 2;
+		goto end;
+	}
 	RSA_get0_key(rsa, &rsa_n, &rsa_e, NULL);
 #else
 	if (EVP_PKEY_get_bn_param(pkey, "n", &rsa_n) != 1 ||
@@ -977,7 +997,7 @@ static int encode_public_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 		goto end;
 	}
 #endif
-	r = bn2cf(rsa_n, bnbuf);
+	r = bn2cf(rsa_n, bnbuf, sizeof(bnbuf));
 	if (r != 2*base) {
 		fprintf(stderr, "Invalid public key.\n");
 		rv = 2;
@@ -992,7 +1012,7 @@ static int encode_public_key(EVP_PKEY *pkey, u8 *key, size_t *keysize)
 	memset(bnbuf, 0, 2*base);
 	memcpy(p, bnbuf, 2*base);
 	p += 2*base;
-	r = bn2cf(rsa_e, bnbuf);
+	r = bn2cf(rsa_e, bnbuf, sizeof(bnbuf));
 	if (r != 4) {
 		fprintf(stderr, "Invalid exponent value.\n");
 		rv = 2;
