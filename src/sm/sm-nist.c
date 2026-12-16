@@ -282,7 +282,7 @@ Q2OS(int fsize, u8 *Q, size_t Qlen, u8 *OS, size_t *OSlen)
 
 /*
  * If needed, send VCI pairing code to card just after the
- * SM key establishment. Called from sm_nist_start under same lock
+ * SM key establishment. Called from sm_nist_open under same lock
  * NIST SP 800-73pt1-5 footnote:
  * "11 The sole use of the pairing code is the establishment of a VCI.
  * Its use over the contact interface serves no purpose."
@@ -312,7 +312,7 @@ sm_nist_send_vci_pairing_code(struct sc_card *card, sm_nist_params_t *params)
 
 	if (!(params->flags & NIST_SM_FLAGS_PAIRING_PRESENT)) {
 		sc_log(card->ctx, "Required SM pairing code not present");
-		LOG_FUNC_RETURN(card->ctx, SC_ERROR_SM);
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_SM_AUTHENTICATION_FAILED);
 	}
 
 	/* really just another PIN */
@@ -820,6 +820,12 @@ sm_nist_open(struct sc_card *card)
 	if (r != SC_SUCCESS)
 		LOG_FUNC_RETURN(card->ctx, r);
 
+	if (priv->params->flags & NIST_SM_FLAGS_IN_SM_NIST_OPEN) {
+		sc_log(card->ctx, "Recursive call, may be pairing code");
+		priv->params->flags &= ~NIST_SM_FLAGS_IN_SM_NIST_OPEN;
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_SM_AUTHENTICATION_FAILED);
+	}
+
 	/* use for several hash operations */
 	if ((hash_ctx = EVP_MD_CTX_new()) == NULL) {
 		r = SC_ERROR_OUT_OF_MEMORY;
@@ -1257,6 +1263,7 @@ sm_nist_open(struct sc_card *card)
 		goto err;
 
 err:
+	priv->params->flags &= ~NIST_SM_FLAGS_IN_SM_NIST_OPEN;
 	if (r != 0) {
 		priv->params->flags &= ~NIST_SM_FLAGS_SM_IS_ACTIVE;
 		card->sm_ctx.sm_mode = SM_MODE_NONE;
