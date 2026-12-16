@@ -51,7 +51,7 @@ sim_transmit(sc_reader_t *reader, sc_apdu_t *apdu)
 }
 
 static const struct sc_reader_operations sim_reader_ops = {
-	.transmit = sim_transmit,
+		.transmit = sim_transmit,
 };
 
 static void
@@ -161,12 +161,12 @@ int
 main(void)
 {
 	const struct CMUnitTest tests[] = {
-		cmocka_unit_test(test_initial_success),
-		cmocka_unit_test(test_reselect_and_retry),
-		cmocka_unit_test(test_no_retry_without_card_issue),
-		cmocka_unit_test(test_no_retry_for_other_error),
-		cmocka_unit_test(test_stop_after_failed_reselect),
-		cmocka_unit_test(test_stop_after_failed_retry),
+			cmocka_unit_test(test_initial_success),
+			cmocka_unit_test(test_reselect_and_retry),
+			cmocka_unit_test(test_no_retry_without_card_issue),
+			cmocka_unit_test(test_no_retry_for_other_error),
+			cmocka_unit_test(test_stop_after_failed_reselect),
+			cmocka_unit_test(test_stop_after_failed_retry),
 	};
 	return cmocka_run_group_tests(tests, NULL, NULL);
 }
