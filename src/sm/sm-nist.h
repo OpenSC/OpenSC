@@ -69,6 +69,8 @@ extern "C" {
 #define NIST_SM_FLAGS_PAIRING_PRESENT		0x00080000lu /* Pairing code present and parsed */
 #define NIST_SM_FLAGS_PAIRING_FAILED		0x00100000lu /* Pairing code provided */
 #define NIST_SM_FLAGS_PAIRING_REQUIRED		0x00200000lu /* Pairing code required for contactless but not present */
+#define NIST_SM_FLAGS_IN_SM_NIST_OPEN		0x00400000lu /* Avoid recursive call to sm_nist_open */
+
 // clang-format on
 
 /* 800-73-4  4.1.5 Card Verifiable Certificates */
