@@ -756,6 +756,7 @@ else
 	OPENSSL_LIBS=""
 fi
 
+if test "${enable_openssl}" = "yes"; then
 	#Check if EC is enabled (i.e., OPENSSL_NO_EC is NOT defined)
 	AC_MSG_CHECKING([if OpenSSL supports Elliptic Curve (EC)])
 	saved_CFLAGS="${CFLAGS}"
@@ -776,6 +777,7 @@ fi
 	  have_openssl_ec="no"
 	])
 	CFLAGS="${saved_CFLAGS}"
+fi
 
 
 if test "${enable_cmocka}" = "detect"; then
@@ -892,10 +894,10 @@ else
 	OPENPACE_LIBS=""
 fi
 
-if test "${enable_sm_nist}" = "yes" -a "${enable_sm}" = "yes" -a "${enable_openssl}" = "yes" -a "${have_openssl_ec}" == "yes" ; then
+if test "${enable_sm_nist}" = "yes" -a "${enable_sm}" = "yes" -a "${enable_openssl}" = "yes" -a "${have_openssl_ec}" = "yes" ; then
 	AC_DEFINE([ENABLE_SM_NIST], [1], [Enable SM NIST])
 else
-	AC_MSG_WARN([ENABLE_SM_NIST requires ENABLE_SM and OpenSSL iconfigured with EC])
+	AC_MSG_WARN([ENABLE_SM_NIST requires ENABLE_SM and OpenSSL configured with EC])
 	enable_sm_nist="no"
 fi
 
