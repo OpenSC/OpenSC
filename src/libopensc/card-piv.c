@@ -4901,6 +4901,15 @@ piv_validate_general_authentication(sc_card_t *card,
 	piv_yk_notify_touch_policy(card, priv->key_ref);
 	r = piv_general_io(card, 0x87, real_alg_id, priv->key_ref,
 			sbuf, p - sbuf, rbuf, sizeof rbuf);
+	if (r == SC_ERROR_INS_NOT_SUPPORTED &&
+			(priv->card_issues & CI_OTHER_AID_LOSE_STATE)) {
+		sc_log(card->ctx, "PIV AID may be lost during General Authenticate; retrying");
+		r = piv_find_aid(card);
+		if (r >= 0) {
+			r = piv_general_io(card, 0x87, real_alg_id, priv->key_ref,
+					sbuf, p - sbuf, rbuf, sizeof rbuf);
+		}
+	}
 	if (r < 0)
 		goto err;
 
