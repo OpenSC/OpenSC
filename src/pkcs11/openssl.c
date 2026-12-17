@@ -73,6 +73,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha1_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -94,6 +95,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha224_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -115,6 +117,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha256_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -136,6 +139,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha384_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -157,6 +161,7 @@ static sc_pkcs11_mechanism_type_t openssl_sha512_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -178,6 +183,7 @@ static sc_pkcs11_mechanism_type_t openssl_gostr3411_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -199,6 +205,7 @@ static sc_pkcs11_mechanism_type_t openssl_md5_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -220,6 +227,7 @@ static sc_pkcs11_mechanism_type_t openssl_ripemd160_mech = {
 	NULL,			/* derive */
 	NULL,			/* wrap */
 	NULL,			/* unwrap */
+	NULL,			/* decapsulate */
 	NULL,			/* mech_data */
 	NULL,			/* free_mech_data */
 	NULL,			/* copy_mech_data */
@@ -819,28 +827,92 @@ verify_ecdsa(EVP_PKEY *pkey, CK_MECHANISM_PTR mech,
 }
 
 static CK_RV
-verify_eddsa(EVP_PKEY *pkey, CK_BYTE_PTR data, CK_ULONG data_len,
+verify_digest_verify(EVP_PKEY *pkey, CK_MECHANISM_PTR mech,
+		CK_BYTE_PTR data, CK_ULONG data_len,
 		CK_BYTE_PTR signat, CK_ULONG signat_len)
 {
-#if defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448)
+#if defined(EVP_PKEY_ED25519) || defined(EVP_PKEY_ED448) || \
+    defined(EVP_PKEY_ML_DSA_44) || defined(EVP_PKEY_SLH_DSA_SHA2_128S)
 	EVP_MD_CTX *md_ctx = NULL;
+	EVP_PKEY_CTX *pctx = NULL;
 	int pkey_size, r, res = -1, nid;
+	const unsigned char *ctx_str = NULL;
+	size_t ctx_len = 0;
 
-	sc_log(context, "Trying to verify EdDSA using EVP");
+	sc_log(context, "Trying to verify using EVP DigestVerify");
 
 	nid = EVP_PKEY_base_id(pkey);
-	switch (nid) {
+	switch (mech->mechanism) {
+	case CKM_EDDSA:
+		switch (nid) {
 #ifdef EVP_PKEY_ED25519
-	case EVP_PKEY_ED25519:
-		break;
+		case EVP_PKEY_ED25519:
+			break;
 #endif
 #ifdef EVP_PKEY_ED448
-	case EVP_PKEY_ED448:
+		case EVP_PKEY_ED448:
+			break;
+#endif
+		default:
+			sc_log(context, "Unexpected or unsupported key type %d for CKM_EDDSA", nid);
+			return CKR_GENERAL_ERROR;
+		}
+		if (mech->pParameter && mech->ulParameterLen == sizeof(CK_EDDSA_PARAMS)) {
+			CK_EDDSA_PARAMS *ed_params = (CK_EDDSA_PARAMS *)mech->pParameter;
+			ctx_str = ed_params->pContextData;
+			ctx_len = ed_params->ulContextDataLen;
+		}
+		break;
+
+#ifdef EVP_PKEY_ML_DSA_44
+	case CKM_ML_DSA:
+		switch (nid) {
+		case EVP_PKEY_ML_DSA_44:
+		case EVP_PKEY_ML_DSA_65:
+		case EVP_PKEY_ML_DSA_87:
+			break;
+		default:
+			sc_log(context, "Unexpected or unsupported key type %d for CKM_ML_DSA", nid);
+			return CKR_GENERAL_ERROR;
+		}
+		if (mech->pParameter && mech->ulParameterLen == sizeof(CK_SIGN_ADDITIONAL_CONTEXT)) {
+			CK_SIGN_ADDITIONAL_CONTEXT *actx = (CK_SIGN_ADDITIONAL_CONTEXT *)mech->pParameter;
+			ctx_str = actx->pContext;
+			ctx_len = actx->ulContextLen;
+		}
 		break;
 #endif
+
+#ifdef EVP_PKEY_SLH_DSA_SHA2_128S
+	case CKM_SLH_DSA:
+		switch (nid) {
+		case EVP_PKEY_SLH_DSA_SHA2_128S:
+		case EVP_PKEY_SLH_DSA_SHAKE_128S:
+		case EVP_PKEY_SLH_DSA_SHA2_128F:
+		case EVP_PKEY_SLH_DSA_SHAKE_128F:
+		case EVP_PKEY_SLH_DSA_SHA2_192S:
+		case EVP_PKEY_SLH_DSA_SHAKE_192S:
+		case EVP_PKEY_SLH_DSA_SHA2_192F:
+		case EVP_PKEY_SLH_DSA_SHAKE_192F:
+		case EVP_PKEY_SLH_DSA_SHA2_256S:
+		case EVP_PKEY_SLH_DSA_SHAKE_256S:
+		case EVP_PKEY_SLH_DSA_SHA2_256F:
+		case EVP_PKEY_SLH_DSA_SHAKE_256F:
+			break;
+		default:
+			sc_log(context, "Unexpected or unsupported key type %d for CKM_SLH_DSA", nid);
+			return CKR_GENERAL_ERROR;
+		}
+		if (mech->pParameter && mech->ulParameterLen == sizeof(CK_SIGN_ADDITIONAL_CONTEXT)) {
+			CK_SIGN_ADDITIONAL_CONTEXT *actx = (CK_SIGN_ADDITIONAL_CONTEXT *)mech->pParameter;
+			ctx_str = actx->pContext;
+			ctx_len = actx->ulContextLen;
+		}
+		break;
+#endif
+
 	default:
-		sc_log(context, "Unexpected or unsuppored key type %d for CKM_EDDSA", nid);
-		return CKR_GENERAL_ERROR;
+		return CKR_MECHANISM_INVALID;
 	}
 
 	pkey_size = EVP_PKEY_size(pkey);
@@ -857,8 +929,26 @@ verify_eddsa(EVP_PKEY *pkey, CK_BYTE_PTR data, CK_ULONG data_len,
 		return CKR_HOST_MEMORY;
 	}
 
-	r = sc_evp_digest_verify_init(context, md_ctx, NULL, NULL, pkey);
+	r = sc_evp_digest_verify_init(context, md_ctx, &pctx, NULL, pkey);
 	if (r == 1) {
+		if (ctx_str != NULL && ctx_len > 0) {
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+			if (pctx != NULL) {
+				OSSL_PARAM params[2];
+				params[0] = OSSL_PARAM_construct_octet_string("context-string",
+						(void *)ctx_str, ctx_len);
+				params[1] = OSSL_PARAM_construct_end();
+				if (EVP_PKEY_CTX_set_params(pctx, params) != 1) {
+					sc_log_openssl(context);
+					EVP_MD_CTX_free(md_ctx);
+					return CKR_MECHANISM_PARAM_INVALID;
+				}
+			}
+#else
+			EVP_MD_CTX_free(md_ctx);
+			return CKR_MECHANISM_PARAM_INVALID;
+#endif
+		}
 		res = EVP_DigestVerify(md_ctx, signat, signat_len, data, data_len);
 	}
 	EVP_MD_CTX_free(md_ctx);
@@ -873,7 +963,7 @@ verify_eddsa(EVP_PKEY *pkey, CK_BYTE_PTR data, CK_ULONG data_len,
 		return CKR_GENERAL_ERROR;
 	}
 #else
-	(void)pkey, (void)data, (void)data_len, (void)signat, (void)signat_len;
+	(void)pkey; (void)mech; (void)data; (void)data_len; (void)signat; (void)signat_len;
 	return CKR_FUNCTION_NOT_SUPPORTED;
 #endif
 }
@@ -1123,7 +1213,13 @@ sc_pkcs11_verify_data(const CK_BYTE_PTR pubkey, CK_ULONG pubkey_len,
 			rv = CKR_ARGUMENTS_BAD;
 		break;
 	case CKM_EDDSA:
-		rv = verify_eddsa(pkey, data, data_len, signat, signat_len);
+#ifdef EVP_PKEY_ML_DSA_44
+	case CKM_ML_DSA:
+#endif
+#ifdef EVP_PKEY_SLH_DSA_SHA2_128S
+	case CKM_SLH_DSA:
+#endif
+		rv = verify_digest_verify(pkey, mech, data, data_len, signat, signat_len);
 		break;
 	case CKM_RSA_PKCS_PSS:
 	case CKM_SHA1_RSA_PKCS_PSS:
