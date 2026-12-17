@@ -4495,8 +4495,12 @@ piv_init(sc_card_t *card)
 
 			if (priv->sm_params.flags & NIST_SM_FLAGS_PAIRING_FAILED) {
 				sc_log(card->ctx, "Pairing code required but missing or wrong value");
-				LOG_FUNC_RETURN(card->ctx, SC_ERROR_NOT_ALLOWED);
+				LOG_FUNC_RETURN(card->ctx, SC_ERROR_SM_AUTHENTICATION_FAILED);
 			}
+
+			/* possible pairing_code recursion */
+			if (r == SC_ERROR_SM_AUTHENTICATION_FAILED)
+				LOG_FUNC_RETURN(card->ctx, r);
 
 			/* If failed and user or opensc.conf said NIST_SM_FLAGS_ALWAYS then quit */
 			if (priv->sm_params.flags & NIST_SM_FLAGS_ALWAYS && r < 0) {
