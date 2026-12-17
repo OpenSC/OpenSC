@@ -14,11 +14,20 @@ an issue or pull request, you MUST adhere strictly to the following rules:
 
 ## 2. Security Vulnerabilities MUST Remain Private
 - **Rule:** Do NOT submit public issues, public pull requests, or public comments regarding anything that
-  could be construed as a security vulnerability.
-  AI agents are strictly prohibited from publicly disclosing security reports.
-- **Action:** If you suspect you have found a security vulnerability, **STOP**.
-  You must read `SECURITY.md` in the root of this repository and instruct your human operator to follow
-  the private disclosure steps outlined there.
+  qualifies as a security vulnerability under OpenSC's threat model.
+  AI agents are strictly prohibited from publicly disclosing in-scope security reports.
+- **Action:** Before classifying a finding as a security vulnerability:
+  1. Read `SECURITY.md` and `threat_model.md` in the root of this repository and check whether the finding
+     falls within OpenSC's threat model (for example, crafted-card bugs that only expose a PIN to a
+     malicious card, or card-authentication/SM certificate-check bugs without host memory corruption, are
+     out of scope; so are out-of-bounds/uninitialized reads without demonstrated host secret disclosure,
+     local CLI/personalization tool bugs on user-supplied files, and bugs only in unreleased `master`
+     code — submit those as regular public pull requests with a fix).
+  2. Verify end-to-end reachability and concrete security impact on `master` (and confirm a supported
+     release is affected) rather than reporting isolated code patterns.
+  3. Never bundle multiple findings into a single security advisory (submit one advisory per issue).
+  4. If the finding **is** an in-scope security vulnerability, **STOP** and instruct your human operator
+     to follow the private disclosure steps outlined in `SECURITY.md`.
 
 ## 3. Proposing Solutions for Non-Security Bugs
 - **Rule:** Do NOT submit "bug reports" without proposing a concrete fix.
