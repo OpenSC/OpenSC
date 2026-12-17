@@ -15,12 +15,13 @@ VALGRIND_FLAGS = --num-callers=30 -q --keep-debuginfo=yes --gen-suppressions=all
 TESTS_ENVIRONMENT = LD_PRELOAD='$(PCSCLITE_PATH)'
 endif
 
-noinst_PROGRAMS = asn1 simpletlv cachedir pkcs15filter openpgp-tool hextobin \
+noinst_PROGRAMS = asn1 simpletlv cachedir pkcs15filter pkcs15-pubkey openpgp-tool hextobin \
 	decode_ecdsa_signature check_macro_reference_loop strip_pkcs1_2_padding \
 	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record
 TESTS = asn1 simpletlv cachedir pkcs15filter openpgp-tool hextobin \
 	decode_ecdsa_signature check_macro_reference_loop strip_pkcs1_2_padding \
-	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record
+	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record \
+	pkcs15-pubkey
 
 noinst_HEADERS = torture.h
 
@@ -40,6 +41,7 @@ asn1_SOURCES = asn1.c
 simpletlv_SOURCES = simpletlv.c
 cachedir_SOURCES = cachedir.c
 pkcs15filter_SOURCES = pkcs15-emulator-filter.c
+pkcs15_pubkey_SOURCES = pkcs15-pubkey.c
 openpgp_tool_SOURCES = openpgp-tool.c $(top_builddir)/src/tools/openpgp-tool-helpers.c
 hextobin_SOURCES = hextobin.c
 decode_ecdsa_signature_SOURCES = decode_ecdsa_signature.c
