@@ -29,6 +29,7 @@
 #include "internal.h"
 #include "cardctl.h"
 #include "itacns.h"
+#include "asn1.h"
 #include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
@@ -227,6 +228,15 @@ static int itacns_init(sc_card_t *card)
 	} else {
 		_sc_card_add_rsa_alg(card, 1024, flags, 0);
 	}
+
+	if (card->type == SC_CARD_TYPE_ITACNS_CNS ||
+			card->type == SC_CARD_TYPE_ITACNS_CNS_JSIGN4) {
+		unsigned long ec_flags = SC_ALGORITHM_ECDSA_RAW |
+					 SC_ALGORITHM_ECDSA_HASH_NONE;
+		unsigned long ec_ext_flags = SC_ALGORITHM_EXT_EC_NAMEDCURVE |
+					     SC_ALGORITHM_EXT_EC_UNCOMPRESES;
+		_sc_card_add_ec_alg(card, 256, ec_flags, ec_ext_flags, NULL);
+	}
 	return SC_SUCCESS;
 }
 
@@ -323,6 +333,8 @@ static int itacns_set_security_env(sc_card_t *card,
 	}
 	key_id = env->key_ref[0];
 
+	DRVDATA(card)->current_algo = env->algorithm;
+
 	/* CIE v1 cards need to restore security environment 0x30; all the others
 	   so far want 0x03. */
 	r = itacns_restore_security_env(card,
@@ -357,6 +369,34 @@ static int itacns_set_security_env(sc_card_t *card,
 	LOG_TEST_RET(card->ctx, r, "Card returned error");
 
 	SC_FUNC_RETURN(card->ctx, 1, r);
+}
+
+static int itacns_compute_signature(sc_card_t *card,
+				    const u8 *data, size_t datalen,
+				    u8 *out, size_t outlen)
+{
+	u8 padded_data[64];
+	u8 der_sig[128];
+	int r;
+
+	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
+
+	if (DRVDATA(card)->current_algo != SC_ALGORITHM_EC)
+		return default_ops->compute_signature(card, data, datalen, out, outlen);
+
+	if (datalen > sizeof(padded_data))
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	/* ST 2022 ECDSA expects a 64-byte zero-padded input block */
+	memset(padded_data, 0, sizeof(padded_data));
+	memcpy(padded_data, data, datalen);
+
+	r = default_ops->compute_signature(card, padded_data, sizeof(padded_data),
+					   der_sig, sizeof(der_sig));
+	LOG_TEST_RET(card->ctx, r, "ECDSA signature computation failed");
+
+	r = sc_asn1_sig_value_sequence_to_rs(card->ctx, der_sig, r, out, outlen);
+	LOG_FUNC_RETURN(card->ctx, r);
 }
 
 /*
@@ -592,6 +632,7 @@ static struct sc_card_driver * sc_get_driver(void)
 	itacns_ops.card_reader_lock_obtained = itacns_card_reader_lock_obtained;
 	itacns_ops.set_security_env = itacns_set_security_env;
 	itacns_ops.restore_security_env = itacns_restore_security_env;
+	itacns_ops.compute_signature = itacns_compute_signature;
 	itacns_ops.pin_cmd = itacns_pin_cmd;
 	itacns_ops.read_binary = itacns_read_binary;
 	itacns_ops.list_files = itacns_list_files;
