@@ -88,6 +88,11 @@ extern "C" {
 #define SM_GP_SECURITY_MAC		0x01
 #define SM_GP_SECURITY_ENC		0x03
 
+/* sm_context.sm_flags */
+/* encrypt whole block once then use chaining to send */
+/* also implies get all responses then decrypt once */
+#define SM_FLAGS_ENCRYPT_THEN_CHAINING 0x01
+
 /* As in OpenSSL include/openssl/des.h */
 typedef unsigned char sm_des_cblock[8];
 typedef /* const */ unsigned char sm_const_des_cblock[8];
@@ -285,6 +290,7 @@ struct sc_card;
  *	- 'encode apdu' - SM encoding of the raw APDU;
  *	- 'decrypt response' - decode card answer;
  *	- 'close' - close SM session.
+ *	- 'stop' - called from sc_sm_stop() to give more control over using close.
  */
 struct sm_card_operations {
 	int (*open)(struct sc_card *card);
@@ -296,6 +302,7 @@ struct sm_card_operations {
 			unsigned char * buf, size_t count);
 	int (*update_binary)(struct sc_card *card, unsigned int idx,
 			const unsigned char * buf, size_t count);
+	int (*stop)(struct sc_card *card);
 };
 
 /*
