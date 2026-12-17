@@ -333,7 +333,7 @@ static int itacns_set_security_env(sc_card_t *card,
 	}
 	key_id = env->key_ref[0];
 
-	DRVDATA(card)->current_algo = env->algorithm;
+	DRVDATA(card)->sec_env = *env;
 
 	/* CIE v1 cards need to restore security environment 0x30; all the others
 	   so far want 0x03. */
@@ -375,27 +375,32 @@ static int itacns_compute_signature(sc_card_t *card,
 				    const u8 *data, size_t datalen,
 				    u8 *out, size_t outlen)
 {
-	u8 padded_data[64];
-	u8 der_sig[128];
+	u8 sbuf[SC_MAX_APDU_DATA_SIZE];
+	u8 rbuf[SC_MAX_APDU_BUFFER_SIZE];
+	size_t field_length = 0;
+	size_t block_len = 0;
 	int r;
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	if (DRVDATA(card)->current_algo != SC_ALGORITHM_EC)
+	if (DRVDATA(card)->sec_env.algorithm != SC_ALGORITHM_EC)
 		return default_ops->compute_signature(card, data, datalen, out, outlen);
 
-	if (datalen > sizeof(padded_data))
+	field_length = DRVDATA(card)->sec_env.algorithm_ref;
+	block_len = BYTES4BITS(field_length) * 2;
+
+	if (block_len == 0 || datalen > block_len || block_len > sizeof(sbuf))
 		return SC_ERROR_INVALID_ARGUMENTS;
 
-	/* ST 2022 ECDSA expects a 64-byte zero-padded input block */
-	memset(padded_data, 0, sizeof(padded_data));
-	memcpy(padded_data, data, datalen);
+	/* pad with zeros on the right to 2 * field_length */
+	memset(sbuf, 0, block_len);
+	memcpy(sbuf, data, datalen);
 
-	r = default_ops->compute_signature(card, padded_data, sizeof(padded_data),
-					   der_sig, sizeof(der_sig));
+	r = default_ops->compute_signature(card, sbuf, block_len,
+					   rbuf, sizeof(rbuf));
 	LOG_TEST_RET(card->ctx, r, "ECDSA signature computation failed");
 
-	r = sc_asn1_sig_value_sequence_to_rs(card->ctx, der_sig, r, out, outlen);
+	r = sc_asn1_sig_value_sequence_to_rs(card->ctx, rbuf, r, out, outlen);
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
