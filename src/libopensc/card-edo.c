@@ -23,14 +23,25 @@
 
 #if defined(ENABLE_SM) && defined(ENABLE_OPENPACE)
 
+#include "libopensc/asn1.h"
 #include "libopensc/internal.h"
 #include "libopensc/opensc.h"
 #include "libopensc/sm.h"
-#include "libopensc/asn1.h"
 #include "sm/sm-eac.h"
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 
+#include "card-edo-can-store.h"
+#include "card-edo-pinentry.h"
+
+struct edo_private {
+	char can[7];
+	/* Only an available CAN may trigger a manual recovery prompt. */
+	int entered;
+	int save_ask;
+	int storage_allowed;
+	int save_offered;
+};
 
 static struct sc_card_operations edo_ops;
 
@@ -67,16 +78,16 @@ static int edo_match_card(sc_card_t* card) {
 	LOG_FUNC_RETURN(card->ctx, 0);
 }
 
-
 static int
-edo_get_can(sc_card_t *card, struct sc_establish_pace_channel_input *pace_input)
+edo_get_configured_can(sc_card_t *card, struct sc_establish_pace_channel_input *pace_input)
 {
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 	const char* can;
 
 	can = getenv("EDO_CAN");
 
-	if (!can || can[0] != '\0') {
+	/* A nonempty environment value overrides the configured CAN. */
+	if (!can || can[0] == '\0') {
 		for (size_t i = 0; card->ctx->conf_blocks[i]; ++i) {
 			scconf_block** blocks = scconf_find_blocks(card->ctx->conf, card->ctx->conf_blocks[i], "card_driver", "edo");
 			if (!blocks)
@@ -100,27 +111,266 @@ edo_get_can(sc_card_t *card, struct sc_establish_pace_channel_input *pace_input)
 	LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
 }
 
+static const char *
+edo_can_prompt_mode(sc_card_t *card)
+{
+	const char *mode = "always";
+	size_t i, j;
 
-static int edo_unlock(sc_card_t* card) {
-	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
-
-	struct sc_establish_pace_channel_input pace_input;
-
-	memset(&pace_input, 0, sizeof pace_input);
-
-	if (SC_SUCCESS != edo_get_can(card, &pace_input)) {
-		sc_log(card->ctx, "Error reading CAN.");
-		LOG_FUNC_RETURN(card->ctx, SC_ERROR_UNKNOWN);
+	for (i = 0; card->ctx->conf_blocks[i]; ++i) {
+		scconf_block **blocks = scconf_find_blocks(card->ctx->conf,
+				card->ctx->conf_blocks[i], "card_driver", "edo");
+		if (!blocks)
+			continue;
+		for (j = 0; blocks[j]; ++j)
+			mode = scconf_get_str(blocks[j], "can_prompt", mode);
+		free(blocks);
 	}
-
-	if (SC_SUCCESS != perform_pace(card, pace_input, NULL, EAC_TR_VERSION_2_02)) {
-		sc_log(card->ctx, "Error verifying CAN.");
-		LOG_FUNC_RETURN(card->ctx, SC_ERROR_UNKNOWN);
-	}
-
-	LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
+	return mode;
 }
 
+static int
+edo_can_valid(const unsigned char *can, size_t length)
+{
+	size_t i;
+
+	if (!can || length != 6)
+		return 0;
+	for (i = 0; i < length; ++i)
+		if (can[i] < '0' || can[i] > '9')
+			return 0;
+	return 1;
+}
+
+static int
+edo_can_storage_policy(sc_card_t *card,
+		int *ask, int *allowed)
+{
+	const char *save = "no";
+	size_t i, j;
+
+	*ask = 0;
+	*allowed = 1;
+	for (i = 0; card->ctx->conf_blocks[i]; ++i) {
+		scconf_block **blocks = scconf_find_blocks(card->ctx->conf,
+				card->ctx->conf_blocks[i], "card_driver", "edo");
+		if (!blocks)
+			continue;
+		for (j = 0; blocks[j]; ++j) {
+			const char *permission = scconf_get_str(blocks[j],
+					"can_save_allowed", NULL);
+			save = scconf_get_str(blocks[j], "can_save", save);
+			if (permission) {
+				/* A later block cannot undo an applicable storage prohibition. */
+				if (!strcmp(permission, "no"))
+					*allowed = 0;
+				else if (strcmp(permission, "yes")) {
+					free(blocks);
+					return SC_ERROR_INVALID_ARGUMENTS;
+				}
+			}
+		}
+		free(blocks);
+	}
+	if (strcmp(save, "no") && strcmp(save, "ask"))
+		return SC_ERROR_INVALID_ARGUMENTS;
+	*ask = *allowed && !strcmp(save, "ask");
+	return SC_SUCCESS;
+}
+
+static int
+edo_load_available_can(sc_card_t *card,
+		int storage_allowed, char can[7])
+{
+	struct sc_establish_pace_channel_input configured;
+	int r;
+
+	sc_mem_clear(can, 7);
+	memset(&configured, 0, sizeof(configured));
+	r = edo_get_configured_can(card, &configured);
+	if (r == SC_SUCCESS &&
+			edo_can_valid(configured.pin, configured.pin_length)) {
+		memcpy(can, configured.pin, 6);
+		return SC_SUCCESS;
+	}
+	if (storage_allowed)
+		return edo_can_store_read(can);
+	return SC_ERROR_OBJECT_NOT_FOUND;
+}
+
+static int
+edo_prepare_can(sc_card_t *card, struct edo_private *priv)
+{
+	const char *mode = edo_can_prompt_mode(card);
+	char available[7] = {0};
+	int r;
+
+	if (strcmp(mode, "always") && strcmp(mode, "never") && strcmp(mode, "confirm")) {
+		sc_log(card->ctx, "Invalid edo can_prompt setting.");
+		return SC_ERROR_INVALID_ARGUMENTS;
+	}
+	r = edo_can_storage_policy(card, &priv->save_ask,
+			&priv->storage_allowed);
+	if (r != SC_SUCCESS) {
+		sc_log(card->ctx, "Invalid edo CAN storage policy.");
+		return r;
+	}
+
+	/* A connection-local decision is independent of persistent storage. */
+	if (edo_can_valid((const unsigned char *)priv->can, 6))
+		return SC_SUCCESS;
+	sc_mem_clear(priv->can, sizeof(priv->can));
+	priv->entered = 0;
+	priv->save_offered = 0;
+
+	if (strcmp(mode, "always")) {
+		r = edo_load_available_can(card, priv->storage_allowed, available);
+		if (r == SC_SUCCESS) {
+			if (!strcmp(mode, "never")) {
+				memcpy(priv->can, available, sizeof(priv->can));
+				goto done;
+			}
+			r = edo_pinentry_request(card,
+					"Czy użyć dostępnego CAN z dowodu osobistego?",
+					"Użyj zapisanego", "Wpisz inny", NULL);
+			if (r == SC_SUCCESS) {
+				memcpy(priv->can, available, sizeof(priv->can));
+				goto done;
+			}
+			if (r != SC_ERROR_NOT_ALLOWED)
+				goto done;
+		}
+	}
+
+	r = edo_pinentry_request(card,
+			"Wpisz 6-cyfrowy CAN z dowodu osobistego. "
+			"CAN jest numerem nadrukowanym na dokumencie, "
+			"a nie kodem PIN1 ani PIN2.",
+			"Dalej", NULL, priv->can);
+	if (r == SC_SUCCESS)
+		priv->entered = 1;
+
+done:
+	sc_mem_clear(available, sizeof(available));
+	return r;
+}
+
+/* Ask only after successful PACE; declining must not fail that connection. */
+static void
+edo_offer_can_save(sc_card_t *card, struct edo_private *priv)
+{
+	int r;
+
+	if (!priv->entered || !priv->save_ask || !priv->storage_allowed || priv->save_offered)
+		return;
+	priv->save_offered = 1;
+	r = edo_pinentry_request(card,
+			"CAN został poprawnie użyty do połączenia z dowodem. "
+			"Czy zapisać go dla tego konta użytkownika? "
+			"Wybierz Anuluj, aby użyć go tylko w bieżącym połączeniu.",
+			"Zapisz", NULL, NULL);
+	if (r != SC_SUCCESS)
+		return;
+	r = edo_can_store_write(priv->can);
+	if (r != SC_SUCCESS) {
+		sc_log(card->ctx, "Could not persist CAN.");
+		(void)edo_pinentry_request(card,
+				"Nie udało się zapisać CAN. "
+				"Będzie dostępny tylko w bieżącym połączeniu.",
+				"Dalej", NULL, NULL);
+	}
+}
+
+static int
+edo_pace_once(sc_card_t *card, const char can[7])
+{
+	struct sc_establish_pace_channel_input input;
+
+	memset(&input, 0, sizeof(input));
+	input.pin_id = SC_PACE_PIN_ID_CAN;
+	input.pin = (const unsigned char *)can;
+	input.pin_length = 6;
+
+	return perform_pace(card, input, NULL, EAC_TR_VERSION_2_02);
+}
+
+static int
+edo_can_offer_recovery(sc_card_t *card,
+		const struct edo_private *priv, int result)
+{
+	if (priv->entered ||
+			(card->ctx->flags & SC_CTX_FLAG_DISABLE_POPUPS))
+		return 0;
+
+	/*
+	 * These errors can include an unsuitable CAN, but do not prove it.
+	 * Only offer manual input; never retry an available CAN automatically.
+	 */
+	switch (result) {
+	case SC_ERROR_PIN_CODE_INCORRECT:
+	case SC_ERROR_SECURITY_STATUS_NOT_SATISFIED:
+	case SC_ERROR_CARD_CMD_FAILED:
+	case SC_ERROR_INTERNAL:
+		return 1;
+	default:
+		return 0;
+	}
+}
+
+static int
+edo_unlock(sc_card_t *card)
+{
+	struct edo_private *priv = card->drv_data;
+	int r;
+
+	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
+	if (!priv)
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
+
+	r = edo_prepare_can(card, priv);
+	if (r != SC_SUCCESS) {
+		sc_mem_clear(priv->can, sizeof(priv->can));
+		LOG_FUNC_RETURN(card->ctx, r);
+	}
+
+	r = edo_pace_once(card, priv->can);
+	if (r != SC_SUCCESS && edo_can_offer_recovery(card, priv, r)) {
+		sc_mem_clear(priv->can, sizeof(priv->can));
+		r = edo_pinentry_request(card,
+				"Nie udało się połączyć z dowodem przy użyciu "
+				"dostępnego CAN. Możesz wpisać CAN nadrukowany "
+				"na przyłożonym dowodzie i spróbować ponownie "
+				"albo wybrać Anuluj.",
+				"Połącz", NULL, priv->can);
+		if (r == SC_SUCCESS) {
+			priv->entered = 1;
+			priv->save_offered = 0;
+			r = sc_sm_stop(card);
+			if (r == SC_SUCCESS)
+				r = edo_pace_once(card, priv->can);
+		}
+	}
+	if (r != SC_SUCCESS) {
+		sc_mem_clear(priv->can, sizeof(priv->can));
+		sc_log(card->ctx, "Error establishing PACE with CAN.");
+	} else {
+		edo_offer_can_save(card, priv);
+	}
+	LOG_FUNC_RETURN(card->ctx, r);
+}
+
+static int
+edo_finish(sc_card_t *card)
+{
+	struct edo_private *priv = card->drv_data;
+
+	if (priv) {
+		sc_mem_clear(priv, sizeof(*priv));
+		free(priv);
+		card->drv_data = NULL;
+	}
+	return SC_SUCCESS;
+}
 
 struct edo_buff {
 	u8 val[SC_MAX_APDU_RESP_SIZE];
@@ -362,6 +612,7 @@ edo_set_security_env_raw(struct sc_card *card,
  * PACE channel have to be established.
  */
 static int edo_init(sc_card_t* card) {
+	int r;
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
 	memset(&card->sm_ctx, 0, sizeof card->sm_ctx);
@@ -384,7 +635,15 @@ static int edo_init(sc_card_t* card) {
 
 	LOG_TEST_RET(card->ctx, sc_enum_apps(card), "Enumerate apps failed");
 
-	LOG_TEST_RET(card->ctx, edo_unlock(card), "Unlock card failed");
+	card->drv_data = calloc(1, sizeof(struct edo_private));
+	if (!card->drv_data)
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_OUT_OF_MEMORY);
+
+	r = edo_unlock(card);
+	if (r != SC_SUCCESS) {
+		edo_finish(card);
+		LOG_FUNC_RETURN(card->ctx, r);
+	}
 
 	LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
 }
@@ -400,6 +659,7 @@ struct sc_card_driver* sc_get_edo_driver(void) {
 	edo_ops = *sc_get_iso7816_driver()->ops;
 	edo_ops.match_card = edo_match_card;
 	edo_ops.init = edo_init;
+	edo_ops.finish = edo_finish;
 	edo_ops.select_file = edo_select_file;
 	edo_ops.set_security_env = edo_set_security_env_der;
 	edo_ops.compute_signature = edo_compute_signature_der;
