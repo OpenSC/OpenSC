@@ -339,10 +339,11 @@ sc_pkcs15_encode_tokeninfo(sc_context_t *ctx, sc_pkcs15_tokeninfo_t *ti,
 		}
 		else {
 			sc_format_asn1_entry(asn1_algo_infos_parameters[ii] + 1,
-				&ti->supported_algos[ii].parameters, &parameter_len, 0);
+				&ti->supported_algos[ii].parameters, &parameter_len, 1);
 		}
 		sc_format_asn1_entry(asn1_algo_infos[ii] + 3, &ti->supported_algos[ii].operations, &operations_len, 1);
-		sc_format_asn1_entry(asn1_algo_infos[ii] + 4, &ti->supported_algos[ii].algo_id, NULL, 1);
+		if (sc_valid_oid(&ti->supported_algos[ii].algo_id))
+			sc_format_asn1_entry(asn1_algo_infos[ii] + 4, &ti->supported_algos[ii].algo_id, NULL, 1);
 		sc_format_asn1_entry(asn1_algo_infos[ii] + 5, &ti->supported_algos[ii].algo_ref, &algo_ref_len, 1);
 		sc_format_asn1_entry(asn1_supported_algorithms + ii, asn1_algo_infos[ii], NULL, 1);
 	}
@@ -401,7 +402,7 @@ sc_pkcs15_encode_tokeninfo(sc_context_t *ctx, sc_pkcs15_tokeninfo_t *ti,
 	sc_format_asn1_entry(asn1_toki_attrs + 10, NULL, NULL, 0);
 
 	if (ti->last_update.path.len) {
-		sc_format_asn1_entry(asn1_last_update + 0, &ti->last_update.path, NULL, 1);
+		sc_format_asn1_entry(asn1_last_update + 1, &ti->last_update.path, NULL, 1);
 		sc_format_asn1_entry(asn1_toki_attrs + 11, asn1_last_update, NULL, 1);
 	}
 	else if (ti->last_update.gtime != NULL) {
