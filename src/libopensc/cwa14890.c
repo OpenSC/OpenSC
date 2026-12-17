@@ -352,7 +352,7 @@ static int cwa_verify_icc_certificates(sc_card_t * card,
 
 	/* verify sub_ca_cert against root_ca_key */
 	res = X509_verify(sub_ca_cert, root_ca_key);
-	if (!res) {
+	if (res != 1) {
 		sc_log_openssl(ctx);
 		msg = "Cannot verify icc Sub-CA certificate";
 		res = SC_ERROR_SM_AUTHENTICATION_FAILED;
@@ -369,7 +369,7 @@ static int cwa_verify_icc_certificates(sc_card_t * card,
 
 	/* verify icc_cert against sub_ca_key */
 	res = X509_verify(icc_cert, sub_ca_key);
-	if (!res) {
+	if (res != 1) {
 		sc_log_openssl(ctx);
 		msg = "Cannot verify icc certificate";
 		res = SC_ERROR_SM_AUTHENTICATION_FAILED;
