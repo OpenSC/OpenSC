@@ -312,6 +312,7 @@ sm_nist_send_vci_pairing_code(struct sc_card *card, sm_nist_params_t *params)
 
 	if (!(params->flags & NIST_SM_FLAGS_PAIRING_PRESENT)) {
 		sc_log(card->ctx, "Required SM pairing code not present");
+		params->flags |= NIST_SM_FLAGS_PAIRING_FAILED;
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_SM_AUTHENTICATION_FAILED);
 	}
 
@@ -821,10 +822,12 @@ sm_nist_open(struct sc_card *card)
 		LOG_FUNC_RETURN(card->ctx, r);
 
 	if (priv->params->flags & NIST_SM_FLAGS_IN_SM_NIST_OPEN) {
-		sc_log(card->ctx, "Recursive call, may be pairing code");
+		sc_log(card->ctx, "Recursive call, may be pairing code failed");
 		priv->params->flags &= ~NIST_SM_FLAGS_IN_SM_NIST_OPEN;
+		sc_unlock(card);
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_SM_AUTHENTICATION_FAILED);
 	}
+	priv->params->flags |= NIST_SM_FLAGS_IN_SM_NIST_OPEN;
 
 	/* use for several hash operations */
 	if ((hash_ctx = EVP_MD_CTX_new()) == NULL) {
