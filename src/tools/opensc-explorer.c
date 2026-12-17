@@ -144,8 +144,8 @@ static struct command	cmds[] = {
 		"find_tags",	"[<start-tag> [<end-tag>]]",
 		"find all tags of data objects in the current context"	},
 	{ do_cd,
-		"cd",	"{.. | <file-id> | aid:<DF-name>}",
-		"change to another DF"			},
+		"cd",	"{.. | <file-id> | aid:<DF-name> | path:<path>}",
+		"change to another DF"		},
 	{ do_cat,
 		"cat",	"[{<file-id> | sfi:<sfi-id>} [<rec-no>]]"
 	,	"print the contents of [a record in] an EF"		},
@@ -387,14 +387,25 @@ arg_to_path(const char *arg, sc_path_t *path, int is_id)
 	memset(path, 0, sizeof(sc_path_t));
 
 	if (strncasecmp(arg, "aid:", strlen("aid:")) == 0) {
-		/* DF aid */
+		/* DF name */
 		const char *p = arg + strlen("aid:");
 		int r;
 
 		path->type = SC_PATH_TYPE_DF_NAME;
 		path->len  = sizeof(path->value);
 		if ((r = sc_hex_to_bin(p, path->value, &path->len)) < 0) {
-			fprintf(stderr, "Error parsing AID: %s\n", p);
+			fprintf(stderr, "Error parsing DF name: %s\n", p);
+			return r;
+		}
+	} else if (strncasecmp(arg, "path:", strlen("path:")) == 0) {
+		/* path */
+		const char *p = arg + strlen("path:");
+		int r;
+
+		path->type = SC_PATH_TYPE_PATH;
+		path->len  = sizeof(path->value);
+		if ((r = sc_hex_to_bin(p, path->value, &path->len)) < 0) {
+			fprintf(stderr, "Error parsing path: %s\n", p);
 			return r;
 		}
 	} else {
