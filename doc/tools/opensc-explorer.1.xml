@@ -217,6 +217,7 @@
 							<arg choice="plain"><literal>..</literal></arg>
 							<arg choice="plain"><replaceable>file-id</replaceable></arg>
 							<arg choice="plain"><literal>aid:</literal><replaceable>DF-name</replaceable></arg>
+							<arg choice="plain"><literal>path:</literal><replaceable>path</replaceable></arg>
 						</group>
 					</term>
 					<listitem>
@@ -231,6 +232,11 @@
 							<literal>aid:</literal><replaceable>DF-name</replaceable>,
 							then jump to the MF of the application denoted by
 							<replaceable>DF-name</replaceable>.
+							A path is composed of one or more file identifiers,
+							each exactly two bytes long.
+							If it is a path given as
+							<literal>path:</literal><replaceable>path</replaceable>,
+							then select it as a path (SELECT P1=08).
 						</para>
 					</listitem>
 				</varlistentry>
