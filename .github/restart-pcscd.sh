@@ -16,13 +16,24 @@ function pcscd_cleanup {
 trap pcscd_cleanup EXIT
 
 
+# If dbus is running, attempt to add a polkit rule, otherwise (i.e. for containers) try and disable pcscd polkit checks
+PCSCD_POLKIT=""
+if [ -S /run/dbus/system_bus_socket ]; then
+	if [ -d "/usr/share/polkit-1/rules.d" ] && [ ! -f "/usr/share/polkit-1/rules.d/03-polkit-pcscd.rules" ]; then
+		echo 'polkit.addRule(function(action, subject) { if ((action.id =="org.debian.pcsc-lite.access_pcsc" || action.id == "org.debian.pcsc-lite.access_card") && subject.user == "runner") { return polkit.Result.YES; } });' > /usr/share/polkit-1/rules.d/03-polkit-pcscd.rules
+	fi
+elif /usr/sbin/pcscd --help 2>&1 | grep -q -- '--disable-polkit'; then
+	PCSCD_POLKIT="--disable-polkit"
+fi
+
+
 # stop the pcscd service and run it from console to see possible errors
 if which systemctl && systemctl is-system-running; then
 	sudo systemctl stop pcscd.service pcscd.socket
 else
 	sudo pkill pcscd || echo "no pcscd process was running"
 fi
-sudo /usr/sbin/pcscd -f --disable-polkit $PCSCD_ARGS 2>&1 | sed -e 's/^/pcscd: /' &
+sudo /usr/sbin/pcscd -f $PCSCD_POLKIT $PCSCD_ARGS 2>&1 | sed -e 's/^/pcscd: /' &
 
 
 # Try to wait up to 30 seconds for pcscd to come up and create PID file
