@@ -729,12 +729,11 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_VERIFY;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_NONREPUDIATION;
 		}
-		if (ku & KU_KEY_ENCIPHERMENT || ku & KU_KEY_AGREEMENT
-			|| xku & XKU_SSL_CLIENT) {
+		if (ku & KU_KEY_ENCIPHERMENT || ku & KU_KEY_AGREEMENT) {
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_WRAP;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_UNWRAP;
 		}
-		if (ku & KU_DATA_ENCIPHERMENT || xku & XKU_SMIME) {
+		if (ku & KU_DATA_ENCIPHERMENT || ku & KU_KEY_ENCIPHERMENT || xku & XKU_SMIME || xku & XKU_SSL_CLIENT) {
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_ENCRYPT;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_DECRYPT;
 		}
@@ -747,11 +746,9 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 	} else {
 		/* Certificate info not retrieved; fall back onto defaults */
 		pubkey_usage_flags =
-			  SC_PKCS15_PRKEY_USAGE_VERIFY
-			| SC_PKCS15_PRKEY_USAGE_WRAP;
+				SC_PKCS15_PRKEY_USAGE_VERIFY | SC_PKCS15_PRKEY_USAGE_ENCRYPT | SC_PKCS15_PRKEY_USAGE_WRAP;
 		prkey_usage_flags =
-			  SC_PKCS15_PRKEY_USAGE_SIGN
-			| SC_PKCS15_PRKEY_USAGE_UNWRAP;
+				SC_PKCS15_PRKEY_USAGE_SIGN | SC_PKCS15_PRKEY_USAGE_DECRYPT | SC_PKCS15_PRKEY_USAGE_UNWRAP;
 	}
 
 	r = itacns_add_keyset(p15card, label, sec_env, &cert_id,
