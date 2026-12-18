@@ -195,6 +195,7 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	X509 *x509;
 	sc_pkcs15_cert_t *cert;
 	int private_obj;
+	uint32_t ex_flags;
 #endif
 
 	SC_FUNC_CALLED(p15card->card->ctx, SC_LOG_DEBUG_NORMAL);
@@ -206,7 +207,8 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	}
 
 	*ext_info_ok = 0;
-
+	*key_usage = 0;
+	*x_key_usage = 0;
 
 	memset(&info, 0, sizeof(info));
 	memset(&obj,  0, sizeof(obj));
@@ -241,9 +243,13 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	}
 	X509_check_purpose(x509, -1, 0);
 
-	if(X509_get_extension_flags(x509) & EXFLAG_KUSAGE) {
+	ex_flags = X509_get_extension_flags(x509);
+	if (ex_flags & EXFLAG_KUSAGE) {
 		*ext_info_ok = 1;
 		*key_usage = X509_get_key_usage(x509);
+	}
+	if (ex_flags & EXFLAG_XKUSAGE) {
+		*ext_info_ok = 1;
 		*x_key_usage = X509_get_extended_key_usage(x509);
 	}
 	X509_free(x509);
