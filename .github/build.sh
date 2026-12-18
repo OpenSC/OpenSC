@@ -103,6 +103,15 @@ else
 		fi
 		set -e
 	fi
+
+	if [ -n "$GITHUB_ACTIONS" ] && command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+		untracked=$(git ls-files --others --exclude-standard)
+		if [ -n "$untracked" ]; then
+			echo "Error: Build/tests left untracked files not covered by .gitignore:"
+			echo "$untracked"
+			exit 1
+		fi
+	fi
 fi
 
 # this is broken in old ubuntu

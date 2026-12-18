@@ -9,6 +9,7 @@ on:
       - '**.sh'
       - .github/workflows/linux.yml
       - '**.am'
+      - .gitignore
       - doc/**
       - configure.ac
   push:
