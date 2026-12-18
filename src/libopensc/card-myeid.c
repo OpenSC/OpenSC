@@ -57,7 +57,10 @@
 #define MYEID_MAX_APDU_DATA_LEN		0xFF
 #define MYEID_MAX_RSA_KEY_LEN		4096
 
+#define MYEID_SET_ENABLE_CRYPTO		0x0001
 #define MYEID_MAX_EXT_APDU_BUFFER_SIZE	(MYEID_MAX_RSA_KEY_LEN/8+16)
+/* the following flag is set at beginning myeid_reader_lock_obtained and cleared at exit to detect recursive calls */
+#define MYEID_READER_LOCK_OBTAINED 0x00000010u
 
 static const char *myeid_card_name = "MyEID";
 static const char *oseid_card_name = "OsEID";
@@ -84,6 +87,7 @@ typedef struct myeid_private_data {
 	 after this pair of calls and must not be used elsewhere. */
 	const struct sc_security_env* sec_env;
 	int disable_hw_pkcs1_padding;
+	int enable_crypto_in_creation_state;
 	/* buffers for AES(DES) block cipher */
 	uint8_t sym_crypt_buffer[16];
 	uint8_t sym_plain_buffer[16];
@@ -91,6 +95,7 @@ typedef struct myeid_private_data {
 	uint8_t sym_plain_buffer_len;
 	/* PSO for AES/DES need algo+flags from sec env */
 	unsigned long algorithm, algorithm_flags;
+	unsigned int flags; /* flags can hold information related to state of the driver and the card */
 } myeid_private_data_t;
 
 typedef struct myeid_card_caps {
@@ -115,8 +120,82 @@ static struct myeid_supported_ec_curves {
 	{NULL, {{-1}}, 0},
 };
 
+static const struct sc_card_operations *iso_ops = NULL;
+
 static int myeid_get_info(struct sc_card *card, u8 *rbuf, size_t buflen);
 static int myeid_get_card_caps(struct sc_card *card, myeid_card_caps_t* card_caps);
+static int myeid_process_fci(struct sc_card *card, struct sc_file *file, const u8 *buf, size_t buflen);
+
+static int
+myeid_set_session_flags(struct sc_card *card, unsigned short flags)
+{
+	sc_apdu_t apdu;
+	int r = 0;
+	u8 session_flags[2];
+
+	LOG_FUNC_CALLED(card->ctx);
+	r = sc_lock(card);
+
+	if (r != SC_SUCCESS)
+		LOG_FUNC_RETURN(card->ctx, r);
+
+	/* set session flag to allow crypto during creation to sign CSRs */
+	sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0xDA, 0x01, 0xE5);
+	apdu.lc = 2;
+	apdu.datalen = 2;
+	session_flags[0] = (flags >> 8) & 0xFF;
+	session_flags[1] = flags & 0xFF;
+	apdu.data = session_flags;
+
+	r = sc_transmit_apdu(card, &apdu);
+	if (r < 0) {
+		sc_log(card->ctx, "Transmit failed");
+		goto end;
+	}
+
+	r = sc_check_sw(card, apdu.sw1, apdu.sw2);
+
+	if (r == SC_SUCCESS && flags == MYEID_SET_ENABLE_CRYPTO)
+		sc_log(card->ctx, "MyEID driver: Crypto-operations enabled in Creation State until the next reset.");
+
+end:
+	sc_unlock(card);
+	LOG_FUNC_RETURN(card->ctx, r);
+}
+
+static int
+myeid_select_aid_and_get_lifecycle(struct sc_card *card, int *applet_lifecycle_state)
+{
+	static struct sc_aid myeid_aid = {"\xA0\x00\x00\x00\x63\x50\x4B\x43\x53\x2D\x31\x35", 0x0C};
+	int r = 0;
+	struct sc_file *app_file = NULL;
+	u8 applet_fci[256];
+	size_t app_fci_len = sizeof(applet_fci);
+
+	/* select the applet to get the FCI */
+	r = iso7816_select_aid(card, myeid_aid.value, myeid_aid.len, applet_fci, &app_fci_len);
+	LOG_TEST_GOTO_ERR(card->ctx, r, "Failed to select MyEID applet.");
+
+	/* Find out the life cycle state of the applet */
+	app_file = sc_file_new();
+
+	if (!app_file) {
+		r = SC_ERROR_OUT_OF_MEMORY;
+		goto err;
+	}
+
+	r = myeid_process_fci(card, app_file, applet_fci, app_fci_len);
+
+	if (r == SC_SUCCESS) {
+		*applet_lifecycle_state = app_file->status;
+	}
+
+	sc_file_free(app_file);
+	app_file = NULL;
+
+err:
+	LOG_FUNC_RETURN(card->ctx, r);
+}
 
 static int myeid_match_card(struct sc_card *card)
 {
@@ -150,14 +229,21 @@ static int myeid_load_options(sc_context_t *ctx, myeid_private_data_t *priv)
 		goto err;
 	}
 	priv->disable_hw_pkcs1_padding = 0;
+	priv->enable_crypto_in_creation_state = 0;
 	for (i = 0; ctx->conf_blocks[i]; i++) {
 		found_blocks = scconf_find_blocks(ctx->conf, ctx->conf_blocks[i],
 				"card_driver", "myeid");
 		if (!found_blocks)
 			continue;
 		for (j = 0, block = found_blocks[j]; block; j++, block = found_blocks[j]) {
-			priv->disable_hw_pkcs1_padding = scconf_get_int(block, "disable_hw_pkcs1_padding", 0);
-			sc_log(ctx,"Found config option: disable_hw_pkcs1_padding = %d\n", priv->disable_hw_pkcs1_padding);
+			if (scconf_find_list(block, "disable_hw_pkcs1_padding")) {
+				priv->disable_hw_pkcs1_padding = scconf_get_int(block, "disable_hw_pkcs1_padding", 0);
+				sc_log(ctx, "Found config option: disable_hw_pkcs1_padding = %d\n", priv->disable_hw_pkcs1_padding);
+			}
+			if (scconf_find_list(block, "enable_crypto_in_creation_state")) {
+				priv->enable_crypto_in_creation_state = scconf_get_bool(block, "enable_crypto_in_creation_state", 0);
+				sc_log(ctx, "Found config option: enable_crypto_in_creation_state = %d\n", priv->enable_crypto_in_creation_state);
+			}
 		}
 		free(found_blocks);
 	}
@@ -174,7 +260,6 @@ static int myeid_init(struct sc_card *card)
 	u8 appletInfo[20];
 	size_t appletInfoLen;
 	myeid_card_caps_t card_caps;
-	static struct sc_aid myeid_aid = { "\xA0\x00\x00\x00\x63\x50\x4B\x43\x53\x2D\x31\x35", 0x0C };
 	int rv = 0;
 	void *old_drv_data = card->drv_data;
 
@@ -202,12 +287,11 @@ static int myeid_init(struct sc_card *card)
 	priv->card_state = SC_FILE_STATUS_CREATION;
 	card->drv_data = priv;
 
-	/* Ensure that the MyEID applet is selected. */
-	rv = iso7816_select_aid(card, myeid_aid.value, myeid_aid.len, NULL, NULL);
-	LOG_TEST_GOTO_ERR(card->ctx, rv, "Failed to select MyEID applet.");
+	/* Select MyEID applet by AID and get its life-cycle state. */
+	rv = myeid_select_aid_and_get_lifecycle(card, &priv->card_state);
+	LOG_TEST_GOTO_ERR(card->ctx, rv, "Failed to check the applet's life-cycle state.");
 
 	/* find out MyEID version */
-
 	appletInfoLen = 20;
 
 	if (0 > myeid_get_info(card, appletInfo, appletInfoLen)) {
@@ -294,6 +378,11 @@ static int myeid_init(struct sc_card *card)
 		card->max_recv_size = 255;
 	card->max_send_size = 255;
 
+	if (priv->enable_crypto_in_creation_state && card->version.fw_major >= 49 && priv->card_state == SC_FILE_STATUS_CREATION) {
+		rv = myeid_set_session_flags(card, MYEID_SET_ENABLE_CRYPTO);
+		LOG_TEST_GOTO_ERR(card->ctx, rv, "Failed to enable crypto-operations in creation state.");
+	}
+
 	rv = SC_SUCCESS;
 
 err:
@@ -304,8 +393,6 @@ err:
 
 	LOG_FUNC_RETURN(card->ctx, rv);
 }
-
-static const struct sc_card_operations *iso_ops = NULL;
 
 static int acl_to_byte(const struct sc_acl_entry *e)
 {
@@ -442,7 +529,6 @@ static int myeid_list_files(struct sc_card *card, u8 *buf, size_t buflen)
 static int myeid_process_fci(struct sc_card *card, struct sc_file *file,
 		const u8 *buf, size_t buflen)
 {
-	myeid_private_data_t *priv = (myeid_private_data_t *) card->drv_data;
 	size_t taglen = 0;
 	const u8 *tag = NULL;
 	int r;
@@ -466,7 +552,6 @@ static int myeid_process_fci(struct sc_card *card, struct sc_file *file,
 			file->sec_attr[0],file->sec_attr[1],file->sec_attr[2]);
 	}
 
-	priv->card_state = file->status;
 	switch (file->status) {
 		case SC_FILE_STATUS_CREATION:
 			file->acl_inactive = 1;
@@ -1744,6 +1829,7 @@ static int myeid_activate_card(struct sc_card *card)
 	int r;
 	u8 sbuf[] ="\xA0\x00\x00\x00\x63\x50\x4B\x43\x53\x2D\x31\x35";
 	sc_apdu_t apdu;
+	myeid_private_data_t *priv = (myeid_private_data_t *)card->drv_data;
 
 	LOG_FUNC_CALLED(card->ctx);
 	sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x44, 0x04, 0x00);
@@ -1757,6 +1843,8 @@ static int myeid_activate_card(struct sc_card *card)
 
 	r = sc_check_sw(card, apdu.sw1, apdu.sw2);
 	LOG_TEST_RET(card->ctx, r, "ACTIVATE_APPLET returned error");
+
+	priv->card_state = SC_FILE_STATUS_ACTIVATED;
 
 	LOG_FUNC_RETURN(card->ctx, r);
 }
@@ -2173,6 +2261,44 @@ myeid_decrypt_sym(struct sc_card *card, const u8 *data, size_t datalen, u8 *out,
 	return myeid_enc_dec_sym(card, data, datalen, out, outlen, 1);
 }
 
+static int
+myeid_reader_lock_obtained(struct sc_card *card, int was_reset)
+{
+	myeid_private_data_t *priv = (myeid_private_data_t *)card->drv_data;
+
+	LOG_FUNC_CALLED(card->ctx);
+	int r = SC_SUCCESS;
+
+	if (priv == NULL)
+		goto err;
+
+	if (priv->flags & MYEID_READER_LOCK_OBTAINED) {
+		sc_log(card->ctx, "Recursive call, return");
+		r = 0;
+		LOG_FUNC_RETURN(card->ctx, r);
+	}
+
+	priv->flags |= MYEID_READER_LOCK_OBTAINED;
+
+	if (was_reset > 0) {
+		sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE, "TESTING r: %d was_reset: %d", r, was_reset);
+
+		r = myeid_select_aid_and_get_lifecycle(card, &priv->card_state);
+		LOG_TEST_GOTO_ERR(card->ctx, r, "Error selecting MyEID applet and checking lifecycle state");
+
+		if (priv->enable_crypto_in_creation_state && card->version.fw_major >= 49 && priv->card_state == SC_FILE_STATUS_CREATION) {
+			r = myeid_set_session_flags(card, MYEID_SET_ENABLE_CRYPTO);
+
+			LOG_TEST_GOTO_ERR(card->ctx, r, "Failed to enable crypto-operations in creation state.");
+		}
+	}
+err:
+	if (priv)
+		priv->flags &= ~MYEID_READER_LOCK_OBTAINED;
+
+	LOG_FUNC_RETURN(card->ctx, r);
+}
+
 static struct sc_card_driver * sc_get_driver(void)
 {
 	struct sc_card_driver *iso_drv = sc_get_iso7816_driver();
@@ -2205,6 +2331,7 @@ static struct sc_card_driver * sc_get_driver(void)
 	myeid_ops.unwrap		= myeid_unwrap_key;
 	myeid_ops.encrypt_sym		= myeid_encrypt_sym;
 	myeid_ops.decrypt_sym		= myeid_decrypt_sym;
+	myeid_ops.card_reader_lock_obtained = myeid_reader_lock_obtained;
 	return &myeid_drv;
 }
 
