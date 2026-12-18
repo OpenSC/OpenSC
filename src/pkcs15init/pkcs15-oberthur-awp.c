@@ -935,6 +935,7 @@ awp_encode_cert_info(struct sc_pkcs15_card *p15card, struct sc_pkcs15_object *ob
 	struct sc_pkcs15_pubkey_rsa pubkey;
 	int r = 0;
 	unsigned char *buff = NULL, *ptr;
+	int serial_len;
 	BIO *mem = NULL;
 	X509 *x = NULL;
 
@@ -961,12 +962,22 @@ awp_encode_cert_info(struct sc_pkcs15_card *p15card, struct sc_pkcs15_object *ob
 	x = d2i_X509_bio(mem, NULL);
 	if (!x) {
 		sc_log_openssl(ctx);
-		LOG_TEST_RET(ctx, SC_ERROR_INVALID_DATA, "AWP encode cert failed: x509 parse error");
+		r = SC_ERROR_INVALID_DATA;
+		LOG_TEST_GOTO_ERR(ctx, r, "AWP encode cert failed: x509 parse error");
 	}
 
-	buff = OPENSSL_malloc(i2d_X509(x,NULL) + EVP_MAX_MD_SIZE);
-	if (!buff)
-		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "AWP encode cert failed: memory allocation error");
+	r = i2d_X509(x, NULL);
+	if (r < 0) {
+		sc_log_openssl(ctx);
+		r = SC_ERROR_INVALID_DATA;
+		LOG_TEST_GOTO_ERR(ctx, r, "AWP encode cert failed: i2d_X509 error");
+	}
+	buff = OPENSSL_malloc((size_t)r + EVP_MAX_MD_SIZE);
+	if (!buff) {
+		r = SC_ERROR_OUT_OF_MEMORY;
+		LOG_TEST_GOTO_ERR(ctx, r, "AWP encode cert failed: memory allocation error");
+	}
+	r = 0;
 
 	/*
 	 * subject commonName.
@@ -1034,15 +1045,24 @@ awp_encode_cert_info(struct sc_pkcs15_card *p15card, struct sc_pkcs15_object *ob
 	ci->serial.len = 0;
 	ci->serial.value = NULL;
 	/* get length */
-	ci->serial.len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), NULL);
-	if (ci->serial.len > 0) {
-		if (!(ci->serial.value = malloc(ci->serial.len)))   {
-			ci->serial.len = 0;
+	serial_len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), NULL);
+	if (serial_len > 0) {
+		if (!(ci->serial.value = malloc((size_t)serial_len))) {
 			r = SC_ERROR_OUT_OF_MEMORY;
 			goto err;
 		}
-		ci->serial.len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), &ci->serial.value);
+		ptr = ci->serial.value;
+		serial_len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), &ptr);
+		if (serial_len <= 0) {
+			free(ci->serial.value);
+			ci->serial.value = NULL;
+			sc_log_openssl(ctx);
+			r = SC_ERROR_INTERNAL;
+			goto err;
+		}
+		ci->serial.len = (size_t)serial_len;
 	}
+
 	/* if len == 0, and value == NULL, then the cert did not have a serial number.*/
 	sc_log(ctx,  "cert. serial encoded length %zu", ci->serial.len);
 
@@ -1075,6 +1095,9 @@ awp_free_cert_info(struct awp_cert_info *ci)
 
 		if (ci->issuer.len && ci->issuer.value)
 			free(ci->issuer.value);
+
+		if (ci->serial.len && ci->serial.value)
+			free(ci->serial.value);
 
 		if (ci->x509)
 			X509_free(ci->x509);
@@ -1394,9 +1417,8 @@ awp_update_df_create_cert(struct sc_pkcs15_card *p15card, struct sc_profile *pro
 		rv = awp_update_key_info(p15card, profile, prvkey_id, &icert);
 	SC_TEST_GOTO_ERR(ctx, SC_LOG_DEBUG_VERBOSE, rv, "'Create Cert' update DF failed: cannot update key info");
 
-	awp_free_cert_info(&icert);
-
 err:
+	awp_free_cert_info(&icert);
 	sc_file_free(info_file);
 	sc_file_free(obj_file);
 
