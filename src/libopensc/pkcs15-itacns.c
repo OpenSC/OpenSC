@@ -246,7 +246,7 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 		*key_usage = X509_get_key_usage(x509);
 		*x_key_usage = X509_get_extended_key_usage(x509);
 	}
-	OPENSSL_free(x509);
+	X509_free(x509);
 
 #endif /* ENABLE_OPENSSL */
 

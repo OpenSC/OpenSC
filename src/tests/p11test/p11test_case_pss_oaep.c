@@ -335,12 +335,20 @@ int oaep_encrypt_message_openssl(test_cert_t *o, token_info_t *info, CK_BYTE *me
 		goto out;
 	}
 
-	*enc_message = OPENSSL_malloc(enc_length);
+	*enc_message = malloc(enc_length);
+	if (*enc_message == NULL) {
+		debug_print("malloc returned null");
+		enc_length = 0;
+		goto out;
+	}
 
 	rv = EVP_PKEY_encrypt(pctx, *enc_message, &enc_length, message, message_length);
 	if (rv <= 0) {
 		fprintf(stderr, " [ ERROR %s ] Signature is not valid. Error: %s\n",
 			o->id_str, ERR_error_string(ERR_peek_last_error(), NULL));
+		free(*enc_message);
+		*enc_message = NULL;
+		enc_length = 0;
 	}
 out:
 	EVP_PKEY_CTX_free(pctx);
@@ -404,6 +412,8 @@ int oaep_encrypt_message(test_cert_t *o, token_info_t *info, CK_BYTE *message,
 		return (int)enc_message_length;
 	}
 	debug_print("   C_Encrypt: rv = 0x%.8lX", rv);
+	free(*enc_message);
+	*enc_message = NULL;
 
 openssl_encrypt:
 	debug_print(" [ KEY %s ] Falling back to openssl encryption", o->id_str);
