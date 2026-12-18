@@ -729,12 +729,18 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_VERIFY;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_NONREPUDIATION;
 		}
+		/*
+		 * Older CNS cards use PSO:DECIPHER for signing. With
+		 * SC_ALGORITHM_NEED_USAGE, a decipher usage flag is needed to
+		 * route signing through decipher, so keep XKU_SSL_CLIENT in
+		 * WRAP/UNWRAP for those cards.
+		 */
 		if (ku & KU_KEY_ENCIPHERMENT || ku & KU_KEY_AGREEMENT
 			|| xku & XKU_SSL_CLIENT) {
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_WRAP;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_UNWRAP;
 		}
-		if (ku & KU_DATA_ENCIPHERMENT || xku & XKU_SMIME) {
+		if (ku & KU_DATA_ENCIPHERMENT || ku & KU_KEY_ENCIPHERMENT || xku & XKU_SMIME) {
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_ENCRYPT;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_DECRYPT;
 		}
@@ -747,11 +753,9 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 	} else {
 		/* Certificate info not retrieved; fall back onto defaults */
 		pubkey_usage_flags =
-			  SC_PKCS15_PRKEY_USAGE_VERIFY
-			| SC_PKCS15_PRKEY_USAGE_WRAP;
+				SC_PKCS15_PRKEY_USAGE_VERIFY | SC_PKCS15_PRKEY_USAGE_ENCRYPT | SC_PKCS15_PRKEY_USAGE_WRAP;
 		prkey_usage_flags =
-			  SC_PKCS15_PRKEY_USAGE_SIGN
-			| SC_PKCS15_PRKEY_USAGE_UNWRAP;
+				SC_PKCS15_PRKEY_USAGE_SIGN | SC_PKCS15_PRKEY_USAGE_DECRYPT | SC_PKCS15_PRKEY_USAGE_UNWRAP;
 	}
 
 	r = itacns_add_keyset(p15card, label, sec_env, &cert_id,
