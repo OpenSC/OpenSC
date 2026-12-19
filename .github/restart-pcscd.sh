@@ -16,14 +16,13 @@ function pcscd_cleanup {
 trap pcscd_cleanup EXIT
 
 
-# If dbus is running, attempt to add a polkit rule, otherwise (i.e. for containers) try and disable pcscd polkit checks
+# If pcscd supports --disable-polkit, run with polkit disabled.
+# Fall back to adding a polkit rule in the case where dbus/polkitd is enabled and no rule already exists.
 PCSCD_POLKIT=""
-if [ -S /run/dbus/system_bus_socket ]; then
-	if [ -d "/usr/share/polkit-1/rules.d" ] && [ ! -f "/usr/share/polkit-1/rules.d/03-polkit-pcscd.rules" ]; then
-		echo 'polkit.addRule(function(action, subject) { if ((action.id =="org.debian.pcsc-lite.access_pcsc" || action.id == "org.debian.pcsc-lite.access_card") && subject.user == "runner") { return polkit.Result.YES; } });' > /usr/share/polkit-1/rules.d/03-polkit-pcscd.rules
-	fi
-elif /usr/sbin/pcscd --help 2>&1 | grep -q -- '--disable-polkit'; then
+if /usr/sbin/pcscd --help 2>&1 | grep -q -- '--disable-polkit'; then
 	PCSCD_POLKIT="--disable-polkit"
+elif [ -S /run/dbus/system_bus_socket ] && [ -d "/usr/share/polkit-1/rules.d" ] && [ ! -f "/usr/share/polkit-1/rules.d/03-polkit-pcscd.rules" ]; then
+	echo 'polkit.addRule(function(action, subject) { if ((action.id == "org.debian.pcsc-lite.access_pcsc" || action.id == "org.debian.pcsc-lite.access_card") && subject.user == "runner") { return polkit.Result.YES; } });' | sudo tee /usr/share/polkit-1/rules.d/03-polkit-pcscd.rules >/dev/null
 fi
 
 
