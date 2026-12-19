@@ -40,6 +40,7 @@ struct sc_pkcs15_emulator_handler builtin_emulators[] = {
 	{ "starcert",	sc_pkcs15emu_starcert_init_ex	},
 	{ "tcos",	sc_pkcs15emu_tcos_init_ex	},
 	{ "itacns",	sc_pkcs15emu_itacns_init_ex	},
+	{ "cie",	sc_pkcs15emu_cie_init_ex	},
 	{ "PIV-II",     sc_pkcs15emu_piv_init_ex	},
 	{ "cac",        sc_pkcs15emu_cac_init_ex	},
 	{ "idprime",    sc_pkcs15emu_idprime_init_ex	},
@@ -125,6 +126,7 @@ int sc_pkcs15_is_emulation_only(sc_card_t *card)
 		case SC_CARD_TYPE_SKEID_V3:
 		case SC_CARD_TYPE_EOI:
 		case SC_CARD_TYPE_EOI_CONTACTLESS:
+		case SC_CARD_TYPE_CIE_3_0:
 		case SC_CARD_TYPE_CHIPDOC_IT:
 		case SC_CARD_TYPE_DTRUST_V4_1_STD:
 		case SC_CARD_TYPE_DTRUST_V4_4_STD:
