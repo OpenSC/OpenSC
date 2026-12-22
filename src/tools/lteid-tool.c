@@ -448,17 +448,18 @@ end:
 }
 
 int
-unblock_using_puk(sc_pkcs15_card_t *p15card, const char *opt_puk)
+unblock_using_puk(sc_pkcs15_card_t *p15card, const char *opt_can, const char *opt_puk)
 {
 	int rv;
 	struct sc_card *card = p15card->card;
 	struct sc_path path;
 	char *puk = NULL;
-	int pace_pin_tries_left, qes_pin_tries_left;
+	int pace_pin_tries_left, qes_pin_tries_left, puk_tries_left;
 	struct sc_pin_cmd_data puk_verify_cmd = {0};
 
 	get_tries_left(p15card, SC_PACE_PIN_ID_PIN, &pace_pin_tries_left);
 	get_tries_left(p15card, 0x81, &qes_pin_tries_left);
+	get_tries_left(p15card, SC_PACE_PIN_ID_PUK, &puk_tries_left);
 
 	if (pace_pin_tries_left > 0 && qes_pin_tries_left > 0) {
 		fprintf(stderr, "None of the PINs require unblocking.\n");
@@ -479,13 +480,37 @@ unblock_using_puk(sc_pkcs15_card_t *p15card, const char *opt_puk)
 		goto end;
 	}
 
-	puk_verify_cmd.cmd = SC_PIN_CMD_VERIFY;
-	puk_verify_cmd.pin_type = SC_AC_CHV;
-	puk_verify_cmd.pin_reference = SC_PACE_PIN_ID_PUK;
-	puk_verify_cmd.pin1.data = (unsigned char *)puk;
-	puk_verify_cmd.pin1.len = strlen(puk);
+	if (puk_tries_left == 1) {
+		struct sc_pin_cmd_data can_verify_cmd = {0};
+		struct sc_establish_pace_channel_input pace_input = {0};
 
-	rv = card->ops->pin_cmd(card, &puk_verify_cmd);
+		can_verify_cmd.cmd = SC_PIN_CMD_VERIFY;
+		can_verify_cmd.pin_type = SC_AC_CHV;
+		can_verify_cmd.pin_reference = SC_PACE_PIN_ID_CAN;
+		can_verify_cmd.pin1.data = (unsigned char *)opt_can;
+		if (opt_can)
+			can_verify_cmd.pin1.len = strlen(opt_can);
+
+		rv = card->ops->pin_cmd(card, &can_verify_cmd);
+		if (rv != SC_SUCCESS) {
+			fprintf(stderr, "CAN code verification failed: %s\n", sc_strerror(rv));
+			goto end;
+		}
+
+		pace_input.pin_id = SC_PACE_PIN_ID_PUK;
+		pace_input.pin = (unsigned char *)puk;
+		pace_input.pin_length = strlen(puk);
+
+		rv = perform_pace(card, pace_input, NULL, EAC_TR_VERSION_2_02);
+	} else {
+		puk_verify_cmd.cmd = SC_PIN_CMD_VERIFY;
+		puk_verify_cmd.pin_type = SC_AC_CHV;
+		puk_verify_cmd.pin_reference = SC_PACE_PIN_ID_PUK;
+		puk_verify_cmd.pin1.data = (unsigned char *)puk;
+		puk_verify_cmd.pin1.len = strlen(puk);
+
+		rv = card->ops->pin_cmd(card, &puk_verify_cmd);
+	}
 
 	if (rv != SC_SUCCESS) {
 		fprintf(stderr, "PUK code verification failed: %s\n", sc_strerror(rv));
@@ -642,7 +667,7 @@ main(int argc, char *argv[])
 	} else if (opt_resume) {
 		err = resume(p15card, opt_can, opt_pin);
 	} else if (opt_unblock) {
-		err = unblock_using_puk(p15card, opt_puk);
+		err = unblock_using_puk(p15card, opt_can, opt_puk);
 	}
 
 cleanup:
