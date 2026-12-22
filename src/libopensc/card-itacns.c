@@ -35,6 +35,7 @@
 #include <stdlib.h>
 
 #define ITACNS_MAX_PAYLOAD 0xff
+#define ITACNS_EC_FIELD_LENGTH 256
 
 static const struct sc_card_operations *default_ops = NULL;
 
@@ -235,7 +236,7 @@ static int itacns_init(sc_card_t *card)
 					 SC_ALGORITHM_ECDSA_HASH_NONE;
 		unsigned long ec_ext_flags = SC_ALGORITHM_EXT_EC_NAMEDCURVE |
 					     SC_ALGORITHM_EXT_EC_UNCOMPRESES;
-		_sc_card_add_ec_alg(card, 256, ec_flags, ec_ext_flags, NULL);
+		_sc_card_add_ec_alg(card, ITACNS_EC_FIELD_LENGTH, ec_flags, ec_ext_flags, NULL);
 	}
 	return SC_SUCCESS;
 }
@@ -377,7 +378,6 @@ static int itacns_compute_signature(sc_card_t *card,
 {
 	u8 sbuf[SC_MAX_APDU_DATA_SIZE];
 	u8 rbuf[SC_MAX_APDU_BUFFER_SIZE];
-	size_t field_length = 0;
 	size_t block_len = 0;
 	int r;
 
@@ -386,13 +386,12 @@ static int itacns_compute_signature(sc_card_t *card,
 	if (DRVDATA(card)->sec_env.algorithm != SC_ALGORITHM_EC)
 		return default_ops->compute_signature(card, data, datalen, out, outlen);
 
-	field_length = DRVDATA(card)->sec_env.algorithm_ref;
-	block_len = BYTES4BITS(field_length) * 2;
+	block_len = BYTES4BITS(ITACNS_EC_FIELD_LENGTH) * 2;
 
 	if (block_len == 0 || datalen > block_len || block_len > sizeof(sbuf))
 		return SC_ERROR_INVALID_ARGUMENTS;
 
-	/* pad with zeros on the right to 2 * field_length */
+	/* pad with zeros on the right to block_len */
 	memset(sbuf, 0, block_len);
 	memcpy(sbuf, data, datalen);
 
