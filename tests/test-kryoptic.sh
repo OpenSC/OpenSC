@@ -13,7 +13,8 @@ make check \
 	test-pkcs11-tool-kem.sh
 	test-pkcs11-tool-sign-verify.sh
 	test-pkcs11-tool-test.sh
-	test-pkcs11-tool-unwrap-wrap-test.sh'
+	test-pkcs11-tool-unwrap-wrap-test.sh
+	test-pkcs11-tool-uri-encoding.sh'
 # test-pkcs11-tool-sym-crypt-test.sh # TODO
 RV=$?
 popd
