@@ -307,16 +307,11 @@ static int itacns_add_prkey(sc_pkcs15_card_t *p15card,
 		const sc_path_t *path, int ref,
                 const sc_pkcs15_id_t *auth_id, int obj_flags)
 {
+	int r;
 	sc_pkcs15_prkey_info_t info;
 	sc_pkcs15_object_t obj;
 
 	SC_FUNC_CALLED(p15card->card->ctx, SC_LOG_DEBUG_NORMAL);
-
-	if (type != SC_PKCS15_TYPE_PRKEY_RSA && type != SC_PKCS15_TYPE_PRKEY_EC) {
-		sc_log(p15card->card->ctx,
-			"Cannot add a private key of a type other than RSA or EC");
-		return 1;
-	}
 
 	memset(&info, 0, sizeof(info));
 	memset(&obj,  0, sizeof(obj));
@@ -334,13 +329,23 @@ static int itacns_add_prkey(sc_pkcs15_card_t *p15card,
 	if (auth_id != NULL)
 		obj.auth_id = *auth_id;
 
-	if (type == SC_PKCS15_TYPE_PRKEY_EC) {
+	switch (type) {
+	case SC_PKCS15_TYPE_PRKEY_RSA:
+		info.modulus_length = modulus_length;
+		r = sc_pkcs15emu_add_rsa_prkey(p15card, &obj, &info);
+		break;
+	case SC_PKCS15_TYPE_PRKEY_EC:
 		info.field_length = modulus_length;
-		return sc_pkcs15emu_add_ec_prkey(p15card, &obj, &info);
+		r = sc_pkcs15emu_add_ec_prkey(p15card, &obj, &info);
+		break;
+	default:
+		sc_log(p15card->card->ctx, "Cannot add a private key of type %d", type);
+		r = SC_ERROR_NOT_SUPPORTED;
+		break;
 	}
 
-	info.modulus_length = modulus_length;
-	return sc_pkcs15emu_add_rsa_prkey(p15card, &obj, &info);
+	LOG_FUNC_RETURN(p15card->card->ctx, r);
+
 }
 
 static int itacns_add_pin(sc_pkcs15_card_t *p15card,
