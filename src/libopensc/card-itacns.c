@@ -35,7 +35,6 @@
 #include <stdlib.h>
 
 #define ITACNS_MAX_PAYLOAD 0xff
-#define ITACNS_EC_FIELD_LENGTH 256
 
 static const struct sc_card_operations *default_ops = NULL;
 
