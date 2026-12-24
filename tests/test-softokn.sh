@@ -8,7 +8,8 @@ pushd tests
 make check \
 	TESTS='test-pkcs11-tool-import.sh
 	test-pkcs11-tool-sign-verify.sh
-	test-pkcs11-tool-unwrap-wrap-test.sh'
+	test-pkcs11-tool-unwrap-wrap-test.sh
+	test-pkcs11-tool-uri-encoding.sh'
 RV=$?
 popd
 if [ $RV -ne 0 ]; then
