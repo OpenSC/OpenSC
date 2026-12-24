@@ -994,7 +994,7 @@ to enable debug output in the opensc library.</p></dd></dl></div><p>
 							of the currently selected EF.
 						</p></dd><dt><span class="term">
 						<span class="command"><strong>cd</strong></span>
-						 { <code class="literal">..</code>  |   <em class="replaceable"><code>file-id</code></em>  |   <code class="literal">aid:</code><em class="replaceable"><code>DF-name</code></em> }
+						 { <code class="literal">..</code>  |   <em class="replaceable"><code>file-id</code></em>  |   <code class="literal">aid:</code><em class="replaceable"><code>DF-name</code></em>  |   <code class="literal">path:</code><em class="replaceable"><code>path</code></em> }
 					</span></dt><dd><p>
 							Change to another DF specified by the argument passed.
 							If the argument given is <code class="literal">..</code>,
@@ -1006,6 +1006,11 @@ to enable debug output in the opensc library.</p></dd></dl></div><p>
 							<code class="literal">aid:</code><em class="replaceable"><code>DF-name</code></em>,
 							then jump to the MF of the application denoted by
 							<em class="replaceable"><code>DF-name</code></em>.
+							A path is composed of one or more file identifiers,
+							each exactly two bytes long.
+							If it is a path given as
+							<code class="literal">path:</code><em class="replaceable"><code>path</code></em>,
+							then select it as a file path.
 						</p></dd><dt><span class="term">
 						<span class="command"><strong>change</strong></span>
 						  <code class="literal">CHV</code><em class="replaceable"><code>pin-ref</code></em> 
