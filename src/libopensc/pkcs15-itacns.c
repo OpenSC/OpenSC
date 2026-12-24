@@ -238,7 +238,7 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 		} else if (cert->key->algorithm == SC_ALGORITHM_EC) {
 			*modulus_len = cert->key->u.ec.params.field_length;
 			if (*modulus_len == 0)
-				*modulus_len = 256;
+				*modulus_len = ITACNS_EC_FIELD_LENGTH;
 		}
 	}
 
