@@ -195,6 +195,7 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	X509 *x509;
 	sc_pkcs15_cert_t *cert;
 	int private_obj;
+	uint32_t ex_flags;
 #endif
 
 	SC_FUNC_CALLED(p15card->card->ctx, SC_LOG_DEBUG_NORMAL);
@@ -206,7 +207,8 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	}
 
 	*ext_info_ok = 0;
-
+	*key_usage = 0;
+	*x_key_usage = 0;
 
 	memset(&info, 0, sizeof(info));
 	memset(&obj,  0, sizeof(obj));
@@ -241,9 +243,13 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	}
 	X509_check_purpose(x509, -1, 0);
 
-	if(X509_get_extension_flags(x509) & EXFLAG_KUSAGE) {
+	ex_flags = X509_get_extension_flags(x509);
+	if (ex_flags & EXFLAG_KUSAGE) {
 		*ext_info_ok = 1;
 		*key_usage = X509_get_key_usage(x509);
+	}
+	if (ex_flags & EXFLAG_XKUSAGE) {
+		*ext_info_ok = 1;
 		*x_key_usage = X509_get_extended_key_usage(x509);
 	}
 	X509_free(x509);
@@ -723,12 +729,18 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_VERIFY;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_NONREPUDIATION;
 		}
+		/*
+		 * Older CNS cards use PSO:DECIPHER for signing. With
+		 * SC_ALGORITHM_NEED_USAGE, a decipher usage flag is needed to
+		 * route signing through decipher, so keep XKU_SSL_CLIENT in
+		 * WRAP/UNWRAP for those cards.
+		 */
 		if (ku & KU_KEY_ENCIPHERMENT || ku & KU_KEY_AGREEMENT
 			|| xku & XKU_SSL_CLIENT) {
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_WRAP;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_UNWRAP;
 		}
-		if (ku & KU_DATA_ENCIPHERMENT || xku & XKU_SMIME) {
+		if (ku & KU_DATA_ENCIPHERMENT || ku & KU_KEY_ENCIPHERMENT || xku & XKU_SMIME) {
 			pubkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_ENCRYPT;
 			prkey_usage_flags |= SC_PKCS15_PRKEY_USAGE_DECRYPT;
 		}
@@ -741,11 +753,9 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 	} else {
 		/* Certificate info not retrieved; fall back onto defaults */
 		pubkey_usage_flags =
-			  SC_PKCS15_PRKEY_USAGE_VERIFY
-			| SC_PKCS15_PRKEY_USAGE_WRAP;
+				SC_PKCS15_PRKEY_USAGE_VERIFY | SC_PKCS15_PRKEY_USAGE_ENCRYPT | SC_PKCS15_PRKEY_USAGE_WRAP;
 		prkey_usage_flags =
-			  SC_PKCS15_PRKEY_USAGE_SIGN
-			| SC_PKCS15_PRKEY_USAGE_UNWRAP;
+				SC_PKCS15_PRKEY_USAGE_SIGN | SC_PKCS15_PRKEY_USAGE_DECRYPT | SC_PKCS15_PRKEY_USAGE_UNWRAP;
 	}
 
 	r = itacns_add_keyset(p15card, label, sec_env, &cert_id,
