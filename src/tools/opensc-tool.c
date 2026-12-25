@@ -592,6 +592,9 @@ static int list_algorithms(void)
 		{ SC_ALGORITHM_PBKDF2,    "pbkdf2"    },
 		{ SC_ALGORITHM_PBES2,     "pbes2"     },
 		{ SC_ALGORITHM_AES,       "aes"       },
+		{ SC_ALGORITHM_MLDSA,     "ml-dsa"    },
+		{ SC_ALGORITHM_MLKEM,     "ml-kem"    },
+		{ SC_ALGORITHM_SLHDSA,    "slh-dsa"   },
 		{ 0, NULL }
 	};
 	const id2str_t alg_flag_names[] = {
@@ -615,6 +618,33 @@ static int list_algorithms(void)
 		{ SC_ALGORITHM_RSA_HASH_SHA384,       "sha384"      },
 		{ SC_ALGORITHM_RSA_HASH_SHA512,       "sha512"      },
 		{ SC_ALGORITHM_RSA_HASH_SHA224,       "sha224"      },
+		{ 0, NULL }
+	};
+	const id2str_t mldsa_ext_flag_names[] = {
+		{ SC_ALGORITHM_EXT_MLDSA_44, "ml-dsa-44" },
+		{ SC_ALGORITHM_EXT_MLDSA_65, "ml-dsa-65" },
+		{ SC_ALGORITHM_EXT_MLDSA_87, "ml-dsa-87" },
+		{ 0, NULL }
+	};
+	const id2str_t mlkem_ext_flag_names[] = {
+		{ SC_ALGORITHM_EXT_MLKEM_512,  "ml-kem-512"  },
+		{ SC_ALGORITHM_EXT_MLKEM_768,  "ml-kem-768"  },
+		{ SC_ALGORITHM_EXT_MLKEM_1024, "ml-kem-1024" },
+		{ 0, NULL }
+	};
+	const id2str_t slhdsa_ext_flag_names[] = {
+		{ SC_ALGORITHM_EXT_SLHDSA_SHA2_128S,  "sha2-128s"  },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHAKE_128S, "shake-128s" },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHA2_128F,  "sha2-128f"  },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHAKE_128F, "shake-128f" },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHA2_192S,  "sha2-192s"  },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHAKE_192S, "shake-192s" },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHA2_192F,  "sha2-192f"  },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHAKE_192F, "shake-192f" },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHA2_256S,  "sha2-256s"  },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHAKE_256S, "shake-256s" },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHA2_256F,  "sha2-256f"  },
+		{ SC_ALGORITHM_EXT_SLHDSA_SHAKE_256F, "shake-256f" },
 		{ 0, NULL }
 	};
 	// clang-format on
@@ -664,6 +694,24 @@ static int list_algorithms(void)
 					printf(" %s", rsa_flag_names[j].str);
 			if (hashes == SC_ALGORITHM_RSA_HASH_NONE)
 				printf(" none");
+			printf(" )");
+		}
+		if (card->algorithms[i].algorithm == SC_ALGORITHM_MLDSA ||
+				card->algorithms[i].algorithm == SC_ALGORITHM_MLKEM ||
+				card->algorithms[i].algorithm == SC_ALGORITHM_SLHDSA) {
+			const id2str_t *ext_names = NULL;
+
+			if (card->algorithms[i].algorithm == SC_ALGORITHM_MLDSA)
+				ext_names = mldsa_ext_flag_names;
+			else if (card->algorithms[i].algorithm == SC_ALGORITHM_MLKEM)
+				ext_names = mlkem_ext_flag_names;
+			else
+				ext_names = slhdsa_ext_flag_names;
+
+			printf(" parameter sets (");
+			for (j = 0; ext_names[j].str != NULL; j++)
+				if (card->algorithms[i].u._generic.ext_flags & ext_names[j].id)
+					printf(" %s", ext_names[j].str);
 			printf(" )");
 		}
 		printf("\n");
