@@ -1,6 +1,6 @@
 MAINTAINERCLEANFILES = $(srcdir)/Makefile.in
 EXTRA_DIST = Makefile.mak
-CLEANFILES = scconf-test.conf
+CLEANFILES = scconf-test.conf pkcs11-hotplug-test.conf
 
 if ENABLE_CMOCKA
 include $(top_srcdir)/aminclude_static.am
@@ -22,7 +22,7 @@ TESTS = asn1 simpletlv cachedir pkcs15filter openpgp-tool hextobin \
 	decode_ecdsa_signature check_macro_reference_loop strip_pkcs1_2_padding \
 	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record
 
-noinst_HEADERS = torture.h
+noinst_HEADERS = torture.h fake-pcsc.h
 
 AM_CFLAGS = -I$(top_srcdir)/src/ \
 	$(CODE_COVERAGE_CFLAGS) \
@@ -56,6 +56,28 @@ noinst_PROGRAMS += idprime
 TESTS += idprime
 idprime_SOURCES = idprime.c
 idprime_LDFLAGS = -static
+endif
+
+if ENABLE_SHARED
+if ENABLE_PCSC
+if !WIN32
+noinst_PROGRAMS += pkcs11-hotplug
+TESTS += pkcs11-hotplug
+
+# The -rpath is needed to build a shared library that is not installed
+noinst_LTLIBRARIES = fake-pcsc.la
+fake_pcsc_la_SOURCES = fake-pcsc.c
+fake_pcsc_la_CFLAGS = $(AM_CFLAGS) $(OPTIONAL_PCSC_CFLAGS)
+fake_pcsc_la_LIBADD =
+fake_pcsc_la_LDFLAGS = -module -shared -avoid-version -rpath /nowhere
+
+pkcs11_hotplug_SOURCES = pkcs11-hotplug.c
+pkcs11_hotplug_CPPFLAGS = $(AM_CPPFLAGS) \
+	-DFAKE_PCSC_PATH=\"$(abs_builddir)/.libs/fake-pcsc.so\" \
+	-DPKCS11_MODULE_PATH=\"$(abs_top_builddir)/src/pkcs11/.libs/opensc-pkcs11.so\"
+pkcs11_hotplug_DEPENDENCIES = fake-pcsc.la $(top_builddir)/src/pkcs11/opensc-pkcs11.la
+endif
+endif
 endif
 
 if ENABLE_ZLIB
