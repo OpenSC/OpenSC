@@ -34,13 +34,14 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "internal.h"
-#include "pkcs15.h"
-#include "log.h"
+#include "bit4id.h"
 #include "cards.h"
-#include "itacns.h"
-#include "common/compat_strlcpy.h"
 #include "common/compat_strlcat.h"
+#include "common/compat_strlcpy.h"
+#include "internal.h"
+#include "itacns.h"
+#include "log.h"
+#include "pkcs15.h"
 
 #ifdef ENABLE_OPENSSL
 #include <openssl/x509.h>
@@ -187,14 +188,15 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	const sc_pkcs15_id_t *id, const char *label, int obj_flags,
 	int *ext_info_ok, int *key_usage, int *x_key_usage, size_t *modulus_len)
 {
-	int r;
+	int r, private_obj;
 	/* const char *label = "Certificate"; */
 	sc_pkcs15_cert_info_t info;
 	sc_pkcs15_object_t    obj;
+	u8 *der = NULL;
+	size_t der_len = 0;
 #ifdef ENABLE_OPENSSL
 	X509 *x509;
 	sc_pkcs15_cert_t *cert;
-	int private_obj;
 #endif
 
 	SC_FUNC_CALLED(p15card->card->ctx, SC_LOG_DEBUG_NORMAL);
@@ -218,12 +220,37 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 
 	strlcpy(obj.label, label, sizeof(obj.label));
 
+	private_obj = obj_flags & SC_PKCS15_CO_FLAG_PRIVATE;
+
+	/* Read the file here so Bit4id compressed certificates can be inflated
+	 * before the generic X.509 parser sees them. */
+	if (path) {
+		r = sc_pkcs15_read_file(p15card, path, &der, &der_len, private_obj);
+		if (r == SC_SUCCESS) {
+			if (bit4id_is_compressed_cert(der, der_len)) {
+				u8 *plain = NULL;
+				size_t plain_len = 0;
+
+				if (bit4id_decompress_cert(der, der_len, &plain,
+						    &plain_len) == SC_SUCCESS) {
+					free(der);
+					der = plain;
+					der_len = plain_len;
+				}
+			}
+			info.value.value = der;
+			info.value.len = der_len;
+		}
+	}
+
 	/* If we have OpenSSL, read keyUsage */
 #ifdef ENABLE_OPENSSL
-	private_obj = obj_flags & SC_PKCS15_CO_FLAG_PRIVATE;
 	r = sc_pkcs15_read_certificate(p15card, &info, private_obj, &cert);
-	LOG_TEST_RET(p15card->card->ctx, r,
-		"Could not read X.509 certificate");
+	if (r != SC_SUCCESS) {
+		free(der);
+		LOG_TEST_RET(p15card->card->ctx, r,
+				"Could not read X.509 certificate");
+	}
 
 	{
 		const u8 *throwaway = cert->data.value;
@@ -237,6 +264,7 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	sc_pkcs15_free_certificate(cert);
 	if (!x509) {
 		sc_log_openssl(p15card->card->ctx);
+		free(der);
 		return SC_SUCCESS;
 	}
 	X509_check_purpose(x509, -1, 0);
@@ -252,8 +280,11 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 
 	obj.flags = obj_flags;
 	r = sc_pkcs15emu_add_x509_cert(p15card, &obj, &info);
-	LOG_TEST_RET(p15card->card->ctx, r,
-		"Could not add X.509 certificate");
+	if (r != SC_SUCCESS) {
+		free(der);
+		LOG_TEST_RET(p15card->card->ctx, r,
+				"Could not add X.509 certificate");
+	}
 
 	return r;
 }
@@ -265,6 +296,8 @@ static int itacns_add_pubkey(sc_pkcs15_card_t *p15card,
 	int r;
 	sc_pkcs15_pubkey_info_t info;
 	sc_pkcs15_object_t obj;
+	u8 *data = NULL, *spki = NULL;
+	size_t data_len = 0;
 
 	SC_FUNC_CALLED(p15card->card->ctx, SC_LOG_DEBUG_NORMAL);
 
@@ -281,9 +314,30 @@ static int itacns_add_pubkey(sc_pkcs15_card_t *p15card,
 
 	info.modulus_length = modulus_len;
 
+	if (path) {
+		r = sc_pkcs15_read_file(p15card, path, &data, &data_len, 0);
+		if (r == SC_SUCCESS) {
+			struct bit4id_key_container container;
+
+			if (bit4id_parse_key_container(data, data_len,
+					    &container) == SC_SUCCESS &&
+					bit4id_build_spki(p15card->card->ctx,
+							&container, &spki,
+							&info.direct.spki.len) == SC_SUCCESS) {
+				info.direct.spki.value = spki;
+				if (container.modulus_len)
+					info.modulus_length = container.modulus_len * 8;
+			}
+			free(data);
+		}
+	}
+
 	r = sc_pkcs15emu_add_rsa_pubkey(p15card, &obj, &info);
-	LOG_TEST_RET(p15card->card->ctx, r,
-		"Could not add pub key");
+	if (r != SC_SUCCESS) {
+		free(spki);
+		LOG_TEST_RET(p15card->card->ctx, r,
+				"Could not add pub key");
+	}
 	return r;
 }
 

@@ -159,6 +159,7 @@ static const struct _sc_driver_entry internal_card_drivers[] = {
 	/* Match before itacns: this ChipDoc CNS also matches the generic itacns. */
 	{ "chipdoc-it",	(void *(*)(void)) sc_get_chipdocit_driver },
 #endif
+	{ "bit4id",	(void *(*)(void)) sc_get_bit4id_driver },
 	{ "itacns",	(void *(*)(void)) sc_get_itacns_driver },
 	{ "isoApplet",	(void *(*)(void)) sc_get_isoApplet_driver },
 #ifdef ENABLE_ZLIB

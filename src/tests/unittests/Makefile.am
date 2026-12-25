@@ -59,11 +59,14 @@ idprime_LDFLAGS = -static
 endif
 
 if ENABLE_ZLIB
-noinst_PROGRAMS += compression
-TESTS += compression
+noinst_PROGRAMS += compression bit4id
+TESTS += compression bit4id
 
 compression_SOURCES = compression.c
 compression_LDADD = $(LDADD) $(OPTIONAL_ZLIB_LIBS)
+
+bit4id_SOURCES = bit4id.c
+bit4id_LDADD = $(LDADD) $(OPTIONAL_ZLIB_LIBS)
 endif
 
 if ENABLE_OPENSSL
