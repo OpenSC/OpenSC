@@ -4,7 +4,7 @@ default: all
 
 !INCLUDE $(TOPDIR)\win32\Make.rules.mak
 
-TARGETS = asn1.exe base64.exe check_macro_reference_loop.exe decode_ecdsa_signature.exe \
+TARGETS = asn1.exe base64.exe check_macro_reference_loop.exe decode_ecdsa_signature.exe pkcs15-pubkey.exe \
 	hextobin.exe openpgp-tool.exe parse_pkcs11_uri.exe pkcs15-emulator-filter.exe \
 	scconf.exe simpletlv.exe strip_pkcs1_2_padding.exe pkcs11-params.exe pkcs15-tlv-record.exe idprime.exe
 
