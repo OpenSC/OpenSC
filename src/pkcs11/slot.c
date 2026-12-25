@@ -219,7 +219,7 @@ card_detect(sc_reader_t *reader, void **reader_states)
 	CK_RV rv;
 	unsigned int i;
 	int j;
-	static int retry = 3;
+	int retry = 3;
 
 	sc_log(context, "%s: Detecting smart card", reader->name);
 	/* Check if someone inserted a card */
@@ -263,10 +263,8 @@ again:
 		 * does we'll be stuck in an endless loop.
 		 * So better be fussy.*/
 		card_removed(reader);
-		if (!retry--) {
-			retry = 3;
+		if (!retry--)
 			return CKR_TOKEN_NOT_PRESENT;
-		}
 		goto again;
 	}
 
