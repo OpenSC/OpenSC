@@ -46,18 +46,24 @@ struct lteid_drv_data {
 	unsigned char can_from_cache;
 };
 
-void
+static int
 lteid_get_can_cache_path(sc_card_t *card, char *buf, size_t buf_len)
 {
-	sc_get_cache_dir(card->ctx, buf, buf_len);
+	int r = sc_get_cache_dir(card->ctx, buf, buf_len);
+	if (r < 0)
+		return r;
 
 #ifdef _WIN32
-	strlcat(buf, "\\", buf_len);
+	if (strlcat(buf, "\\", buf_len) >= buf_len)
 #else
-	strlcat(buf, "/", buf_len);
+	if (strlcat(buf, "/", buf_len) >= buf_len)
 #endif
+		return SC_ERROR_BUFFER_TOO_SMALL;
 
-	strlcat(buf, "lteid_can", buf_len);
+	if (strlcat(buf, "lteid_can", buf_len) >= buf_len)
+		return SC_ERROR_BUFFER_TOO_SMALL;
+
+	return SC_SUCCESS;
 }
 
 static int
@@ -71,7 +77,9 @@ lteid_get_cached_can(sc_card_t *card, unsigned char *can)
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	lteid_get_can_cache_path(card, path, sizeof(path));
+	if (lteid_get_can_cache_path(card, path, sizeof(path)) < 0) {
+		LOG_FUNC_RETURN(card->ctx, 0);
+	}
 
 	fd = fopen(path, "r");
 
@@ -99,7 +107,8 @@ lteid_cache_can(sc_card_t *card, const char *can)
 	if (!can)
 		return SC_ERROR_INVALID_ARGUMENTS;
 
-	lteid_get_can_cache_path(card, path, sizeof(path));
+	if ((rv = lteid_get_can_cache_path(card, path, sizeof(path))) < 0)
+		return rv;
 
 	fd = fopen(path, "w");
 
@@ -124,10 +133,12 @@ static int
 lteid_clear_cached_can(sc_card_t *card)
 {
 	char path[PATH_MAX];
+	int r;
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	lteid_get_can_cache_path(card, path, sizeof(path));
+	r = lteid_get_can_cache_path(card, path, sizeof(path));
+	LOG_TEST_RET(card->ctx, r, "unable to build the CAN cache path");
 
 	if (unlink(path) != 0 && errno != ENOENT) {
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
