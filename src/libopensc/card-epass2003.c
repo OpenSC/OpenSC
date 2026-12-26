@@ -112,6 +112,7 @@ typedef struct epass2003_exdata_st {
 	unsigned char bFipsCertification;	/* fips mode Alg */
 	unsigned char currAlg;		/* current Alg */
 	unsigned int  ecAlgFlags; 	/* Ec Alg mechanism type*/
+	unsigned char mscp_mode;	/* MSCP personalization: RSA key reference is the raw vendor handle */
 	/* Absolute path (starting with 3F00) of the DF that was selected last,
 	 * or cur_df_len == 0 if it is not known. Try to avoid selecting the same
 	 * DF twice to preserve the security status which would otherwise be
@@ -2291,8 +2292,13 @@ epass2003_set_security_env(struct sc_card *card, const sc_security_env_t * env, 
 	*p++ = 0x81;
 	*p++ = 0x02;
 
-	fid = 0x2900;
-	fid += (unsigned short)(0x20 * (env->key_ref[0] & 0xff));
+	if (exdata->mscp_mode) {
+		/* key_ref carries the low byte of a 0xA0xx vendor key handle */
+		fid = 0xA000 | (env->key_ref[0] & 0xff);
+	} else {
+		fid = 0x2900;
+		fid += (unsigned short)(0x20 * (env->key_ref[0] & 0xff));
+	}
 	*p++ = fid >> 8;
 	*p++ = fid & 0xff;
 	r = (int)(p - sbuf);
@@ -3277,6 +3283,24 @@ epass2003_card_ctl(struct sc_card *card, unsigned long cmd, void *ptr)
 	LOG_FUNC_CALLED(card->ctx);
 
 	sc_log(card->ctx, "cmd is %0lx", cmd);
+
+	/* A card personalized by the Microsoft minidriver carries an MSCP file
+	 * layout (DF 2003) this driver cannot rebuild. Erasing it or writing
+	 * keys into the PKCS#15 style 0x2900 slots would destroy that
+	 * personalization with no way back, so refuse while MSCP mode is on. */
+	switch (cmd) {
+	case SC_CARDCTL_ENTERSAFE_WRITE_KEY:
+	case SC_CARDCTL_ENTERSAFE_GENERATE_KEY:
+	case SC_CARDCTL_ERASE_CARD:
+		if (card->drv_data && ((epass2003_exdata *)card->drv_data)->mscp_mode) {
+			sc_log(card->ctx, "refusing cmd %0lx: card has an MSCP personalization", cmd);
+			LOG_FUNC_RETURN(card->ctx, SC_ERROR_NOT_ALLOWED);
+		}
+		break;
+	default:
+		break;
+	}
+
 	switch (cmd) {
 	case SC_CARDCTL_ENTERSAFE_WRITE_KEY:
 		return epass2003_write_key(card, (sc_epass2003_wkey_data *) ptr);
@@ -3286,6 +3310,15 @@ epass2003_card_ctl(struct sc_card *card, unsigned long cmd, void *ptr)
 		return epass2003_erase_card(card);
 	case SC_CARDCTL_GET_SERIALNR:
 		return epass2003_get_serialnr(card, (sc_serial_number_t *) ptr);
+	case SC_CARDCTL_ENTERSAFE_MSCP_MODE:
+		/* ptr is an int* carrying the wanted state, so a caller that turned
+		 * MSCP addressing on can turn it back off; NULL keeps the original
+		 * "enable" meaning for callers that pass nothing. */
+		if (!card->drv_data)
+			return SC_ERROR_INVALID_ARGUMENTS;
+		((epass2003_exdata *)card->drv_data)->mscp_mode =
+				(ptr == NULL || *(int *)ptr != 0) ? 1 : 0;
+		return SC_SUCCESS;
 	default:
 		return SC_ERROR_NOT_SUPPORTED;
 	}
@@ -3308,14 +3341,13 @@ static int
 get_external_key_maxtries(struct sc_card *card, unsigned char *maxtries)
 {
 	unsigned char maxcounter[2] = {0};
-	static const sc_path_t file_path = {
-		{0x3f, 0x00, 0x50, 0x15, 0x9f, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, 6,
-		0,
-		0,
-		SC_PATH_TYPE_PATH,
-		{{0}, 0}
-	};
+	epass2003_exdata *exdata = (epass2003_exdata *)card->drv_data;
+	sc_path_t file_path;
 	int ret;
+
+	/* The MSCP layout has no DF 5015, its counter is in DF 2003. That DF must
+	 * stay selected: outside of it the card does not find the keys. */
+	sc_format_path(exdata && exdata->mscp_mode ? "3F0020039F00" : "3F0050159F00", &file_path);
 
 	ret = sc_select_file(card, &file_path, NULL);
 	LOG_TEST_RET(card->ctx, ret, "select max counter file failed");
@@ -3458,6 +3490,7 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data)
 	u8 retries = 0;
 	u8 pin_low = 3;
 	unsigned char maxtries = 0;
+	epass2003_exdata *exdata = (epass2003_exdata *)card->drv_data;
 
 	LOG_FUNC_CALLED(card->ctx);
 
@@ -3485,6 +3518,10 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data)
 		}
 		LOG_FUNC_RETURN(card->ctx, r);
 	}
+
+	/* not tested with the MSCP personalization */
+	if (exdata && exdata->mscp_mode && data->cmd != SC_PIN_CMD_VERIFY)
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_NOT_SUPPORTED);
 
 	if (NULL == (unsigned char *)data->pin1.data || 0 == data->pin1.len)
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_PIN_CODE_INCORRECT);
