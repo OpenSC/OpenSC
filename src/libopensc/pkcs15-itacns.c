@@ -186,7 +186,7 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	int type, int authority, const sc_path_t *path,
 	const sc_pkcs15_id_t *id, const char *label, int obj_flags,
 	int *ext_info_ok, int *key_usage, int *x_key_usage,
-	unsigned int *key_algo, size_t *modulus_len)
+	unsigned int *key_algo, size_t *key_len)
 {
 	int r;
 	/* const char *label = "Certificate"; */
@@ -234,11 +234,11 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 	if (cert->key) {
 		*key_algo = cert->key->algorithm;
 		if (cert->key->algorithm == SC_ALGORITHM_RSA) {
-			*modulus_len = cert->key->u.rsa.modulus.len * 8;
+			*key_len = cert->key->u.rsa.modulus.len * 8;
 		} else if (cert->key->algorithm == SC_ALGORITHM_EC) {
-			*modulus_len = cert->key->u.ec.params.field_length;
-			if (*modulus_len == 0)
-				*modulus_len = ITACNS_EC_FIELD_LENGTH;
+			*key_len = cert->key->u.ec.params.field_length;
+			if (*key_len == 0)
+				*key_len = ITACNS_EC_FIELD_LENGTH;
 		}
 	}
 
@@ -269,7 +269,7 @@ static int itacns_add_cert(sc_pkcs15_card_t *p15card,
 static int itacns_add_pubkey(sc_pkcs15_card_t *p15card,
 	 const sc_path_t *path, const sc_pkcs15_id_t *id, const char *label,
 	int usage, int ref, int obj_flags,
-	unsigned int key_algo, size_t modulus_len)
+	unsigned int key_algo, size_t key_len)
 {
 	int r;
 	sc_pkcs15_pubkey_info_t info;
@@ -289,10 +289,10 @@ static int itacns_add_pubkey(sc_pkcs15_card_t *p15card,
 	obj.flags		= obj_flags;
 
 	if (key_algo == SC_ALGORITHM_EC) {
-		info.field_length = modulus_len;
+		info.field_length = key_len;
 		r = sc_pkcs15emu_add_ec_pubkey(p15card, &obj, &info);
 	} else {
-		info.modulus_length = modulus_len;
+		info.modulus_length = key_len;
 		r = sc_pkcs15emu_add_rsa_pubkey(p15card, &obj, &info);
 	}
 	LOG_TEST_RET(p15card->card->ctx, r,
@@ -303,7 +303,7 @@ static int itacns_add_pubkey(sc_pkcs15_card_t *p15card,
 static int itacns_add_prkey(sc_pkcs15_card_t *p15card,
                 const sc_pkcs15_id_t *id,
                 const char *label,
-                int type, size_t modulus_length, int usage,
+                int type, size_t key_len, int usage,
 		const sc_path_t *path, int ref,
                 const sc_pkcs15_id_t *auth_id, int obj_flags)
 {
@@ -331,11 +331,11 @@ static int itacns_add_prkey(sc_pkcs15_card_t *p15card,
 
 	switch (type) {
 	case SC_PKCS15_TYPE_PRKEY_RSA:
-		info.modulus_length = modulus_length;
+		info.modulus_length = key_len;
 		r = sc_pkcs15emu_add_rsa_prkey(p15card, &obj, &info);
 		break;
 	case SC_PKCS15_TYPE_PRKEY_EC:
-		info.field_length = modulus_length;
+		info.field_length = key_len;
 		r = sc_pkcs15emu_add_ec_prkey(p15card, &obj, &info);
 		break;
 	default:
@@ -602,7 +602,7 @@ static int itacns_add_keyset(sc_pkcs15_card_t *p15card,
 	const char *label, int sec_env, sc_pkcs15_id_t *cert_id,
 	const char *pubkey_path, const char *prkey_path,
 	unsigned int pubkey_usage_flags, unsigned int prkey_usage_flags,
-	u8 pin_ref, unsigned int key_algo, size_t modulus_len)
+	u8 pin_ref, unsigned int key_algo, size_t key_len)
 {
 	int r;
 	sc_path_t path;
@@ -617,7 +617,7 @@ static int itacns_add_keyset(sc_pkcs15_card_t *p15card,
 	if (pubkey_path) {
 		sc_format_path(pubkey_path, &path);
 		r = itacns_add_pubkey(p15card, &path, cert_id, label,
-			pubkey_usage_flags, sec_env, 0, key_algo, modulus_len);
+			pubkey_usage_flags, sec_env, 0, key_algo, key_len);
 		LOG_TEST_RET(p15card->card->ctx, r,
 			"Could not add public key");
 	}
@@ -633,7 +633,7 @@ static int itacns_add_keyset(sc_pkcs15_card_t *p15card,
 	prkey_type = (key_algo == SC_ALGORITHM_EC) ?
 		SC_PKCS15_TYPE_PRKEY_EC : SC_PKCS15_TYPE_PRKEY_RSA;
 	r = itacns_add_prkey(p15card, cert_id, label, prkey_type,
-		modulus_len,
+		key_len,
 		prkey_usage_flags,
 		private_path, sec_env, cert_id, SC_PKCS15_CO_FLAG_PRIVATE);
 	LOG_TEST_RET(p15card->card->ctx, r,
@@ -686,7 +686,7 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 	int ext_info_ok;
 	int ku = 0, xku = 0;
 	unsigned int key_algo = SC_ALGORITHM_RSA;
-	size_t modulus_len = 0;
+	size_t key_len = 0;
 	int pubkey_usage_flags = 0, prkey_usage_flags = 0;
 
 	cert_id.len = 1;
@@ -733,7 +733,7 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 
 	r = itacns_add_cert(p15card, SC_PKCS15_TYPE_CERT_X509, 0,
 		&path, &cert_id, label, 0, &ext_info_ok, &ku, &xku,
-		&key_algo, &modulus_len);
+		&key_algo, &key_len);
 	if (r == SC_ERROR_INVALID_ASN1_OBJECT)
 		return 0;
 	LOG_TEST_RET(p15card->card->ctx, r,
@@ -778,7 +778,7 @@ static int itacns_check_and_add_keyset(sc_pkcs15_card_t *p15card,
 
 	r = itacns_add_keyset(p15card, label, sec_env, &cert_id,
 		pubkey_path, prkey_path, pubkey_usage_flags, prkey_usage_flags,
-		pin_ref, key_algo, modulus_len);
+		pin_ref, key_algo, key_len);
 	LOG_TEST_RET(p15card->card->ctx, r,
 		"Could not add keys for this certificate");
 
