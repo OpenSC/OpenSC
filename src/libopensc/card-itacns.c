@@ -377,7 +377,7 @@ static int itacns_compute_signature(sc_card_t *card,
 {
 	u8 sbuf[SC_MAX_APDU_DATA_SIZE];
 	u8 rbuf[SC_MAX_APDU_BUFFER_SIZE];
-	size_t block_len = 0;
+	size_t field_len = 0, block_len = 0;
 	int r;
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
@@ -385,17 +385,18 @@ static int itacns_compute_signature(sc_card_t *card,
 	if (DRVDATA(card)->algorithm != SC_ALGORITHM_EC)
 		return default_ops->compute_signature(card, data, datalen, out, outlen);
 
-	block_len = BYTES4BITS(ITACNS_EC_FIELD_LENGTH) * 2;
+	field_len = BYTES4BITS(ITACNS_EC_FIELD_LENGTH);
+	block_len = field_len * 2;
 
-	if (block_len == 0 || datalen > block_len || block_len > sizeof(sbuf))
+	if (block_len == 0 || datalen > field_len || block_len > sizeof(sbuf))
 		return SC_ERROR_INVALID_ARGUMENTS;
 
 	if (outlen < block_len)
 		return SC_ERROR_BUFFER_TOO_SMALL;
 
-	/* pad with zeros on the right to block_len */
+	/* pad with zeros on the left to field_len, then on the right to block_len */
 	memset(sbuf, 0, block_len);
-	memcpy(sbuf, data, datalen);
+	memcpy(sbuf + (field_len - datalen), data, datalen);
 
 	r = default_ops->compute_signature(card, sbuf, block_len,
 					   rbuf, sizeof(rbuf));
