@@ -189,8 +189,10 @@ jobs:
           name: build-tree-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.build }}
           path: ${{ runner.temp }}
       - *extract_build
-      - run: git clone $JCARDSIM
-      - uses: actions/setup-java@v6
+      - if: ${{ matrix.target != 'gidsapplet' }}
+        run: git clone $JCARDSIM
+      - if: ${{ matrix.target != 'gidsapplet' }}
+        uses: actions/setup-java@v6
         with:
           distribution: 'semeru'
           java-version: '8'
