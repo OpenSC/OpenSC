@@ -390,6 +390,9 @@ static int itacns_compute_signature(sc_card_t *card,
 	if (block_len == 0 || datalen > block_len || block_len > sizeof(sbuf))
 		return SC_ERROR_INVALID_ARGUMENTS;
 
+	if (outlen < block_len)
+		return SC_ERROR_BUFFER_TOO_SMALL;
+
 	/* pad with zeros on the right to block_len */
 	memset(sbuf, 0, block_len);
 	memcpy(sbuf, data, datalen);
@@ -398,7 +401,7 @@ static int itacns_compute_signature(sc_card_t *card,
 					   rbuf, sizeof(rbuf));
 	LOG_TEST_RET(card->ctx, r, "ECDSA signature computation failed");
 
-	r = sc_asn1_sig_value_sequence_to_rs(card->ctx, rbuf, r, out, outlen);
+	r = sc_asn1_sig_value_sequence_to_rs(card->ctx, rbuf, r, out, block_len);
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
