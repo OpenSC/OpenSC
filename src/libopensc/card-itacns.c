@@ -333,7 +333,7 @@ static int itacns_set_security_env(sc_card_t *card,
 	}
 	key_id = env->key_ref[0];
 
-	DRVDATA(card)->sec_env = *env;
+	DRVDATA(card)->algorithm = env->algorithm;
 
 	/* CIE v1 cards need to restore security environment 0x30; all the others
 	   so far want 0x03. */
@@ -382,7 +382,7 @@ static int itacns_compute_signature(sc_card_t *card,
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	if (DRVDATA(card)->sec_env.algorithm != SC_ALGORITHM_EC)
+	if (DRVDATA(card)->algorithm != SC_ALGORITHM_EC)
 		return default_ops->compute_signature(card, data, datalen, out, outlen);
 
 	block_len = BYTES4BITS(ITACNS_EC_FIELD_LENGTH) * 2;

@@ -4,7 +4,7 @@
 typedef struct {
 	u8 ic_manufacturer_code;
 	u8 mask_manufacturer_code;
-	sc_security_env_t sec_env;
+	unsigned long algorithm;
 } itacns_drv_data_t;
 
 #define ITACNS_ICMAN_INFINEON		0x05
