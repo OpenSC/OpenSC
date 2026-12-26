@@ -29,6 +29,7 @@
 #include "internal.h"
 #include "cardctl.h"
 #include "itacns.h"
+#include "asn1.h"
 #include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
@@ -227,6 +228,15 @@ static int itacns_init(sc_card_t *card)
 	} else {
 		_sc_card_add_rsa_alg(card, 1024, flags, 0);
 	}
+
+	if (card->type == SC_CARD_TYPE_ITACNS_CNS ||
+			card->type == SC_CARD_TYPE_ITACNS_CNS_JSIGN4) {
+		unsigned long ec_flags = SC_ALGORITHM_ECDSA_RAW |
+					 SC_ALGORITHM_ECDSA_HASH_NONE;
+		unsigned long ec_ext_flags = SC_ALGORITHM_EXT_EC_NAMEDCURVE |
+					     SC_ALGORITHM_EXT_EC_UNCOMPRESES;
+		_sc_card_add_ec_alg(card, ITACNS_EC_FIELD_LENGTH, ec_flags, ec_ext_flags, NULL);
+	}
 	return SC_SUCCESS;
 }
 
@@ -323,6 +333,8 @@ static int itacns_set_security_env(sc_card_t *card,
 	}
 	key_id = env->key_ref[0];
 
+	DRVDATA(card)->algorithm = env->algorithm;
+
 	/* CIE v1 cards need to restore security environment 0x30; all the others
 	   so far want 0x03. */
 	r = itacns_restore_security_env(card,
@@ -357,6 +369,41 @@ static int itacns_set_security_env(sc_card_t *card,
 	LOG_TEST_RET(card->ctx, r, "Card returned error");
 
 	SC_FUNC_RETURN(card->ctx, 1, r);
+}
+
+static int itacns_compute_signature(sc_card_t *card,
+				    const u8 *data, size_t datalen,
+				    u8 *out, size_t outlen)
+{
+	u8 sbuf[SC_MAX_APDU_DATA_SIZE];
+	u8 rbuf[SC_MAX_APDU_BUFFER_SIZE];
+	size_t field_len = 0, block_len = 0;
+	int r;
+
+	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
+
+	if (DRVDATA(card)->algorithm != SC_ALGORITHM_EC)
+		return default_ops->compute_signature(card, data, datalen, out, outlen);
+
+	field_len = BYTES4BITS(ITACNS_EC_FIELD_LENGTH);
+	block_len = field_len * 2;
+
+	if (block_len == 0 || datalen > field_len || block_len > sizeof(sbuf))
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	if (outlen < block_len)
+		return SC_ERROR_BUFFER_TOO_SMALL;
+
+	/* pad with zeros on the left to field_len, then on the right to block_len */
+	memset(sbuf, 0, block_len);
+	memcpy(sbuf + (field_len - datalen), data, datalen);
+
+	r = default_ops->compute_signature(card, sbuf, block_len,
+					   rbuf, sizeof(rbuf));
+	LOG_TEST_RET(card->ctx, r, "ECDSA signature computation failed");
+
+	r = sc_asn1_sig_value_sequence_to_rs(card->ctx, rbuf, r, out, block_len);
+	LOG_FUNC_RETURN(card->ctx, r);
 }
 
 /*
@@ -592,6 +639,7 @@ static struct sc_card_driver * sc_get_driver(void)
 	itacns_ops.card_reader_lock_obtained = itacns_card_reader_lock_obtained;
 	itacns_ops.set_security_env = itacns_set_security_env;
 	itacns_ops.restore_security_env = itacns_restore_security_env;
+	itacns_ops.compute_signature = itacns_compute_signature;
 	itacns_ops.pin_cmd = itacns_pin_cmd;
 	itacns_ops.read_binary = itacns_read_binary;
 	itacns_ops.list_files = itacns_list_files;
