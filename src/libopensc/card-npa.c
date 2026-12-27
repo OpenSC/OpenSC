@@ -189,9 +189,13 @@ static void npa_get_cached_pace_params(sc_card_t *card,
 	}
 }
 
-static void npa_get_cached_ta_params(sc_card_t *card,
-	const unsigned char *certs[2], size_t certs_lens[2],
-	const unsigned char **st_key, size_t *st_key_len)
+/* DV and terminal certificate, followed by a NULL entry that ends the list */
+#define NPA_TA_CERTS_MAX 2
+
+static void
+npa_get_cached_ta_params(sc_card_t *card,
+		const unsigned char *certs[NPA_TA_CERTS_MAX + 1], size_t certs_lens[NPA_TA_CERTS_MAX + 1],
+		const unsigned char **st_key, size_t *st_key_len)
 {
 	struct npa_drv_data *drv_data;
 	size_t i;
@@ -277,8 +281,8 @@ static int npa_unlock_esign(sc_card_t *card)
 	int r = SC_ERROR_INTERNAL;
 	struct sc_establish_pace_channel_input pace_input;
 	struct sc_establish_pace_channel_output pace_output;
-	const unsigned char *certs[] = { NULL, NULL };
-	size_t certs_lens[] = { 0, 0};
+	const unsigned char *certs[NPA_TA_CERTS_MAX + 1] = {NULL};
+	size_t certs_lens[NPA_TA_CERTS_MAX + 1] = {0};
 	const unsigned char *st_key = NULL;
 	size_t st_key_len = 0;
 	unsigned char *ef_cardsecurity = NULL;
