@@ -3556,15 +3556,19 @@ pkcs15_skey_destroy(struct sc_pkcs11_session *session, void *object)
 	if (!fw_data->p15_card)
 		return sc_to_cryptoki_error(SC_ERROR_INVALID_CARD, "C_GenerateKeyPair");
 
+	/* TODO assuming this is a session only object. */
+	rv = sc_lock(p11card->card);
+	if (rv < 0) {
+		return sc_to_cryptoki_error(rv, "C_DestroyObject");
+	}
+
 	if (p15obj->session_object) {
 		struct sc_pkcs15_skey_info *skey_info = ((struct pkcs15_skey_object *)any_obj)->info;
 		sc_pkcs15_free_skey_info(skey_info);
 		free(p15obj);
+		any_obj->p15_object = NULL;
+		((struct pkcs15_skey_object *)any_obj)->info = NULL;
 	}
-	/* TODO assuming this is a session only object. */
-	rv = sc_lock(p11card->card);
-	if (rv < 0)
-		return sc_to_cryptoki_error(rv, "C_DestroyObject");
 
 	/* Oppose to pkcs15_add_object */
 	--any_obj->refcount; /* correct refcount */
@@ -5410,7 +5414,7 @@ pkcs15_skey_release(void *object)
 	struct sc_pkcs15_object *p15obj = skey->skey_p15obj;
 
 	if (__pkcs15_release_object((struct pkcs15_any_object *)skey) == 0) {
-		if (p15obj->session_object) {
+		if (p15obj && p15obj->session_object) {
 			sc_pkcs15_free_skey_info(skey_info);
 			free(p15obj);
 		}
