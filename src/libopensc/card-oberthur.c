@@ -44,6 +44,14 @@
 #define OBERTHUR_PIN_REFERENCE_SO	0x04
 #define OBERTHUR_PIN_REFERENCE_PUK	0x84
 
+/* PIN references known to the card, without the 'local' flag */
+static const int oberthur_pin_references[] = {
+		OBERTHUR_PIN_REFERENCE_USER & ~OBERTHUR_PIN_LOCAL,
+		OBERTHUR_PIN_REFERENCE_ONETIME & ~OBERTHUR_PIN_LOCAL,
+		OBERTHUR_PIN_REFERENCE_SO,
+};
+#define OBERTHUR_PIN_REFERENCES_COUNT (sizeof(oberthur_pin_references) / sizeof(oberthur_pin_references[0]))
+
 static const struct sc_atr_table oberthur_atrs[] = {
 	{ "3B:7D:18:00:00:00:31:80:71:8E:64:77:E3:01:00:82:90:00", NULL,
 			"Oberthur 64k v4/2.1.1", SC_CARD_TYPE_OBERTHUR_64K, 0, NULL },
@@ -1506,13 +1514,21 @@ auth_read_component(struct sc_card *card, enum SC_CARDCTL_OBERTHUR_KEY_TYPE type
 static int
 auth_get_pin_reference (struct sc_card *card, int type, int reference, int cmd, int *out_ref)
 {
+	size_t ii;
+
 	if (!out_ref)
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
 
 	switch (type) {
 	case SC_AC_CHV:
-		if (reference != 1 && reference != 2 && reference != 4)
+		for (ii = 0; ii < OBERTHUR_PIN_REFERENCES_COUNT; ii++) {
+			if (reference == oberthur_pin_references[ii]) {
+				break;
+			}
+		}
+		if (ii == OBERTHUR_PIN_REFERENCES_COUNT) {
 			LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_PIN_REFERENCE);
+		}
 
 		*out_ref = reference;
 		if (reference == 1 || reference == 4)
@@ -1981,11 +1997,12 @@ static int
 auth_logout(struct sc_card *card)
 {
 	struct sc_apdu apdu;
-	int ii, rv = 0, pin_ref;
+	int rv = 0, pin_ref;
+	size_t ii;
 	int reset_flag = 0x20;
 
-	for (ii = 0; ii < 4; ii++) {
-		rv = auth_get_pin_reference (card, SC_AC_CHV, ii+1, SC_PIN_CMD_UNBLOCK, &pin_ref);
+	for (ii = 0; ii < OBERTHUR_PIN_REFERENCES_COUNT; ii++) {
+		rv = auth_get_pin_reference(card, SC_AC_CHV, oberthur_pin_references[ii], SC_PIN_CMD_UNBLOCK, &pin_ref);
 		LOG_TEST_RET(card->ctx, rv, "Cannot get PIN reference");
 
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_1, 0x2E, 0x00, 0x00);
