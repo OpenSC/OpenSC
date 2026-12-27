@@ -347,8 +347,8 @@ static int eoi_select_file(sc_card_t *card, const sc_path_t *in_path, sc_file_t 
 	if (!privdata)
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
 
-	for (i = 0; i < MAX_OBJECTS && privdata->pin_paths[i]; i++) {
-		if (privdata->pin_paths[i] && sc_compare_path(privdata->pin_paths[i], in_path)) {
+	for (i = 0; i < MAX_OBJECTS && privdata->pin_paths[i].len; i++) {
+		if (sc_compare_path(&privdata->pin_paths[i], in_path)) {
 			LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
 		}
 	}

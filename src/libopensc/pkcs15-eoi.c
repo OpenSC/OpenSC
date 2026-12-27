@@ -97,8 +97,8 @@ int sc_pkcs15emu_eoi_init_ex(struct sc_pkcs15_card *p15card, struct sc_aid *aid)
 		if (auth_info && auth_info->auth_id.len == 8 && !strcmp((char*)auth_info->auth_id.value, "Norm PUK")) {
 			auth_info->attrs.pin.flags |= SC_PKCS15_PIN_FLAG_UNBLOCKING_PIN;
 		}
-		if (auth_info) {
-			privdata->pin_paths[j++] = &auth_info->path;
+		if (auth_info && auth_info->path.len > 0) {
+			privdata->pin_paths[j++] = auth_info->path;
 		}
 	}
 

@@ -35,7 +35,7 @@ struct eoi_privdata {
 	struct sc_security_env sec_env;
 	int se_num;
 	/* PINs that shouldn't report an error when selected */
-	struct sc_path *pin_paths[MAX_OBJECTS];
+	struct sc_path pin_paths[MAX_OBJECTS];
 	/* PrKey reference to eOI mappings */
 	int prkey_mappings[MAX_OBJECTS][2];
 };
