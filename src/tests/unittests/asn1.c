@@ -687,6 +687,68 @@ static void torture_asn1_encode_simple(void **state)
 	free(outptr);
 }
 
+/* An unsigned value with its top bit set is prefixed with a zero byte. A
+ * value of no bytes has no top bit, regardless of what the buffer holds */
+static void
+torture_asn1_encode_unsigned(void **state)
+{
+	sc_context_t *ctx = *state;
+	// clang-format off
+	struct sc_asn1_entry asn1[] = {
+		{ "Integer", SC_ASN1_OCTET_STRING, SC_ASN1_TAG_INTEGER, SC_ASN1_PRESENT | SC_ASN1_UNSIGNED, NULL, NULL },
+		{ NULL, 0, 0, 0, NULL, NULL }
+	};
+	// clang-format on
+	u8 expected[] = {0x02, 0x02, 0x00, 0x80};
+	u8 data[] = {0x80};
+	size_t datalen = sizeof(data);
+	u8 *outptr = NULL;
+	size_t outlen = 0;
+	int rv;
+
+	asn1[0].parm = data;
+	asn1[0].arg = &datalen;
+	rv = sc_asn1_encode(ctx, asn1, &outptr, &outlen);
+	assert_int_equal(rv, SC_SUCCESS);
+	assert_int_equal(outlen, sizeof(expected));
+	assert_memory_equal(expected, outptr, sizeof(expected));
+	free(outptr);
+
+	/* Zero length: no padding, and an empty integer is not encoded */
+	datalen = 0;
+	outptr = NULL;
+	rv = sc_asn1_encode(ctx, asn1, &outptr, &outlen);
+	assert_int_equal(rv, SC_ERROR_INVALID_ASN1_OBJECT);
+	assert_null(outptr);
+}
+
+static void
+torture_asn1_sig_value_rs_to_sequence(void **state)
+{
+	sc_context_t *ctx = *state;
+	u8 expected[] = {0x30, 0x07, 0x02, 0x02, 0x00, 0x80, 0x02, 0x01, 0x01};
+	u8 rs[] = {0x00, 0x80, 0x00, 0x01};
+	u8 *outptr = NULL;
+	size_t outlen = 0;
+	int rv;
+
+	rv = sc_asn1_sig_value_rs_to_sequence(ctx, rs, sizeof(rs), &outptr, &outlen);
+	assert_int_equal(rv, SC_SUCCESS);
+	assert_int_equal(outlen, sizeof(expected));
+	assert_memory_equal(expected, outptr, sizeof(expected));
+	free(outptr);
+
+	/* No room for R and S: the byte at the pointer must not decide */
+	outptr = NULL;
+	rv = sc_asn1_sig_value_rs_to_sequence(ctx, rs + 1, 0, &outptr, &outlen);
+	assert_int_equal(rv, SC_ERROR_INVALID_ASN1_OBJECT);
+	assert_null(outptr);
+
+	rv = sc_asn1_sig_value_rs_to_sequence(ctx, rs + 1, 1, &outptr, &outlen);
+	assert_int_equal(rv, SC_ERROR_INVALID_ASN1_OBJECT);
+	assert_null(outptr);
+}
+
 /*
  * Tests for SC_ASN1_OPTIONAL on SC_ASN1_CHOICE entries.
  *
@@ -978,6 +1040,10 @@ int main(void)
 		cmocka_unit_test(torture_asn1_put_tag_long_data),
 		/* encode() */
 		cmocka_unit_test_setup_teardown(torture_asn1_encode_simple,
+			setup_sc_context, teardown_sc_context),
+		cmocka_unit_test_setup_teardown(torture_asn1_encode_unsigned,
+			setup_sc_context, teardown_sc_context),
+		cmocka_unit_test_setup_teardown(torture_asn1_sig_value_rs_to_sequence,
 			setup_sc_context, teardown_sc_context),
 		/* decode(): optional CHOICE */
 		cmocka_unit_test_setup_teardown(torture_asn1_decode_optional_choice_absent,
