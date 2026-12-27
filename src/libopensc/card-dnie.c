@@ -721,7 +721,9 @@ static void init_flags(struct sc_card *card)
 	card->name = DNIE_CHIP_SHORTNAME;
 	card->cla = 0x00;	/* default APDU class (interindustry) */
 	card->caps |= SC_CARD_CAP_RNG;	/* we have a random number generator */
-	card->max_send_size = (255 - 12);	/* manual says 255, but we need 12 extra bytes when encoding */
+	/* manual says 255, but the encoded APDU must fit in 255 bytes:
+	 * data TLV (3 + 1 + 240 for up to 239 bytes of data) + MAC TLV (10) */
+	card->max_send_size = 239;
 	card->max_recv_size = 255;
 
 	/* RSA Support with PKCS1.5 padding */
