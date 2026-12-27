@@ -3620,6 +3620,8 @@ pkcs15_any_destroy(struct sc_pkcs11_session *session, void *object)
 	rv = sc_pkcs15init_finalize_profile(p11card->card, profile, aid);
 	if (rv) {
 		sc_log(context, "Cannot finalize profile: %i", rv);
+		sc_pkcs15init_unbind(profile);
+		sc_unlock(p11card->card);
 		return sc_to_cryptoki_error(rv, "C_DestroyObject");
 	}
 
