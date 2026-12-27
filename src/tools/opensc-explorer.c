@@ -53,8 +53,6 @@
 #include <getopt.h>
 #include "util.h"
 
-#define DIM(v) (sizeof(v)/sizeof((v)[0]))
-
 /* type for associations of IDs to names */
 typedef struct _id2str {
 	unsigned int id;
@@ -2530,7 +2528,7 @@ int main(int argc, char *argv[])
 		if (line == NULL)
 			break;
 
-		cargc = parse_cmdline(line, cargv, DIM(cargv));
+		cargc = parse_cmdline(line, cargv, ARRAY_SIZE(cargv));
 		if ((cargc < 1) || (*cargv[0] == '#')) {
 #if defined(ENABLE_READLINE)
 			if (interactive)

@@ -136,7 +136,7 @@ endif
 
 egk_tool_SOURCES = egk-tool.c util.c egk-tool-cmdline.c
 egk_tool_LDADD = $(OPTIONAL_ZLIB_LIBS)
-egk_tool_CFLAGS = $(OPTIONAL_ZLIB_CFLAGS)
+egk_tool_CFLAGS = $(OPTIONAL_OPENSSL_CFLAGS) $(OPTIONAL_ZLIB_CFLAGS)
 if HAVE_UNKNOWN_WARNING_OPTION
 egk_tool_CFLAGS += -Wno-unknown-warning-option
 endif
@@ -146,7 +146,7 @@ endif
 
 goid_tool_SOURCES = goid-tool.c util.c fread_to_eof.c goid-tool-cmdline.c
 goid_tool_LDADD = $(OPENPACE_LIBS)
-goid_tool_CFLAGS = $(OPENPACE_CFLAGS)
+goid_tool_CFLAGS = $(OPTIONAL_OPENSSL_CFLAGS) $(OPENPACE_CFLAGS)
 if HAVE_UNKNOWN_WARNING_OPTION
 goid_tool_CFLAGS += -Wno-unknown-warning-option
 endif
@@ -156,7 +156,7 @@ endif
 
 dtrust_tool_SOURCES = dtrust-tool.c util.c
 dtrust_tool_LDADD = $(OPENPACE_LIBS)
-dtrust_tool_CFLAGS = $(OPENPACE_CFLAGS)
+dtrust_tool_CFLAGS = $(OPTIONAL_OPENSSL_CFLAGS) $(OPENPACE_CFLAGS)
 
 opensc_asn1_SOURCES = opensc-asn1.c fread_to_eof.c opensc-asn1-cmdline.c
 opensc_asn1_CFLAGS =

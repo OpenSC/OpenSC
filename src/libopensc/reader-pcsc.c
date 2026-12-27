@@ -108,7 +108,6 @@ void APDU_LOG(u8 *rbuf, uint16_t rsize)
 #endif
 
 #define MAX_PCSC_EVENT_LISTENERS
-#define ARRAY_SIZE(x) (sizeof(x) / sizeof(x[0]))
 
 struct pcsc_global_private_data {
 	int cardmod;
