@@ -98,6 +98,10 @@ static int tcos_init(sc_card_t *card)
 	flags = SC_ALGORITHM_RSA_RAW;
 	flags |= SC_ALGORITHM_RSA_PAD_PKCS1;
 	flags |= SC_ALGORITHM_RSA_HASH_NONE;
+	if (card->type == SC_CARD_TYPE_TCOS_V3) {
+		/* The card returns the padded block, the shared code removes the padding */
+		flags &= ~SC_ALGORITHM_RSA_PAD_PKCS1_TYPE_02;
+	}
 
 	_sc_card_add_rsa_alg(card, 512, flags, 0);
 	_sc_card_add_rsa_alg(card, 768, flags, 0);
