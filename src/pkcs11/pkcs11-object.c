@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "libopensc/internal.h"
 #include "sc-pkcs11.h"
 
 static void sc_find_release(sc_pkcs11_operation_t *operation);
@@ -88,6 +89,32 @@ get_object_from_session(CK_SESSION_HANDLE hSession, CK_OBJECT_HANDLE hObject,
 		return CKR_OBJECT_HANDLE_INVALID;
 	*session = sess;
 	return CKR_OK;
+}
+
+/* Terminate the active operations of all sessions that use the given key */
+static void
+cancel_key_operations(struct sc_pkcs11_object *key)
+{
+	static const int types[] = {
+			SC_PKCS11_OPERATION_SIGN,
+			SC_PKCS11_OPERATION_VERIFY,
+			SC_PKCS11_OPERATION_ENCRYPT,
+			SC_PKCS11_OPERATION_DECRYPT,
+	};
+	unsigned int i, j;
+
+	for (i = 0; i < list_size(&sessions); i++) {
+		struct sc_pkcs11_session *session = list_get_at(&sessions, i);
+
+		if (!session) {
+			continue;
+		}
+		for (j = 0; j < ARRAY_SIZE(types); j++) {
+			if (sc_pkcs11_operation_uses_key(session->operation[types[j]], key)) {
+				session_stop_operation(session, types[j]);
+			}
+		}
+	}
 }
 
 /* C_CreateObject can be called from C_DeriveKey
@@ -204,10 +231,13 @@ C_DestroyObject(CK_SESSION_HANDLE hSession,	/* the session's handle */
 		}
 	}
 
-	if (object->ops->destroy_object == NULL)
+	if (object->ops->destroy_object == NULL) {
 		rv = CKR_FUNCTION_NOT_SUPPORTED;
-	else
+	} else {
+		/* active operations keep a pointer to the key object */
+		cancel_key_operations(object);
 		rv = object->ops->destroy_object(session, object);
+	}
 
 out:
 	sc_pkcs11_unlock();

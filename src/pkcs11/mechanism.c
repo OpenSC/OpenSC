@@ -778,6 +778,15 @@ sc_pkcs11_operation_release(sc_pkcs11_operation_t *operation)
 	operation_data_release(operation->priv_data);
 }
 
+/* Whether a sign, verify, encrypt or decrypt operation uses the given key */
+int
+sc_pkcs11_operation_uses_key(sc_pkcs11_operation_t *operation, struct sc_pkcs11_object *key)
+{
+	struct operation_data *data = operation ? (struct operation_data *)operation->priv_data : NULL;
+
+	return data && data->key == key;
+}
+
 #ifdef ENABLE_OPENSSL
 /*
  * Initialize a verify context. When we get here, we know
