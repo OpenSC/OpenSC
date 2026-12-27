@@ -423,12 +423,12 @@ torture_mscp_prkey_usage(void **state)
 
 	(void)state;
 	assert_int_equal(usage_of(0, 0, 1, 0), SC_PKCS15_PRKEY_USAGE_SIGN);
-	assert_int_equal(usage_of(0, 1, 0, 0), 0);
+	assert_int_equal(usage_of(0, 1, 0, 0), SC_PKCS15_PRKEY_USAGE_UNWRAP);
 	assert_int_equal(usage_of(0, 0, 0, 1), SC_PKCS15_PRKEY_USAGE_SIGNRECOVER);
 	assert_int_equal(usage_of(1, 0, 0, 0), SC_PKCS15_PRKEY_USAGE_DECRYPT);
 	/* the reference card: all four set */
 	all = SC_PKCS15_PRKEY_USAGE_SIGN | SC_PKCS15_PRKEY_USAGE_SIGNRECOVER |
-	      SC_PKCS15_PRKEY_USAGE_DECRYPT;
+	      SC_PKCS15_PRKEY_USAGE_DECRYPT | SC_PKCS15_PRKEY_USAGE_UNWRAP;
 	assert_int_equal(usage_of(1, 1, 1, 1), all);
 }
 
@@ -632,8 +632,90 @@ torture_mscp_ids_deterministic(void **state)
 	assert_true(sc_pkcs15_compare_id(&f1.prk_id, &f2.prk_id));
 }
 
+/* Published PKCS#15 objects */
+
+static u8 key_blob[256];
+static size_t key_blob_len;
+
+static int
+blob_select_file(sc_card_t *card, const sc_path_t *path, sc_file_t **file)
+{
+	*file = sc_file_new();
+	assert_non_null(*file);
+	(*file)->size = key_blob_len;
+	return SC_SUCCESS;
+}
+
+static int
+blob_read_binary(sc_card_t *card, unsigned int idx, u8 *buf, size_t count, unsigned long *flags)
+{
+	assert_true(idx <= key_blob_len && count <= key_blob_len - idx);
+	memcpy(buf, key_blob + idx, count);
+	return (int)count;
+}
+
+static struct sc_pkcs15_card *
+setup_p15card(void)
+{
+	static sc_context_t ctx;
+	static struct sc_reader_operations reader_ops;
+	static sc_reader_t reader;
+	static struct sc_card_operations ops;
+	static sc_card_t card;
+	struct sc_pkcs15_card *p15card = sc_pkcs15_card_new();
+
+	assert_non_null(p15card);
+	reader.ops = &reader_ops;
+	ops.select_file = blob_select_file;
+	ops.read_binary = blob_read_binary;
+	card.ctx = &ctx;
+	card.reader = &reader;
+	card.ops = &ops;
+	card.max_recv_size = 256;
+	p15card->card = &card;
+	return p15card;
+}
+
+/* The key is only found in its DF, so the generic layer has to select it. */
+static void
+torture_mscp_prkey_path(void **state)
+{
+	struct sc_pkcs15_card *p15card = setup_p15card();
+	struct es_mscp_entry entry = {0x2001, "", "prvk0001", 0};
+	struct es_containers cm = {0};
+	struct sc_pkcs15_prkey_info *info;
+	char path[SC_MAX_PATH_STRING_SIZE];
+
+	key_blob_len = put_attr(key_blob, CKA_MODULUS, 128, 0xC1);
+	key_blob_len += put_attr(key_blob + key_blob_len, ES_MSCP_CKA_KEY_HANDLE, 4, 0);
+	put_le32(key_blob + key_blob_len - 4, 0xA020);
+
+	assert_int_equal(es_add_prkey(p15card, &entry, 1, &cm, &entry), SC_SUCCESS);
+	assert_non_null(p15card->obj_list);
+	info = p15card->obj_list->data;
+	assert_int_equal(info->key_reference, 0x20);
+	assert_int_equal(sc_path_print(path, sizeof path, &info->path), SC_SUCCESS);
+	assert_string_equal(path, "3f002003");
+	sc_pkcs15_card_free(p15card);
+}
+
+/* The driver refuses both operations in MSCP mode. */
+static void
+torture_mscp_pin_flags(void **state)
+{
+	struct sc_pkcs15_card *p15card = setup_p15card();
+	struct sc_pkcs15_auth_info *info;
+
+	assert_int_equal(es_add_pin(p15card), SC_SUCCESS);
+	assert_non_null(p15card->obj_list);
+	info = p15card->obj_list->data;
+	assert_true(info->attrs.pin.flags & SC_PKCS15_PIN_FLAG_CHANGE_DISABLED);
+	assert_true(info->attrs.pin.flags & SC_PKCS15_PIN_FLAG_UNBLOCK_DISABLED);
+	sc_pkcs15_card_free(p15card);
+}
+
 #if defined(ENABLE_SM) && defined(ENABLE_OPENSSL)
-/* PIN handling of card-epass2003.c in MSCP mode */
+/* PIN and DF handling of card-epass2003.c in MSCP mode */
 
 static char selected_path[SC_MAX_PATH_STRING_SIZE];
 static int challenges;
@@ -760,6 +842,9 @@ main(void)
 			cmocka_unit_test(torture_mscp_ids_unpaired),
 			cmocka_unit_test(torture_mscp_ids_pub_without_handle),
 			cmocka_unit_test(torture_mscp_ids_deterministic),
+			/* es_add_prkey() / es_add_pin() */
+			cmocka_unit_test(torture_mscp_prkey_path),
+			cmocka_unit_test(torture_mscp_pin_flags),
 #if defined(ENABLE_SM) && defined(ENABLE_OPENSSL)
 			/* card-epass2003.c in MSCP mode */
 			cmocka_unit_test(torture_mscp_maxtries_path),

@@ -673,23 +673,26 @@ es_prkey_lookup_mod_and_handle(sc_pkcs15_card_t *p15card,
 }
 
 /* PKCS#15 usage of a private key from its CKA_SIGN / CKA_SIGN_RECOVER /
- * CKA_DECRYPT attributes. A key that states neither signing nor decryption is
- * assumed to sign. */
+ * CKA_DECRYPT / CKA_UNWRAP attributes. A key that states neither signing nor
+ * decryption is assumed to sign. */
 static unsigned int
 es_prkey_usage(const struct es_p11_attr *attrs, size_t nattrs)
 {
-	const struct es_p11_attr *a_sign, *a_sign_rec, *a_decrypt;
+	const struct es_p11_attr *a_sign, *a_sign_rec, *a_decrypt, *a_unwrap;
 	unsigned int usage = 0;
 
 	a_sign = es_find_attr(attrs, nattrs, CKA_SIGN);
 	a_sign_rec = es_find_attr(attrs, nattrs, CKA_SIGN_RECOVER);
 	a_decrypt = es_find_attr(attrs, nattrs, CKA_DECRYPT);
+	a_unwrap = es_find_attr(attrs, nattrs, CKA_UNWRAP);
 	if ((a_sign && a_sign->len && a_sign->value[0]) || (!a_sign && !a_decrypt))
 		usage |= SC_PKCS15_PRKEY_USAGE_SIGN;
 	if (a_sign_rec && a_sign_rec->len && a_sign_rec->value[0])
 		usage |= SC_PKCS15_PRKEY_USAGE_SIGNRECOVER;
 	if (a_decrypt && a_decrypt->len && a_decrypt->value[0])
 		usage |= SC_PKCS15_PRKEY_USAGE_DECRYPT;
+	if (a_unwrap && a_unwrap->len && a_unwrap->value[0])
+		usage |= SC_PKCS15_PRKEY_USAGE_UNWRAP;
 	return usage;
 }
 
@@ -752,6 +755,8 @@ es_add_prkey(sc_pkcs15_card_t *p15card, const struct es_mscp_entry *entries,
 				entry->filename, vendor_handle);
 
 	prkey_info.native = 1;
+	/* The card finds the key only while its DF is selected. */
+	sc_format_path(ES_MSCP_APP_PATH, &prkey_info.path);
 	/* card-epass2003.c's MSE:SET reconstructs the full vendor handle as
 	 * 0xA000 | key_reference, so only the low byte needs to survive the
 	 * generic pkcs15 layer's single-byte key_ref[0]. All three of this
@@ -792,7 +797,8 @@ es_add_pin(sc_pkcs15_card_t *p15card)
 	sc_pkcs15_format_id(ES_MSCP_PIN_AUTH_ID, &pin_info.auth_id);
 	pin_info.attrs.pin.reference = ES_MSCP_PIN_REFERENCE;
 	pin_info.attrs.pin.flags = SC_PKCS15_PIN_FLAG_CASE_SENSITIVE |
-				   SC_PKCS15_PIN_FLAG_INITIALIZED | SC_PKCS15_PIN_FLAG_NEEDS_PADDING;
+				   SC_PKCS15_PIN_FLAG_INITIALIZED | SC_PKCS15_PIN_FLAG_NEEDS_PADDING |
+				   SC_PKCS15_PIN_FLAG_CHANGE_DISABLED | SC_PKCS15_PIN_FLAG_UNBLOCK_DISABLED;
 	/* The card does not restrict the PIN charset; not digits only, or
 	 * front ends such as CryptoTokenKit refuse letters. */
 	pin_info.attrs.pin.type = SC_PKCS15_PIN_TYPE_UTF8;
