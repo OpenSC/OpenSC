@@ -49,6 +49,8 @@ elif [ "$1" == "piv" -o "$1" == "isoapplet" -o "$1" == "gidsapplet" -o "$1" == "
 		DEPS="$DEPS cmake"
 	fi
 	DEPS="$DEPS ant openjdk-8-jdk maven"
+elif [ "$1" == "jcardengine" ]; then
+	DEPS="$DEPS openjdk-21-jdk-headless curl"
 elif [ "$1" == "mingw" -o "$1" == "mingw32" ]; then
 	# Note, that this list is somehow magic and adding libwine, libwine:i386 or wine64
 	# will make the following sections break without any useful logs. See GH#2458

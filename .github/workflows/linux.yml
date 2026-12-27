@@ -176,6 +176,23 @@ jobs:
       - run: .github/setup-linux.sh ${{ matrix.target }} debug
       - run: .github/test-${{ matrix.target }}.sh ${{ matrix.ver }}
 
+  test-jcardengine:
+    name: test-${{ matrix.target }}-jcardengine-${{ matrix.dist }}-${{ matrix.build }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dist: ['24.04']
+        arch: [amd64]
+        build: [valgrind]
+        target: [gidsapplet]
+    runs-on: ubuntu-${{ matrix.dist }}
+    needs: [build]
+    steps:
+      - *download_build
+      - *extract_build
+      - run: .github/setup-linux.sh jcardengine debug
+      - run: .github/test-${{ matrix.target }}.sh jcardengine
+
   test:
     name: test-${{ matrix.target }}-${{ matrix.dist }}
     strategy:
