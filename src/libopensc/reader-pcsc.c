@@ -2418,15 +2418,24 @@ static int transform_pace_input(struct sc_establish_pace_channel_input *pace_inp
 	u8 *p = sbuf;
 	uint16_t lengthInputData, lengthCertificateDescription;
 	uint8_t lengthCHAT, lengthPIN;
+	size_t total;
 
 	if (!pace_input || !sbuf || !scount)
 		return SC_ERROR_INVALID_ARGUMENTS;
 
-	lengthInputData = 5 + pace_input->pin_length + pace_input->chat_length
-		+ pace_input->certificate_description_length;
+	/* each length is sent in a field of one or two bytes */
+	if (pace_input->pin_length > UINT8_MAX || pace_input->chat_length > UINT8_MAX ||
+			pace_input->certificate_description_length > UINT16_MAX) {
+		return SC_ERROR_INVALID_ARGUMENTS;
+	}
 
-	if ((unsigned)(lengthInputData + 3) > *scount)
+	total = 5 + pace_input->pin_length + pace_input->chat_length +
+		pace_input->certificate_description_length;
+
+	if (total > UINT16_MAX || total + 3 > *scount) {
 		return SC_ERROR_OUT_OF_MEMORY;
+	}
+	lengthInputData = (uint16_t)total;
 
 	/* idxFunction */
 	*(p++) = PACE_FUNCTION_EstablishPACEChannel;
