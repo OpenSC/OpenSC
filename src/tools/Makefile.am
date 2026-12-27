@@ -169,7 +169,7 @@ endif
 
 pkcs11_register_SOURCES = pkcs11-register.c fread_to_eof.c pkcs11-register-cmdline.c
 pkcs11_register_LDADD =	$(top_builddir)/src/common/libpkcs11.la
-pkcs11_register_CFLAGS =
+pkcs11_register_CFLAGS = $(OPTIONAL_OPENSSL_CFLAGS)
 if HAVE_UNKNOWN_WARNING_OPTION
 pkcs11_register_CFLAGS += -Wno-unknown-warning-option
 endif

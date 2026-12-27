@@ -2269,7 +2269,7 @@ int main(int argc, char *argv[])
 	int action_count = 0;
 	sc_context_param_t ctx_param;
 
-	static_assert(sizeof(option_help) / sizeof(char *) == sizeof(options) / sizeof(struct option),
+	static_assert(ARRAY_SIZE(option_help) == ARRAY_SIZE(options),
 			"internal error");
 
 	while (1) {

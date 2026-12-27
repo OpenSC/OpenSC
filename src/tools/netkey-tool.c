@@ -29,6 +29,7 @@
 #include <string.h>
 
 #include <getopt.h>
+#include "libopensc/internal.h"
 #include "libopensc/opensc.h"
 #include "libopensc/log.h"
 
@@ -75,7 +76,7 @@ static void show_pin(sc_card_t *card, int pin)
 	struct sc_apdu a;
 	int i, max;
 
-	if (pin < 0 || (size_t)pin >= sizeof(pinlist) / sizeof(pinlist[0]))
+	if (pin < 0 || (size_t)pin >= ARRAY_SIZE(pinlist))
 		return;
 
 	sc_format_path(pinlist[pin].path,&p);
@@ -123,7 +124,7 @@ static void show_certs(sc_card_t *card)
 	size_t i;
 
 	printf("\n");
-	for(i=0;i<sizeof(certlist)/sizeof(certlist[0]);++i){
+	for (i = 0; i < ARRAY_SIZE(certlist); ++i) {
 		printf("Certificate %lu: %s",
 			(unsigned long) i, certlist[i].label); fflush(stdout);
 
@@ -296,8 +297,8 @@ handle_change(sc_card_t *card, long pin1, long pin2, int do_change, u8 *newpin, 
 	u8 ref;
 	int i;
 
-	if (pin1 < 0 || (size_t)pin1 >= sizeof(pinlist) / sizeof(pinlist[0]) ||
-			pin2 < 0 || (size_t)pin2 >= sizeof(pinlist) / sizeof(pinlist[0]))
+	if (pin1 < 0 || (size_t)pin1 >= ARRAY_SIZE(pinlist) ||
+			pin2 < 0 || (size_t)pin2 >= ARRAY_SIZE(pinlist))
 		return;
 
 	printf("\n%s %s with %s: ", do_change ? "Changing" : "Unblocking", pinlist[pin1].label, pinlist[pin2].label);
@@ -399,7 +400,7 @@ static void handle_readcert(sc_card_t *card, long cert, char *file)
 	const u8 *q;
 	int i, len;
 
-	if (cert < 0 || (size_t)cert >= sizeof(certlist) / sizeof(certlist[0]) || !file)
+	if (cert < 0 || (size_t)cert >= ARRAY_SIZE(certlist) || !file)
 		return;
 
 	printf("\nReading Card-Certificate %ld: ", cert); fflush(stdout);
@@ -460,7 +461,7 @@ static void handle_writecert(sc_card_t *card, long cert, char *file)
 	u8 buf[1536], *q;
 	int i, len;
 
-	if (cert < 0 || (size_t)cert >= sizeof(certlist) / sizeof(certlist[0]) || !file)
+	if (cert < 0 || (size_t)cert >= ARRAY_SIZE(certlist) || !file)
 		return;
 
 	printf("\nReading Cert from %s: ", file); fflush(stdout);
@@ -504,7 +505,7 @@ static long pin_string2int(char *s)
 {
 	long i;
 
-	for (i = 0; (size_t)i < sizeof(pinlist) / sizeof(pinlist[0]); ++i)
+	for (i = 0; (size_t)i < ARRAY_SIZE(pinlist); ++i)
 		if (!strcasecmp(pinlist[i].name, s))
 			return i;
 	return -1;
@@ -622,12 +623,13 @@ int main(
 	if(optind==argc-3 && !strcmp(argv[optind],"cert")){
 		++optind;
 		cert_nr = strtol(argv[optind], &p, 10);
-		if(argv[optind][0] && !*p && cert_nr>=0 && cert_nr<(int)(sizeof(certlist)/sizeof(certlist[0]))){
+		if (argv[optind][0] && !*p && cert_nr >= 0 && cert_nr < (int)ARRAY_SIZE(certlist)) {
 			do_readcert=1, certfile=argv[optind+1];
 		} else {
 			do_writecert=1, certfile=argv[optind];
 			cert_nr = strtol(argv[optind + 1], &p, 10);
-			if(!argv[optind][0] || *p || cert_nr<0 || cert_nr>=(int)(sizeof(certlist)/sizeof(certlist[0]))) ++oerr;
+			if (!argv[optind][0] || *p || cert_nr < 0 || cert_nr >= (int)ARRAY_SIZE(certlist))
+				++oerr;
 		}
 		optind+=2;
 	}
@@ -723,7 +725,7 @@ int main(
 	sc_release_context(ctx);
 
 	sc_mem_clear(newpin, sizeof(newpin));
-	for (i = 0; i < sizeof(pinlist) / sizeof(pinlist[0]); ++i)
+	for (i = 0; i < ARRAY_SIZE(pinlist); ++i)
 		sc_mem_clear(pinlist[i].value, sizeof(pinlist[i].value));
 
 	exit(0);

@@ -44,7 +44,7 @@ lteid_parse_df(struct sc_pkcs15_card *p15card, struct sc_pkcs15_df *df)
 	if (df->type != SC_PKCS15_PRKDF)
 		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 
-	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_PRKEY, pkobjs, sizeof(pkobjs) / sizeof(pkobjs[0]));
+	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_PRKEY, pkobjs, ARRAY_SIZE(pkobjs));
 	LOG_TEST_RET(ctx, rv, "Cannot get PRKEY objects list");
 
 	count = rv;

@@ -489,7 +489,7 @@ static int get_name_from_EF_DatiPersonali(unsigned char *EFdata,
 static int itacns_add_data_files(sc_pkcs15_card_t *p15card)
 {
 	const size_t array_size =
-		sizeof(itacns_data_files)/sizeof(itacns_data_files[0]);
+			ARRAY_SIZE(itacns_data_files);
 	unsigned int i;
 	int rv;
 	sc_pkcs15_data_t *p15_personaldata = NULL;
@@ -786,12 +786,10 @@ static int itacns_init(sc_pkcs15_card_t *p15card)
 		itacns_drv_data_t *data =
 			(itacns_drv_data_t*) p15card->card->drv_data;
 		mask_code = data->mask_manufacturer_code;
-		if (mask_code >= sizeof(itacns_mask_manufacturers)
-			/sizeof(itacns_mask_manufacturers[0]))
+		if (mask_code >= ARRAY_SIZE(itacns_mask_manufacturers))
 			mask_code = 0;
 		ic_code = data->ic_manufacturer_code;
-		if (ic_code >= sizeof(iso7816_ic_manufacturers)
-			/sizeof(iso7816_ic_manufacturers[0]))
+		if (ic_code >= ARRAY_SIZE(iso7816_ic_manufacturers))
 			ic_code = 0;
 		snprintf(buffer, sizeof(buffer), "IC: %s; mask: %s",
 			iso7816_ic_manufacturers[ic_code],

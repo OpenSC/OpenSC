@@ -55,7 +55,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size)
             int decipher_flags[] = {SC_ALGORITHM_RSA_RAW,
                 SC_ALGORITHM_RSA_PAD_PKCS1_TYPE_02, SC_ALGORITHM_RSA_PAD_ANSI,
                 SC_ALGORITHM_RSA_PAD_ISO9796};
-            for (i = 0; i < sizeof decipher_flags/sizeof *decipher_flags; i++) {
+            for (i = 0; i < ARRAY_SIZE(decipher_flags); i++) {
                 sc_pkcs15_decipher(p15card, obj, decipher_flags[i],
                         in, in_len, buf, sizeof buf, NULL);
             }
@@ -66,7 +66,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size)
 
             int wrap_flags[] = {0, SC_ALGORITHM_AES_ECB, SC_ALGORITHM_AES_CBC_PAD,
                 SC_ALGORITHM_AES_CBC};
-            for (i = 0; i < sizeof wrap_flags/sizeof *wrap_flags; i++) {
+            for (i = 0; i < ARRAY_SIZE(wrap_flags); i++) {
                 /* see `pkcs15_create_secret_key` in
                  * `src/pkcs11/framework-pkc15.c` for creating a temporary
                  * secret key for wrapping/unwrapping */
@@ -109,7 +109,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size)
                 SC_ALGORITHM_GOSTR3410_RAW, SC_ALGORITHM_GOSTR3410_HASH_GOSTR3411,
                 SC_ALGORITHM_GOSTR3410_HASHES,
             };
-            for (i = 0; i < sizeof signature_flags/sizeof *signature_flags; i++) {
+            for (i = 0; i < ARRAY_SIZE(signature_flags); i++) {
                 sc_pkcs15_compute_signature(p15card, obj, signature_flags[i],
                         in, in_len, buf, sizeof buf, NULL);
             }

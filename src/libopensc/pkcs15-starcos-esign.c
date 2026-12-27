@@ -161,7 +161,7 @@ add_app(sc_pkcs15_card_t *p15card, const container *containers, int container_co
 				struct sc_pkcs15_auth_info pin_info;
 				struct sc_pkcs15_object pin_obj;
 
-				if (installed_pin_count < (int)(sizeof(installed_pins) / sizeof(ppindata))) {
+				if (installed_pin_count < (int)ARRAY_SIZE(installed_pins)) {
 					installed_pins[installed_pin_count++] = containers[i].pindata;
 				} else {
 					sc_log(card->ctx, "Warning: cannot add more than 4 pins");
@@ -278,7 +278,7 @@ starcos_add_esign_app(sc_pkcs15_card_t *p15card)
 #endif
 	};
 
-	return add_app(p15card, containers, sizeof(containers) / sizeof(container));
+	return add_app(p15card, containers, ARRAY_SIZE(containers));
 }
 
 static int

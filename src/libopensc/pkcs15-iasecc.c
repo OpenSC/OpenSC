@@ -131,7 +131,7 @@ _iasecc_cpx_fixup_prkdf(struct sc_pkcs15_card *p15card)
 
 	LOG_FUNC_CALLED(ctx);
 
-	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_PRKEY, pkobjs, sizeof(pkobjs)/sizeof(pkobjs[0]));
+	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_PRKEY, pkobjs, ARRAY_SIZE(pkobjs));
 	LOG_TEST_RET(ctx, rv, "Cannot get PRKEY objects list");
 
 	count = rv;
@@ -191,7 +191,7 @@ _iasecc_parse_df(struct sc_pkcs15_card *p15card, struct sc_pkcs15_df *df)
 	rv = _iasecc_cpx_fixup_prkdf(p15card);
 	LOG_TEST_RET(ctx, rv, "Cannot fixup PrKDF");
 
-	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_DATA_OBJECT, dobjs, sizeof(dobjs)/sizeof(dobjs[0]));
+	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_DATA_OBJECT, dobjs, ARRAY_SIZE(dobjs));
 	LOG_TEST_RET(ctx, rv, "Cannot get DATA objects list");
 
 	count = rv;

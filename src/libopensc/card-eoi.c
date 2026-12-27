@@ -285,7 +285,7 @@ static int eoi_init(sc_card_t* card) {
 	card->max_send_size = SC_MAX_APDU_DATA_SIZE;
 	card->max_recv_size = SC_MAX_APDU_RESP_SIZE;
 
-	for (i = 0; i < sizeof eoi_curves / sizeof * eoi_curves; ++i) {
+	for (i = 0; i < ARRAY_SIZE(eoi_curves); ++i) {
 		r = _sc_card_add_ec_alg(card, eoi_curves[i].len, SC_ALGORITHM_ECDSA_RAW | SC_ALGORITHM_ECDSA_HASH_NONE, 0, &eoi_curves[i].oid);
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Add EC alg failed");
 	}

@@ -79,7 +79,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size)
 	if (!p15card)
 		goto err;
 
-	for (i = 0; i < sizeof decode_entries/sizeof *decode_entries; i++) {
+	for (i = 0; i < ARRAY_SIZE(decode_entries); i++) {
 		struct sc_pkcs15_object *obj;
 		const u8 *p = buf;
 		size_t len = (size_t) buf_len;

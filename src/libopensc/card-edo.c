@@ -374,7 +374,7 @@ static int edo_init(sc_card_t* card) {
 		card->ops->compute_signature = edo_compute_signature_raw;
 	}
 
-	for (size_t i = 0; i < sizeof edo_curves / sizeof * edo_curves; ++i) {
+	for (size_t i = 0; i < ARRAY_SIZE(edo_curves); ++i) {
 		LOG_TEST_RET(card->ctx, _sc_card_add_ec_alg(
 			card, edo_curves[i].len,
 			SC_ALGORITHM_ECDSA_RAW | SC_ALGORITHM_ECDSA_HASH_NONE,

@@ -1945,7 +1945,7 @@ static int starcos_decipher(struct sc_card *card,
 
 static int starcos_check_sw(sc_card_t *card, unsigned int sw1, unsigned int sw2)
 {
-	const int err_count = sizeof(starcos_errors)/sizeof(starcos_errors[0]);
+	const int err_count = ARRAY_SIZE(starcos_errors);
 	int i;
 
 	sc_log(card->ctx,
