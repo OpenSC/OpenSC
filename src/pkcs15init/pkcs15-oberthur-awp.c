@@ -1667,15 +1667,27 @@ awp_delete_from_container(struct sc_pkcs15_card *p15card,
 	rv = sc_select_file(p15card->card, &clist->path, &file);
 	LOG_TEST_RET(ctx, rv, "AWP update container entry: cannot select container list file");
 
+	if (file->record_length < AWP_CONTAINER_RECORD_LEN) {
+		sc_file_free(file);
+		sc_file_free(clist);
+		LOG_TEST_RET(ctx, SC_ERROR_INVALID_DATA, "AWP update container entry: invalid record length");
+	}
+
 	buff = malloc(file->record_length);
-	if (!buff)
+	if (!buff) {
+		sc_file_free(file);
+		sc_file_free(clist);
 		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "AWP update container entry: allocation error");
+	}
 
 	for (rec = 1; rec <= (unsigned)file->record_count; rec++)   {
 		rv = sc_read_record(p15card->card, rec, 0, buff, file->record_length, SC_RECORD_BY_REC_NR);
 		if (rv < 0)   {
 			sc_log(ctx,  "AWP update container entry: read record error %i", rv);
 			break;
+		}
+		if (rv < AWP_CONTAINER_RECORD_LEN) {
+			continue;
 		}
 		rec_len = rv;
 
