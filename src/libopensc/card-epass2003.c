@@ -1702,9 +1702,8 @@ epass2003_sm_get_wrapped_apdu(struct sc_card *card,
 
 	rv = epass2003_sm_wrap_apdu(card, plain, apdu);
 	if (rv) {
-		rv = epass2003_sm_free_wrapped_apdu(card, NULL, &apdu);
-		if (rv < 0)
-			goto err;
+		/* apdu is released below */
+		goto err;
 	}
 
 	*sm_apdu = apdu;
