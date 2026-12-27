@@ -9,7 +9,8 @@ dist_noinst_DATA = \
 	compat_getopt_main.c \
 	README.compat_strlcpy compat_strlcpy.3
 noinst_HEADERS = compat_strlcat.h compat_strlcpy.h compat_strnlen.h compat_getpass.h \
-	compat_getopt.h simclist.h libpkcs11.h libscdl.h compat_overflow.h constant-time.h
+	compat_getopt.h simclist.h libpkcs11.h libscdl.h compat_overflow.h constant-time.h \
+	compat_getenv.h
 
 AM_CPPFLAGS = -I$(top_srcdir)/src
 

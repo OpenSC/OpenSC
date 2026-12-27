@@ -66,6 +66,7 @@ int sc_dlclose(void *handle)
 
 #else
 
+#include "compat_getenv.h"
 #include <dlfcn.h>
 #include <stdlib.h>
 
@@ -78,7 +79,7 @@ void *sc_dlopen(const char *filename)
 	 * When the OPENSC_DEEPBIND is set to "1", the flag is included in the calls
 	 * that normally do not use RTLD_DEEPBIND.
 	 */
-	char *deep = getenv("OPENSC_DEEPBIND");
+	char *deep = sc_secure_getenv("OPENSC_DEEPBIND");
 	if (deep != NULL && deep[0] == '1') {
 		flags |= RTLD_DEEPBIND;
 	}

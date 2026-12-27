@@ -40,8 +40,9 @@
 #include <libproc.h>
 #endif
 
-#include "common/libscdl.h"
+#include "common/compat_getenv.h"
 #include "common/compat_strlcpy.h"
+#include "common/libscdl.h"
 #include "internal.h"
 #ifdef ENABLE_OPENSSL
 #include <openssl/crypto.h>
@@ -717,7 +718,7 @@ static void process_config_file(sc_context_t *ctx, struct _sc_ctx_options *opts)
 #endif
 
 	/* Takes effect even when no config around */
-	debug = getenv("OPENSC_DEBUG");
+	debug = sc_secure_getenv("OPENSC_DEBUG");
 	if (debug)
 		ctx->debug = atoi(debug);
 
@@ -733,7 +734,7 @@ static void process_config_file(sc_context_t *ctx, struct _sc_ctx_options *opts)
 	temp_path[temp_len] = '\0';
 	conf_path = temp_path;
 #else
-	conf_path = getenv("OPENSC_CONF");
+	conf_path = sc_secure_getenv("OPENSC_CONF");
 	if (!conf_path)
 		conf_path = OPENSC_CONF_PATH;
 #endif
@@ -1054,7 +1055,7 @@ int sc_context_create(sc_context_t **ctx_out, const sc_context_param_t *parm)
 		return r;
 	}
 
-	driver = getenv("OPENSC_DRIVER");
+	driver = sc_secure_getenv("OPENSC_DRIVER");
 	if (driver) {
 		scconf_list *list = NULL;
 		scconf_list_add(&list, driver);
@@ -1192,16 +1193,16 @@ int sc_get_cache_dir(sc_context_t *ctx, char *buf, size_t bufsize)
 
 #ifndef _WIN32
 #ifdef __APPLE__
-	cache_dir = getenv("Caches");
+	cache_dir = sc_secure_getenv("Caches");
 #else
-	cache_dir = getenv("XDG_CACHE_HOME");
+	cache_dir = sc_secure_getenv("XDG_CACHE_HOME");
 #endif
 	if (cache_dir != NULL && cache_dir[0] != '\0') {
 		snprintf(buf, bufsize, "%s/%s", cache_dir, "opensc");
 		return SC_SUCCESS;
 	}
 	cache_dir = ".cache/opensc";
-	homedir = getenv("HOME");
+	homedir = sc_secure_getenv("HOME");
 #else
 	cache_dir = "eid-cache";
 	homedir = getenv("USERPROFILE");

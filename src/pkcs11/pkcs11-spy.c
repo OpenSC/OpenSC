@@ -40,8 +40,9 @@
 #endif
 
 #define CRYPTOKI_EXPORTS
-#include "pkcs11-display.h"
+#include "common/compat_getenv.h"
 #include "common/libpkcs11.h"
+#include "pkcs11-display.h"
 
 #define __PASTE(x,y)      x##y
 
@@ -250,7 +251,7 @@ init_spy(void)
 	 * as we want to be able to override configuration file via
 	 * environment variables
 	 */
-	output = getenv("PKCS11SPY_OUTPUT");
+	output = sc_secure_getenv("PKCS11SPY_OUTPUT");
 	if (output)
 		spy_output = fopen(output, "a");
 
@@ -288,7 +289,7 @@ init_spy(void)
 
 	fprintf(spy_output, "\n\n*************** OpenSC PKCS#11 spy *****************\n");
 
-	module = getenv("PKCS11SPY");
+	module = sc_secure_getenv("PKCS11SPY");
 #ifdef _WIN32
 	if (!module) {
 		rc = RegOpenKeyEx(HKEY_CURRENT_USER, "Software\\" OPENSC_VS_FF_COMPANY_NAME "\\PKCS11-Spy" OPENSC_ARCH_SUFFIX,
