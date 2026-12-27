@@ -285,8 +285,9 @@ static EVP_MD *hash_flag2md(sc_context_t *ctx, unsigned long hash);
 /* check/remove OAEP - RFC 8017 padding */
 int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigned long flags, uint8_t *param, size_t paramlen)
 {
-	size_t i,j;
+	size_t i;
 	size_t mdlen, dblen;
+	unsigned int good, found_one = 0, bad = 0, one_index = 0;
 	u8 seed[EVP_MAX_MD_SIZE];
 	EVP_MD *mgf1_md = NULL, *hash_md = NULL;
 	u8 db[512];		/* up to RSA 4096 */
@@ -330,10 +331,9 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
 	}
 
-	if (*data != 0) {
-		sc_evp_md_free(mgf1_md);
-		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
-	}
+	/* the first byte is checked together with the rest of the padding
+	 * to not reveal which of the checks failed */
+	good = constant_time_is_zero(*data);
 
 	dblen = len - 1 - mdlen;
 	if (dblen > sizeof(db)) {
@@ -365,18 +365,26 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	 *   00...00 || 01 || plaintext
 	 * check padding but do not leak information about error:
 	 */
-	for (j = 0, i = 0; i < dblen;) {
-		j += db[i++] + 1;
-		if (i > mdlen) {
-			if (j == i + 1) {
-				/* OK correct padding found */
-				len = dblen - i;
-				memcpy(data, db + i, len);
-				LOG_FUNC_RETURN(ctx, (int)len);
-			}
-		}
+	for (i = 0; i < dblen; i++) {
+		unsigned int is_one = constant_time_eq(db[i], 1);
+		unsigned int is_zero = constant_time_is_zero(db[i]);
+
+		/* index of the first 01 byte */
+		one_index = constant_time_select(~found_one & is_one, (unsigned int)i, one_index);
+		found_one |= is_one;
+		/* anything else than 00 before the 01 byte */
+		bad |= ~found_one & ~is_zero;
 	}
-	LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
+	good &= found_one & ~bad;
+	good &= constant_time_ge(one_index, (unsigned int)mdlen);
+
+	if (!good) {
+		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
+	}
+	/* OK correct padding found */
+	len = dblen - one_index - 1;
+	memcpy(data, db + one_index + 1, len);
+	LOG_FUNC_RETURN(ctx, (int)len);
 }
 #endif
 
