@@ -3334,6 +3334,7 @@ DWORD WINAPI CardDeleteContext(__inout PCARD_DATA  pCardData)
 
 	logprintf(pCardData, 1, "**********************************************************************\n");
 
+	LocalFree(vs->wszPinContext);
 	pCardData->pfnCspFree(pCardData->pvVendorSpecific);
 	pCardData->pvVendorSpecific = NULL;
 
@@ -6777,8 +6778,20 @@ DWORD WINAPI CardSetProperty(__in   PCARD_DATA pCardData,
 	}
 
 	if (wcscmp(CP_PIN_CONTEXT_STRING, wszProperty) == 0) {
-		vs->wszPinContext = (PWSTR) pbData;
-		logprintf(pCardData, 3, "Saved PIN context string: %S\n", (PWSTR) pbData);
+		LPWSTR context = NULL;
+
+		if (pbData) {
+			size_t len = (wcslen((PWSTR)pbData) + 1) * sizeof(WCHAR);
+			context = (LPWSTR)LocalAlloc(LPTR, len);
+			if (!context) {
+				MD_FUNC_RETURN(pCardData, 1, SCARD_E_NO_MEMORY);
+			}
+			memcpy(context, pbData, len);
+		}
+		/* keep a copy, the buffer belongs to the caller */
+		LocalFree(vs->wszPinContext);
+		vs->wszPinContext = context;
+		logprintf(pCardData, 3, "Saved PIN context string: %S\n", context ? context : L"");
 		MD_FUNC_RETURN(pCardData, 1, SCARD_S_SUCCESS);
 	}
 	logprintf(pCardData, 3, "INVALID PARAMETER\n");
