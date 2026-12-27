@@ -3723,7 +3723,7 @@ static int gen_keypair(CK_SLOT_ID slot, CK_SESSION_HANDLE session,
 	if (type != NULL) {
 		if (strncmp(type, "RSA:", strlen("RSA:")) == 0 || strncmp(type, "rsa:", strlen("rsa:")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_RSA_PKCS_KEY_PAIR_GEN, CKM_RSA_X9_31_KEY_PAIR_GEN};
-			size_t mtypes_num = sizeof(mtypes)/sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			CK_ULONG    key_length;
 			const char *size = type + strlen("RSA:");
 
@@ -3768,7 +3768,7 @@ static int gen_keypair(CK_SLOT_ID slot, CK_SESSION_HANDLE session,
 		}
 		else if (strncmp(type, "EC:", strlen("EC:")) == 0 || strncmp(type, "ec:", strlen("ec:")) == 0)  {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_EC_KEY_PAIR_GEN};
-			size_t mtypes_num = sizeof(mtypes)/sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			int ii;
 
 			key_type = CKK_EC;
@@ -3852,7 +3852,7 @@ static int gen_keypair(CK_SLOT_ID slot, CK_SESSION_HANDLE session,
 			struct sc_aid key_paramset_encoded_oid;
 			struct sc_aid hash_paramset_encoded_oid;
 			CK_MECHANISM_TYPE mtypes[] = {-1};
-			size_t mtypes_num = sizeof(mtypes)/sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			const char *p_param_set = type + strlen("GOSTR3410");
 
 			if (!strcmp(":A", p_param_set) || !strcmp("-2001:A", p_param_set)) {
@@ -3952,7 +3952,7 @@ static int gen_keypair(CK_SLOT_ID slot, CK_SESSION_HANDLE session,
 			}
 		} else if (strncasecmp(type, "ML-DSA-", strlen("ML-DSA-")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_ML_DSA_KEY_PAIR_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 
 			key_type = CKK_ML_DSA;
 
@@ -3983,7 +3983,7 @@ static int gen_keypair(CK_SLOT_ID slot, CK_SESSION_HANDLE session,
 
 		} else if (strncasecmp(type, "ML-KEM-", strlen("ML-KEM-")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_ML_KEM_KEY_PAIR_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 
 			key_type = CKK_ML_KEM;
 
@@ -4014,7 +4014,7 @@ static int gen_keypair(CK_SLOT_ID slot, CK_SESSION_HANDLE session,
 
 		} else if (strncasecmp(type, "SLH-DSA-", strlen("SLH-DSA-")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_SLH_DSA_KEY_PAIR_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 
 			key_type = CKK_SLH_DSA;
 
@@ -4155,7 +4155,7 @@ gen_key(CK_SLOT_ID slot, CK_SESSION_HANDLE session, CK_OBJECT_HANDLE *hSecretKey
 	if (type != NULL) {
 		if (strncasecmp(type, "AES:", strlen("AES:")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_AES_KEY_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			const char *size = type + strlen("AES:");
 
 			key_type = CKK_AES;
@@ -4172,7 +4172,7 @@ gen_key(CK_SLOT_ID slot, CK_SESSION_HANDLE session, CK_OBJECT_HANDLE *hSecretKey
 			n_attr++;
 		} else if (strncasecmp(type, "DES:", strlen("DES:")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_DES_KEY_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			const char *size = type + strlen("DES:");
 
 			key_type = CKK_DES;
@@ -4189,7 +4189,7 @@ gen_key(CK_SLOT_ID slot, CK_SESSION_HANDLE session, CK_OBJECT_HANDLE *hSecretKey
 			n_attr++;
 		} else if (strncasecmp(type, "DES3:", strlen("DES3:")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_DES3_KEY_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			const char *size = type + strlen("DES3:");
 
 			key_type = CKK_DES3;
@@ -4206,7 +4206,7 @@ gen_key(CK_SLOT_ID slot, CK_SESSION_HANDLE session, CK_OBJECT_HANDLE *hSecretKey
 			n_attr++;
 		} else if (strncasecmp(type, "GENERIC:", strlen("GENERIC:")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_GENERIC_SECRET_KEY_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			const char *size = type + strlen("GENERIC:");
 
 			key_type = CKK_GENERIC_SECRET;
@@ -4223,7 +4223,7 @@ gen_key(CK_SLOT_ID slot, CK_SESSION_HANDLE session, CK_OBJECT_HANDLE *hSecretKey
 			n_attr++;
 		} else if (strncasecmp(type, "HKDF:", strlen("HKDF:")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_HKDF_KEY_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 			const char *size = type + strlen("HKDF:");
 
 			key_type = CKK_HKDF;
@@ -4240,7 +4240,7 @@ gen_key(CK_SLOT_ID slot, CK_SESSION_HANDLE session, CK_OBJECT_HANDLE *hSecretKey
 			n_attr++;
 		} else if (strncasecmp(type, "CHACHA20", strlen("CHACHA20")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_CHACHA20_KEY_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 
 			key_type = CKK_CHACHA20;
 
@@ -4254,7 +4254,7 @@ gen_key(CK_SLOT_ID slot, CK_SESSION_HANDLE session, CK_OBJECT_HANDLE *hSecretKey
 			n_attr++;
 		} else if (strncasecmp(type, "POLY1305", strlen("POLY1305")) == 0) {
 			CK_MECHANISM_TYPE mtypes[] = {CKM_POLY1305_KEY_GEN};
-			size_t mtypes_num = sizeof(mtypes) / sizeof(mtypes[0]);
+			size_t mtypes_num = ARRAY_SIZE(mtypes);
 
 			key_type = CKK_POLY1305;
 
@@ -9390,7 +9390,7 @@ static int test_signature(CK_SESSION_HANDLE sess)
 		CKM_SHA256_RSA_PKCS,
 		0xffffff
 	};
-	size_t mechTypes_num = sizeof(mechTypes)/sizeof(CK_MECHANISM_TYPE);
+	size_t mechTypes_num = ARRAY_SIZE(mechTypes);
 	unsigned char  *datas[] = {
 		/* PCKS1_wrap(SHA1_encode(SHA-1(verifyData))),
 		 * is done further on

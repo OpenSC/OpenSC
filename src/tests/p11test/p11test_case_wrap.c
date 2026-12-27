@@ -21,6 +21,8 @@
 #include "p11test_case_wrap.h"
 #include "p11test_case_readonly.h"
 
+#include "libopensc/internal.h"
+
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
@@ -405,7 +407,7 @@ test_unwrap_aes(test_cert_t *o, token_info_t *info, test_mech_t *mech)
 			{CKA_LABEL, &new_label, sizeof(new_label)},
 			{CKA_VALUE_LEN, &key_len, sizeof(key_len)}, /* keep this one last! */
 	};
-	CK_ULONG template_len = sizeof(template) / sizeof(template[0]);
+	CK_ULONG template_len = ARRAY_SIZE(template);
 	size_t wrapped_len;
 	CK_BYTE *wrapped = NULL;
 	test_cert_t tmp_key = {0};

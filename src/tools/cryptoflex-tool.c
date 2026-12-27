@@ -615,7 +615,7 @@ static int list_keys(void)
 		if (keysize == 0)
 			break;
 		idx += keysize;
-		for (i = 0; i < sizeof(sizes)/sizeof(sizes[ 0]); i++)
+		for (i = 0; i < ARRAY_SIZE(sizes); i++)
 			if (sizes[i] == keysize)
 				mod_len = mod_lens[i];
 		if (mod_len < 0)
@@ -692,7 +692,7 @@ static int create_key_files(void)
 	int r;
 	size_t i;
 
-	for (i = 0; i < sizeof(mod_lens) / sizeof(int); i++)
+	for (i = 0; i < ARRAY_SIZE(mod_lens); i++)
 		if (mod_lens[i] == opt_mod_length) {
 			size = sizes[i];
 			break;

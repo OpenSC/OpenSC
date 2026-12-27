@@ -97,7 +97,7 @@ pss_reject_unknown_hash_including_zero(void **state)
 	size_t i;
 
 	(void)state;
-	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(invalid); i++) {
 		params.hashAlg = invalid[i];
 		rc = sc_pkcs11_validate_pss_params(&mechanism);
 		assert_int_equal(rc, CKR_MECHANISM_PARAM_INVALID);
@@ -117,10 +117,10 @@ pss_accept_supported_hash_and_mgf_combinations(void **state)
 
 	(void)state;
 	/* PKCS#11 permits an MGF digest distinct from the message digest. */
-	for (i = 0; i < sizeof(hashes) / sizeof(hashes[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(hashes); i++) {
 		params.hashAlg = hashes[i].hash;
 		params.sLen = hashes[i].length;
-		for (j = 0; j < sizeof(mgfs) / sizeof(mgfs[0]); j++) {
+		for (j = 0; j < ARRAY_SIZE(mgfs); j++) {
 			params.mgf = mgfs[j];
 			mechanism.mechanism = CKM_RSA_PKCS_PSS;
 			rc = sc_pkcs11_validate_pss_params(&mechanism);
@@ -141,9 +141,9 @@ pss_reject_combined_mechanism_hash_mismatch(void **state)
 	size_t i, j;
 
 	(void)state;
-	for (i = 0; i < sizeof(hashes) / sizeof(hashes[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(hashes); i++) {
 		mechanism.mechanism = hashes[i].mechanism;
-		for (j = 0; j < sizeof(hashes) / sizeof(hashes[0]); j++) {
+		for (j = 0; j < ARRAY_SIZE(hashes); j++) {
 			params.hashAlg = hashes[j].hash;
 			rc = sc_pkcs11_validate_pss_params(&mechanism);
 			assert_int_equal(rc, i == j ? CKR_OK : CKR_MECHANISM_PARAM_INVALID);
@@ -188,7 +188,7 @@ pss_reject_invalid_mgf(void **state)
 	size_t i;
 
 	(void)state;
-	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(invalid); i++) {
 		params.mgf = invalid[i];
 		rc = sc_pkcs11_validate_pss_params(&mechanism);
 		assert_int_equal(rc, CKR_MECHANISM_PARAM_INVALID);
@@ -208,7 +208,7 @@ pss_accept_non_default_salt_lengths(void **state)
 	/* Parameter initialization must not require salt length == digest
 	 * length: each of these lengths can be encoded with a 2048-bit key.
 	 */
-	for (i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(lengths); i++) {
 		params.sLen = lengths[i];
 		rc = sc_pkcs11_validate_pss_params(&mechanism);
 		assert_int_equal(rc, CKR_OK);
@@ -228,9 +228,9 @@ oaep_accept_supported_parameters(void **state)
 	size_t i, j;
 
 	(void)state;
-	for (i = 0; i < sizeof(hashes) / sizeof(hashes[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(hashes); i++) {
 		params.hashAlg = hashes[i].hash;
-		for (j = 0; j < sizeof(mgfs) / sizeof(mgfs[0]); j++) {
+		for (j = 0; j < ARRAY_SIZE(mgfs); j++) {
 			params.mgf = mgfs[j];
 			params.source = CKZ_DATA_SPECIFIED;
 			params.pSourceData = NULL;
@@ -289,13 +289,13 @@ oaep_reject_unknown_hash_and_mgf(void **state)
 	size_t i;
 
 	(void)state;
-	for (i = 0; i < sizeof(bad_hashes) / sizeof(bad_hashes[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(bad_hashes); i++) {
 		params.hashAlg = bad_hashes[i];
 		rc = sc_pkcs11_validate_oaep_params(&mechanism);
 		assert_int_equal(rc, CKR_MECHANISM_PARAM_INVALID);
 	}
 	params.hashAlg = CKM_SHA256;
-	for (i = 0; i < sizeof(bad_mgfs) / sizeof(bad_mgfs[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(bad_mgfs); i++) {
 		params.mgf = bad_mgfs[i];
 		rc = sc_pkcs11_validate_oaep_params(&mechanism);
 		assert_int_equal(rc, CKR_MECHANISM_PARAM_INVALID);

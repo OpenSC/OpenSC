@@ -30,6 +30,7 @@
 #include "pkcs11-display.h"
 
 #include "common/compat_strlcat.h"
+#include "libopensc/internal.h"
 
 /* NSS-specific stuff:
  * https://github.com/nss-dev/nss/blob/d86f709bb4974d10b343c746b6f89dd1ef80259b/lib/util/pkcs11n.h
@@ -1329,8 +1330,7 @@ type_spec ck_attribute_specs[] = {
 };
 // clang-format on
 
-CK_ULONG ck_attribute_num = sizeof(ck_attribute_specs)/sizeof(type_spec);
-
+CK_ULONG ck_attribute_num = ARRAY_SIZE(ck_attribute_specs);
 
 const char *
 lookup_enum_spec(enum_spec *spec, CK_ULONG value)
@@ -1349,7 +1349,7 @@ lookup_enum(CK_ULONG type, CK_ULONG value)
 {
 	CK_ULONG i;
 
-	for(i = 0; ck_types[i].type < ( sizeof(ck_types) / sizeof(enum_spec) ) ; i++)
+	for (i = 0; ck_types[i].type < ARRAY_SIZE(ck_types); i++)
 		if(ck_types[i].type == type)
 			return lookup_enum_spec(&(ck_types[i]), value);
 	return NULL;
@@ -1407,7 +1407,7 @@ print_slot_info(FILE *f, CK_SLOT_INFO *info)
 	fprintf(f, "      firmwareVersion:         %d.%d\n",    info->firmwareVersion.major, info->firmwareVersion.minor );
 	fprintf(f, "      flags:                   %0lx\n",     info->flags );
 
-	for(i = 0; i < sizeof (ck_flags) / sizeof (*ck_flags); i++)
+	for (i = 0; i < ARRAY_SIZE(ck_flags); i++)
 		if(info->flags & ck_flags[i].type)
 			fprintf(f, "        %s\n", ck_flags[i].name);
 }
@@ -1460,7 +1460,7 @@ print_token_info(FILE *f, CK_TOKEN_INFO *info)
 	fprintf(f, "      time:                   '%16.16s'\n",  info->utcTime );
 	fprintf(f, "      flags:                   %0lx\n",      info->flags );
 
-	for(i = 0; i < sizeof (ck_flags) / sizeof (*ck_flags); i++)
+	for (i = 0; i < ARRAY_SIZE(ck_flags); i++)
 		if(info->flags & ck_flags[i].type)
 			fprintf(f, "        %s\n", ck_flags[i].name);
 }
@@ -1627,7 +1627,7 @@ print_session_info(FILE *f, CK_SESSION_INFO *info)
 	fprintf(f, "      state:                   %0lx (%32.32s)\n", info->state, lookup_enum(STA_T, info->state));
 	fprintf(f, "      flags:                   %0lx\n",     info->flags );
 
-	for(i = 0; i < sizeof (ck_flags) / sizeof (*ck_flags); i++) {
+	for (i = 0; i < ARRAY_SIZE(ck_flags); i++) {
 		if(info->flags & ck_flags[i].type)
 			fprintf(f, "        %s\n", ck_flags[i].name);
 	}

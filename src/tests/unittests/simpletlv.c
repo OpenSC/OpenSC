@@ -136,7 +136,7 @@ torture_simpletlv_read_extended_byte_order(void **state)
 	};
 	size_t i;
 
-	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(cases); i++) {
 		const u8 *ptr = cases[i].header;
 		u8 tag = 0;
 		size_t length = 0;
@@ -174,7 +174,7 @@ torture_simpletlv_put_byte_order(void **state)
 	};
 	size_t i;
 
-	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(cases); i++) {
 		u8 output[5] = {0};
 		u8 *ptr = NULL;
 		int rv;
@@ -219,7 +219,7 @@ torture_simpletlv_read_tag_null_arguments(void **state)
 	const u8 header[] = {0x42, 0x00};
 	size_t i;
 
-	for (i = 0; i < sizeof(orders) / sizeof(orders[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(orders); i++) {
 		const u8 *ptr = header;
 		u8 tag = 0xa5;
 		size_t length = 7;
@@ -268,8 +268,8 @@ torture_simpletlv_put_tag_null_output(void **state)
 	u8 sentinel = 0xa5;
 	size_t i, j;
 
-	for (i = 0; i < sizeof(orders) / sizeof(orders[0]); i++) {
-		for (j = 0; j < sizeof(lengths) / sizeof(lengths[0]); j++) {
+	for (i = 0; i < ARRAY_SIZE(orders); i++) {
+		for (j = 0; j < ARRAY_SIZE(lengths); j++) {
 			u8 *ptr = &sentinel;
 			u8 output[4] = {0};
 			size_t outlen = lengths[j] < 255 ? 2 : 4;

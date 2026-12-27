@@ -346,7 +346,7 @@ static int decode_options(int argc, char **argv)
 				util_error("Unable to parse DO identifier");
 				exit(EXIT_FAILURE);
 			}
-			if (opt_dump_do < sizeof(do_dump_idx) / sizeof(*do_dump_idx)) {
+			if (opt_dump_do < ARRAY_SIZE(do_dump_idx)) {
 				do_dump_idx[opt_dump_do] = (unsigned int) (val | 0x100);
 				opt_dump_do++;
 			}
