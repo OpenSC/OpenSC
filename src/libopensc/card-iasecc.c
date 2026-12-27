@@ -232,16 +232,13 @@ iasecc_chv_cache_clean(struct sc_card *card, struct sc_pin_cmd_data *pin_cmd)
 	if (!current)
 		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 
-
-	if (current->next && current->prev)   {
+	if (current->prev) {
 		current->prev->next = current->next;
-		current->next->prev = current->prev;
-	}
-	else if (!current->prev)   {
+	} else {
 		checked_pins = current->next;
 	}
-	else if (!current->next && current->prev)   {
-		current->prev->next = NULL;
+	if (current->next) {
+		current->next->prev = current->prev;
 	}
 
 	free(current);
