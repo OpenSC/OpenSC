@@ -22,6 +22,11 @@
 
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "asn1.h"
 #include "common/compat_strlcat.h"
@@ -62,6 +67,29 @@ lteid_get_can_cache_path(sc_card_t *card, char *buf, size_t buf_len)
 
 	strlcat(buf, "lteid_can", buf_len);
 	return SC_SUCCESS;
+}
+
+static FILE *
+lteid_create_can_cache(const char *path)
+{
+#ifdef _WIN32
+	/* the profile directory ACL already restricts access to the user */
+	return fopen(path, "w");
+#else
+	FILE *f;
+	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+
+	if (fd < 0) {
+		return NULL;
+	}
+	/* O_CREAT does not change the mode of an existing file */
+	(void)fchmod(fd, S_IRUSR | S_IWUSR);
+	f = fdopen(fd, "w");
+	if (f == NULL) {
+		close(fd);
+	}
+	return f;
+#endif
 }
 
 static int
@@ -110,13 +138,13 @@ lteid_cache_can(sc_card_t *card, const unsigned char *can, size_t can_len)
 		return rv;
 	}
 
-	fd = fopen(path, "w");
+	fd = lteid_create_can_cache(path);
 
 	if (!fd && errno == ENOENT) {
 		if ((rv = sc_make_cache_dir(card->ctx)) < 0)
 			return rv;
 
-		fd = fopen(path, "w");
+		fd = lteid_create_can_cache(path);
 	}
 
 	if (!fd) {
