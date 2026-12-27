@@ -352,8 +352,10 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	if (mgf1(db, dblen, seed, mdlen, mgf1_md)) {
 		sc_log_openssl(ctx);
 		sc_evp_md_free(mgf1_md);
+		sc_mem_clear(seed, sizeof(seed));
 		LOG_FUNC_RETURN(ctx, SC_ERROR_INTERNAL);
 	}
+	sc_mem_clear(seed, sizeof(seed));
 	sc_evp_md_free(mgf1_md);
 	for (i = 0; i < dblen; i++) {
 		db[i] ^= data[i + mdlen + 1];
@@ -379,11 +381,13 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	good &= constant_time_ge(one_index, (unsigned int)mdlen);
 
 	if (!good) {
+		sc_mem_clear(db, sizeof(db));
 		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
 	}
 	/* OK correct padding found */
 	len = dblen - one_index - 1;
 	memcpy(data, db + one_index + 1, len);
+	sc_mem_clear(db, sizeof(db));
 	LOG_FUNC_RETURN(ctx, (int)len);
 }
 #endif
