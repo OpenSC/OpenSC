@@ -83,7 +83,20 @@ void notify_daemon()
 		}
 
 		if (event_reader) {
-			if (event & SC_EVENT_CARD_REMOVED
+			if (event & SC_EVENT_CARD_INSERTED
+					|| (event & SC_EVENT_READER_ATTACHED
+						&& event_reader->flags & SC_READER_CARD_PRESENT)) {
+				/* sc_notify_id preserves the reader's name for displaying on
+				 * insertion, so use a dummy card here to get that information
+				 * into the notification */
+				struct sc_pkcs15_card p15card;
+				sc_card_t card;
+				memset(&card, 0, sizeof card);
+				card.reader = event_reader;
+				memset(&p15card, 0, sizeof p15card);
+				p15card.card = &card;
+				sc_notify_id(ctx, &event_reader->atr, &p15card, NOTIFY_CARD_INSERTED);
+			} else if (event & SC_EVENT_CARD_REMOVED
 					|| (event & SC_EVENT_READER_DETACHED
 						&& event_reader->flags & SC_READER_CARD_PRESENT)) {
 				/* sc_notify_id uses only the reader's name for displaying on
@@ -96,19 +109,6 @@ void notify_daemon()
 				memset(&p15card, 0, sizeof p15card);
 				p15card.card = &card;
 				sc_notify_id(ctx, &event_reader->atr, &p15card, NOTIFY_CARD_REMOVED);
-			} else if (event & SC_EVENT_CARD_INSERTED
-					|| (event & SC_EVENT_READER_ATTACHED
-						&& event_reader->flags & SC_READER_CARD_PRESENT)) {
-				/* sc_notify_id prevers the reader's name for displaying on
-				 * insertion, so use a dummy card here to get that information
-				 * into the notification */
-				struct sc_pkcs15_card p15card;
-				sc_card_t card;
-				memset(&card, 0, sizeof card);
-				card.reader = event_reader;
-				memset(&p15card, 0, sizeof p15card);
-				p15card.card = &card;
-				sc_notify_id(ctx, &event_reader->atr, &p15card, NOTIFY_CARD_INSERTED);
 			}
 		}
 	}
