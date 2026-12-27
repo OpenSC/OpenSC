@@ -96,13 +96,13 @@ lteid_get_cached_can(sc_card_t *card, unsigned char *can)
 }
 
 static int
-lteid_cache_can(sc_card_t *card, const char *can)
+lteid_cache_can(sc_card_t *card, const unsigned char *can, size_t can_len)
 {
 	int rv;
 	char path[PATH_MAX];
 	FILE *fd;
 
-	if (!can)
+	if (!can || can_len != LTEID_CAN_LENGTH)
 		return SC_ERROR_INVALID_ARGUMENTS;
 
 	rv = lteid_get_can_cache_path(card, path, sizeof(path));
@@ -123,7 +123,7 @@ lteid_cache_can(sc_card_t *card, const char *can)
 		return SC_ERROR_INTERNAL;
 	}
 
-	fwrite(can, 1, 6, fd);
+	fwrite(can, 1, LTEID_CAN_LENGTH, fd);
 	fclose(fd);
 
 	return SC_SUCCESS;
@@ -252,7 +252,7 @@ lteid_perform_pace(struct sc_card *card, const int ref, const unsigned char *pin
 
 	// If caller provided CAN is valid - cache it.
 	if (ref == SC_PACE_PIN_ID_CAN && pin) {
-		lteid_cache_can(card, (const char *)pin);
+		lteid_cache_can(card, pin, pinlen);
 	}
 
 	// Track PACE status
