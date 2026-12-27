@@ -957,6 +957,35 @@ epass2003_refresh(struct sc_card *card)
 	return r;
 }
 
+static int epass2003_select_path(struct sc_card *card, const u8 pathbuf[16],
+		const size_t len, sc_file_t **file_out);
+
+/* Replace an SM session that was lost, e.g. because another application has
+ * established its own. That application may have selected a different DF as
+ * well, so select ours again before the interrupted command is repeated. Only
+ * tested with, and limited to, the MSCP personalization. */
+static int
+epass2003_sm_open(struct sc_card *card)
+{
+	epass2003_exdata *exdata = (epass2003_exdata *)card->drv_data;
+	u8 df[SC_MAX_PATH_SIZE];
+	size_t len;
+	int r;
+
+	r = epass2003_refresh(card);
+	LOG_TEST_RET(card->ctx, r, "Can not establish SM");
+
+	if (exdata->mscp_mode && exdata->cur_df_len > 0) {
+		len = exdata->cur_df_len;
+		memcpy(df, exdata->cur_df, len);
+		/* not trusted anymore; also ends the recursion if SM is lost again */
+		exdata->cur_df_len = 0;
+		if (epass2003_select_path(card, df, len, NULL) != SC_SUCCESS)
+			sc_log(card->ctx, "Can not select the previous DF");
+	}
+	return SC_SUCCESS;
+}
+
 /* SM was stopped (e.g. after an SM error): re-establish it instead of sending
  * the next command in plain */
 static int
@@ -965,7 +994,7 @@ epass2003_sm_restart(struct sc_card *card)
 	epass2003_exdata *exdata = (epass2003_exdata *)card->drv_data;
 
 	if (exdata && exdata->sm && card->sm_ctx.sm_mode == SM_MODE_NONE)
-		return epass2003_refresh(card);
+		return epass2003_sm_open(card);
 	return SC_SUCCESS;
 }
 
@@ -1834,7 +1863,7 @@ epass2003_init(struct sc_card *card)
 	card->max_recv_size = 0xD8;
 	card->max_send_size = 0xE8;
 
-	card->sm_ctx.ops.open = epass2003_refresh;
+	card->sm_ctx.ops.open = epass2003_sm_open;
 	card->sm_ctx.ops.get_sm_apdu = epass2003_sm_get_wrapped_apdu;
 	card->sm_ctx.ops.free_sm_apdu = epass2003_sm_free_wrapped_apdu;
 

@@ -801,6 +801,65 @@ torture_mscp_pin_change_refused(void **state)
 		assert_int_equal(challenges, 0);
 	}
 }
+
+static char sent_fids[64];
+
+/* Every SELECT succeeds and reports a DF. */
+static int
+df_transmit(sc_reader_t *reader, sc_apdu_t *apdu)
+{
+	static const u8 fci[] = {0x6F, 0x07, 0x82, 0x01, 0x38, 0x83, 0x02, 0x00, 0x00};
+	size_t n = strlen(sent_fids);
+
+	assert_int_equal(apdu->ins, 0xA4);
+	assert_int_equal(apdu->datalen, 2);
+	assert_true(n + 6 < sizeof sent_fids);
+	snprintf(sent_fids + n, sizeof sent_fids - n, "%02X%02X ", apdu->data[0], apdu->data[1]);
+	assert_true(apdu->resplen >= sizeof fci);
+	memcpy(apdu->resp, fci, sizeof fci);
+	apdu->resplen = sizeof fci;
+	apdu->sw1 = 0x90;
+	apdu->sw2 = 0x00;
+	return SC_SUCCESS;
+}
+
+static void
+reopen_sm(unsigned char mscp_mode, size_t cur_df_len, const char *expected)
+{
+	static const u8 df[] = {0x3F, 0x00, 0x20, 0x03};
+	static struct sc_reader_operations reader_ops;
+	sc_card_t card;
+	epass2003_exdata *exdata;
+
+	setup_stub_card(&card, mscp_mode);
+	reader_ops.transmit = df_transmit;
+	card.reader->ops = &reader_ops;
+	card.ops->check_sw = epass2003_check_sw;
+	card.ops->process_fci = epass2003_process_fci;
+	card.max_send_size = 255;
+	card.max_recv_size = 256;
+	exdata = (epass2003_exdata *)card.drv_data;
+	memcpy(exdata->cur_df, df, cur_df_len);
+	exdata->cur_df_len = cur_df_len;
+	sent_fids[0] = '\0';
+
+	assert_int_equal(epass2003_sm_open(&card), SC_SUCCESS);
+	assert_string_equal(sent_fids, expected);
+	assert_int_equal(exdata->cur_df_len, cur_df_len);
+	assert_memory_equal(exdata->cur_df, df, cur_df_len);
+	epass2003_forget_cur_df(&card);
+}
+
+/* Another application may have left the card in a different DF. */
+static void
+torture_mscp_sm_reopen_selects_df(void **state)
+{
+	reopen_sm(1, 4, "3F00 2003 ");
+	/* nothing was selected yet */
+	reopen_sm(1, 0, "");
+	/* unchanged for the other personalizations */
+	reopen_sm(0, 4, "");
+}
 #endif
 
 int
@@ -849,6 +908,7 @@ main(void)
 			/* card-epass2003.c in MSCP mode */
 			cmocka_unit_test(torture_mscp_maxtries_path),
 			cmocka_unit_test(torture_mscp_pin_change_refused),
+			cmocka_unit_test(torture_mscp_sm_reopen_selects_df),
 #endif
 	};
 
