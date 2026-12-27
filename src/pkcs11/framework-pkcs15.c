@@ -3629,7 +3629,12 @@ pkcs15_any_destroy(struct sc_pkcs11_session *session, void *object)
 		return sc_to_cryptoki_error(rv, "C_DestroyObject");
 	}
 
-	if (any_obj->related_pubkey)   {
+	/* Delete object in smartcard (if corresponding PKCS#15 object exists) */
+	if (obj->base.p15_object) {
+		rv = sc_pkcs15init_delete_object(fw_data->p15_card, profile, obj->base.p15_object);
+	}
+
+	if (rv >= 0 && any_obj->related_pubkey) {
 		struct pkcs15_any_object *ao_pubkey = (struct pkcs15_any_object *)any_obj->related_pubkey;
 		struct pkcs15_pubkey_object *pubkey = any_obj->related_pubkey;
 
@@ -3656,9 +3661,6 @@ pkcs15_any_destroy(struct sc_pkcs11_session *session, void *object)
 		}
 	}
 
-	/* Delete object in smartcard (if corresponding PKCS#15 object exists) */
-	if (obj->base.p15_object)
-		rv = sc_pkcs15init_delete_object(fw_data->p15_card, profile, obj->base.p15_object);
 	if (rv >= 0) {
 		/* Oppose to pkcs15_add_object */
 		--any_obj->refcount; /* correct refcount */
