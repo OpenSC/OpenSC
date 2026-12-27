@@ -476,11 +476,17 @@ static int cleanUpShares(secret_share_t *shares, unsigned char n)
 
 void clearScreen()
 {
-	if (system( "clear" )) {
-		if (system( "cls" )) {
-			fprintf(stderr, "Clearing the screen failed\n");
-		}
+#ifdef _WIN32
+	/* built-in command of the command interpreter */
+	if (system("cls")) {
+		fprintf(stderr, "Clearing the screen failed\n");
 	}
+#else
+	/* do not run a program found through PATH: clear the screen and the
+	 * scrollback buffer, then move the cursor to the top left corner */
+	fputs("\033[2J\033[3J\033[H", stdout);
+	fflush(stdout);
+#endif
 }
 
 
