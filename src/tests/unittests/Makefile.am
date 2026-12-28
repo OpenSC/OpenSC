@@ -73,6 +73,17 @@ TESTS += sm pkcs11-verify
 sm_SOURCES = sm.c
 sm_LDADD = $(top_builddir)/src/sm/libsm.la $(LDADD)
 pkcs11_verify_SOURCES = pkcs11-verify.c
+
+if ENABLE_STATIC
+if ENABLE_SM
+noinst_PROGRAMS += epass2003
+TESTS += epass2003
+
+epass2003_SOURCES = epass2003.c
+# Static link: the driver is compiled into the test to reach its static helpers.
+epass2003_LDFLAGS = -static
+endif
+endif
 endif
 
 if ENABLE_STATIC
