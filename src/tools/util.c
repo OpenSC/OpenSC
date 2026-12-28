@@ -24,7 +24,10 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #ifndef _WIN32
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <termios.h>
+#include <unistd.h>
 #else
 #include <conio.h>
 #endif
@@ -536,6 +539,28 @@ util_getpass (char **lineptr, size_t *len, FILE *stream)
 			*len = MAX_PASS_SIZE;
 	}
 	return (int)i;
+}
+
+/* Open a binary output file that only its owner can read and write */
+FILE *
+util_fopen_private(const char *path)
+{
+#ifdef _WIN32
+	/* the access rights are inherited from the directory */
+	return fopen(path, "wb");
+#else
+	FILE *f;
+	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+
+	if (fd < 0) {
+		return NULL;
+	}
+	f = fdopen(fd, "wb");
+	if (f == NULL) {
+		close(fd);
+	}
+	return f;
+#endif
 }
 
 size_t

@@ -8606,7 +8606,7 @@ static int read_object(CK_SESSION_HANDLE session)
 		util_fatal("get CKA_VALUE failed");
 
 	if (opt_output)   {
-		out = fopen(opt_output, "wb");
+		out = util_fopen_private(opt_output);
 		if (out==NULL)
 			util_fatal("cannot open '%s'", opt_output);
 	}
@@ -10851,7 +10851,7 @@ static void generate_random(CK_SESSION_HANDLE session)
 		util_fatal("Could not generate random bytes");
 
 	if (opt_output) {
-		out = fopen(opt_output, "wb");
+		out = util_fopen_private(opt_output);
 		if (out==NULL)
 			util_fatal("Cannot open '%s'", opt_output);
 	}

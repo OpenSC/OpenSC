@@ -92,6 +92,9 @@ size_t util_get_pin(const char *input, const char **pin);
 		util_print_usage_and_die_internal(app_name, options, option_help, args); \
 	} while (0)
 
+/* Open a binary output file that only its owner can read and write */
+FILE *util_fopen_private(const char *path);
+
 #ifdef __cplusplus
 }
 #endif

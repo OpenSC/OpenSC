@@ -198,7 +198,7 @@ static int write_output(const u8 *buf, size_t len)
 	int r = 0;
 
 	if (opt_output != NULL) {
-		outf = fopen(opt_output, "wb");
+		outf = util_fopen_private(opt_output);
 		if (outf == NULL) {
 			fprintf(stderr, "Unable to open '%s' for writing.\n", opt_output);
 			return -1;
