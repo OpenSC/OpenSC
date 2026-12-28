@@ -641,7 +641,7 @@ static int escape_perform_verify(struct sc_reader *reader,
 		goto err;
 	}
 
-	if (apdu.sw1 != 0x90 && apdu.sw2 != 0x00) {
+	if (apdu.sw1 != 0x90 || apdu.sw2 != 0x00) {
 		sc_log(reader->ctx,
 				"Error decoding PC_to_RDR_Secure");
 		r = SC_ERROR_NOT_SUPPORTED;
@@ -700,7 +700,7 @@ static int escape_perform_pace(struct sc_reader *reader,
 		goto err;
 	}
 
-	if (apdu.sw1 != 0x90 && apdu.sw2 != 0x00) {
+	if (apdu.sw1 != 0x90 || apdu.sw2 != 0x00) {
 		sc_log(reader->ctx,
 				"Error decoding EstablishPACEChannel");
 		r = SC_ERROR_NOT_SUPPORTED;
