@@ -1370,7 +1370,7 @@ static int entersafe_gen_key(sc_card_t *card, sc_entersafe_gen_key_data *data)
 		}
 	}
 
-	if ((p - rbuf) + len >= plen) {
+	if ((p - rbuf) + len != plen) {
 		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_ERROR_INVALID_DATA);
 	}
 
