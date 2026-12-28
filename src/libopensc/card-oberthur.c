@@ -2009,6 +2009,10 @@ auth_logout(struct sc_card *card)
 		apdu.p2 = pin_ref | reset_flag;
 		rv = sc_transmit_apdu(card, &apdu);
 		LOG_TEST_RET(card->ctx, rv, "APDU transmit failed");
+		if (sc_check_sw(card, apdu.sw1, apdu.sw2) != SC_SUCCESS) {
+			sc_log(card->ctx, "Logout of PIN reference 0x%X refused: SW %02X%02X",
+					(unsigned int)pin_ref, apdu.sw1, apdu.sw2);
+		}
 	}
 
 	LOG_FUNC_RETURN(card->ctx, rv);
