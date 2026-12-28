@@ -594,6 +594,10 @@ static int escape_buf_to_verify_result(sc_context_t *ctx,
 	if (datablock->bStatus != CCID_BSTATUS_OK_ACTIVE)
 		return SC_ERROR_TRANSMIT_FAILED;
 
+	if (htole32(datablock->dwLength) > rdr_to_pc_datablock_len - sizeof *datablock) {
+		return SC_ERROR_UNKNOWN_DATA_RECEIVED;
+	}
+
 	return sc_apdu_set_resp(ctx, apdu,
 			rdr_to_pc_datablock + sizeof *datablock,
 			htole32(datablock->dwLength));
