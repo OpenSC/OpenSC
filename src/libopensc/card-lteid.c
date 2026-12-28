@@ -129,6 +129,7 @@ lteid_cache_can(sc_card_t *card, const unsigned char *can, size_t can_len)
 	int rv;
 	char path[PATH_MAX];
 	FILE *fd;
+	size_t written;
 
 	if (!can || can_len != LTEID_CAN_LENGTH)
 		return SC_ERROR_INVALID_ARGUMENTS;
@@ -151,8 +152,11 @@ lteid_cache_can(sc_card_t *card, const unsigned char *can, size_t can_len)
 		return SC_ERROR_INTERNAL;
 	}
 
-	fwrite(can, 1, LTEID_CAN_LENGTH, fd);
-	fclose(fd);
+	written = fwrite(can, 1, LTEID_CAN_LENGTH, fd);
+	/* buffered data is written when the file is closed */
+	if (fclose(fd) != 0 || written != LTEID_CAN_LENGTH) {
+		return SC_ERROR_INTERNAL;
+	}
 
 	return SC_SUCCESS;
 }
