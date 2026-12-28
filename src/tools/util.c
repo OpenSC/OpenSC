@@ -550,10 +550,16 @@ util_fopen_private(const char *path)
 	return fopen(path, "wb");
 #else
 	FILE *f;
+	struct stat st;
 	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
 
 	if (fd < 0) {
 		return NULL;
+	}
+	/* O_CREAT does not change the mode of an existing file. Leave devices
+	 * and the files of other users as they are. */
+	if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_uid == geteuid()) {
+		(void)fchmod(fd, S_IRUSR | S_IWUSR);
 	}
 	f = fdopen(fd, "wb");
 	if (f == NULL) {
