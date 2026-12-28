@@ -315,6 +315,11 @@ sm_cwa_securize_apdu(struct sc_context *ctx, struct sm_info *sm_info, struct sc_
 	LOG_TEST_RET(ctx, rv, "securize APDU: DES CBC3 encryption failed");
 	sc_debug(ctx, SC_LOG_DEBUG_SM, "encrypted data (len:%zu, %s)",
 			encrypted_len, sc_dump_hex(encrypted, encrypted_len));
+	/* the length of the cryptogram object is encoded in one byte */
+	if (encrypted_len + 1 > UINT8_MAX) {
+		free(encrypted);
+		LOG_TEST_RET(ctx, SC_ERROR_INVALID_DATA, "securize APDU: data too long");
+	}
 
 	offs = 0;
 	if (apdu->ins & 0x01)   {
