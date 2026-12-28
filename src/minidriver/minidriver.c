@@ -6781,12 +6781,13 @@ DWORD WINAPI CardSetProperty(__in   PCARD_DATA pCardData,
 		LPWSTR context = NULL;
 
 		if (pbData) {
-			size_t len = (wcslen((PWSTR)pbData) + 1) * sizeof(WCHAR);
-			context = (LPWSTR)LocalAlloc(LPTR, len);
+			/* the string may not be terminated within cbDataLen */
+			size_t len = wcsnlen((PWSTR)pbData, cbDataLen / sizeof(WCHAR));
+			context = (LPWSTR)LocalAlloc(LPTR, (len + 1) * sizeof(WCHAR));
 			if (!context) {
 				MD_FUNC_RETURN(pCardData, 1, SCARD_E_NO_MEMORY);
 			}
-			memcpy(context, pbData, len);
+			memcpy(context, pbData, len * sizeof(WCHAR));
 		}
 		/* keep a copy, the buffer belongs to the caller */
 		LocalFree(vs->wszPinContext);
