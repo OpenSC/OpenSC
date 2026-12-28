@@ -499,6 +499,86 @@ aes128_encrypt_ecb(struct sc_card *card, const unsigned char *key, int keysize,
 	return r;
 }
 
+static void
+cmac_subkey_double(const unsigned char in[16], unsigned char out[16])
+{
+	int carry = 0;
+	int i;
+
+	for (i = 15; i >= 0; i--) {
+		int next = (in[i] >> 7) & 1;
+		out[i] = (unsigned char)((in[i] << 1) | carry);
+		carry = next;
+	}
+	if (carry)
+		out[15] ^= 0x87;
+}
+
+/* AES-128-CMAC with an explicit 16-byte chaining IV (OpenSSL's CMAC
+ * interface has no IV parameter). Used for FIPS SM response MACs. */
+static int
+aes128_encrypt_cmac_iv(struct sc_card *card, const unsigned char *key,
+		const unsigned char *input, size_t length,
+		unsigned char output[16], const unsigned char iv[16])
+{
+	unsigned char zero[16] = {0};
+	unsigned char l[16];
+	unsigned char k1[16];
+	unsigned char k2[16];
+	unsigned char chain[16];
+	unsigned char block[16];
+	unsigned char enc[16];
+	const unsigned char *subkey;
+	size_t blocks;
+	size_t i;
+	int complete = (length > 0 && length % 16 == 0);
+	int r;
+
+	r = aes128_encrypt_ecb(card, key, 128, zero, 16, l);
+	if (r != SC_SUCCESS)
+		return r;
+	cmac_subkey_double(l, k1);
+	cmac_subkey_double(k1, k2);
+
+	if (complete) {
+		blocks = length / 16;
+		subkey = k1;
+	} else {
+		blocks = length / 16 + 1;
+		subkey = k2;
+	}
+	memcpy(chain, iv, 16);
+
+	for (i = 0; i < blocks; i++) {
+		size_t offset = i * 16;
+		int j;
+
+		memset(block, 0, sizeof(block));
+		if (i + 1 == blocks) {
+			if (complete) {
+				memcpy(block, input + offset, 16);
+			} else {
+				size_t rem = length - offset;
+
+				if (rem > 0)
+					memcpy(block, input + offset, rem);
+				block[rem] = 0x80;
+			}
+			for (j = 0; j < 16; j++)
+				block[j] ^= subkey[j];
+		} else {
+			memcpy(block, input + offset, 16);
+		}
+		for (j = 0; j < 16; j++)
+			block[j] ^= chain[j];
+		r = aes128_encrypt_ecb(card, key, 128, block, 16, enc);
+		if (r != SC_SUCCESS)
+			return r;
+		memcpy(chain, enc, 16);
+	}
+	memcpy(output, chain, 16);
+	return SC_SUCCESS;
+}
 
 static int
 aes128_encrypt_cbc(struct sc_card *card, const unsigned char *key, int keysize, unsigned char iv[16],
@@ -1461,12 +1541,6 @@ epass2003_check_response_mac_and_sw(struct sc_card *card, struct sc_apdu *sm)
 	p += taglen;
 	left -= taglen;
 
-	/* no documentation/real hardware to test, the response is accepted without MAC check */
-	if (exdata->bFipsCertification) {
-		sc_log(card->ctx, "Warning, MAC is not checked");
-		return 0;
-	}
-
 	/* Next tag must be DO 0x8E */
 	tag_start = p;
 	if (SC_SUCCESS != epass2003_sm_read_tag(card, &p, left, &cla, &tag, &taglen) || p == NULL)
@@ -1485,6 +1559,20 @@ epass2003_check_response_mac_and_sw(struct sc_card *card, struct sc_apdu *sm)
 		blocksize = 8;
 
 	mac_len = tag_start - in;
+
+	if (exdata->bFipsCertification) {
+		unsigned char cmac[16];
+
+		/* FIPS response MAC: AES-128-CMAC with the current MAC
+		 * chaining value as IV over DO87 (if present) and DO99,
+		 * truncated to 8 bytes. */
+		if (aes128_encrypt_cmac_iv(card, exdata->sk_mac, in, mac_len, cmac,
+				    exdata->icv_mac) == SC_SUCCESS &&
+				!memcmp(mac_val, cmac, 8))
+			ret = 0;
+		return ret;
+	}
+
 	if (NULL == (data = calloc(1, mac_len + blocksize)))
 		goto end;
 	if (NULL == (mac = malloc(mac_len + blocksize)))

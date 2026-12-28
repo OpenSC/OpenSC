@@ -410,6 +410,176 @@ torture_sm_framing(void **state)
 	sc_release_context(ctx);
 }
 
+static void
+torture_cmac_iv_kat(void **state)
+{
+	sc_context_t *ctx = NULL;
+	sc_card_t card = {0};
+	u8 key[16], iv[16], msg[64], mac[16];
+	const u8 expected_multi[16] = {
+			0x72, 0xeb, 0xb0, 0x75, 0xc3, 0x44, 0xb6, 0x1d,
+			0x34, 0x3e, 0xdb, 0x77, 0x54, 0x55, 0x21, 0x78};
+	const u8 expected_short[16] = {
+			0x8d, 0xf2, 0x50, 0x81, 0x1b, 0xa4, 0xcb, 0x6d,
+			0x4c, 0x70, 0x45, 0xb7, 0x64, 0x12, 0xeb, 0xc8};
+	const u8 expected_block[16] = {
+			0x74, 0x02, 0xfb, 0xeb, 0x27, 0xdf, 0x4d, 0xb7,
+			0x0e, 0x9e, 0xcd, 0x88, 0xfa, 0x47, 0xf7, 0xbf};
+	size_t i;
+
+	(void)state;
+	assert_int_equal(sc_establish_context(&ctx, "epass2003-test"), SC_SUCCESS);
+	assert_non_null(ctx);
+	ctx->debug = 0;
+	card.ctx = ctx;
+
+	for (i = 0; i < 16; i++) {
+		key[i] = (u8)(0x21 + i);
+		iv[i] = (u8)(0xA0 + i);
+	}
+
+	/* 23-byte DO87 + DO99 response body (two blocks, padded). */
+	msg[0] = 0x87;
+	msg[1] = 0x11;
+	msg[2] = 0x01;
+	for (i = 0; i < 16; i++)
+		msg[3 + i] = (u8)(0xC0 + i);
+	msg[19] = 0x99;
+	msg[20] = 0x02;
+	msg[21] = 0x90;
+	msg[22] = 0x00;
+	assert_int_equal(aes128_encrypt_cmac_iv(&card, key, msg, 23, mac, iv), SC_SUCCESS);
+	assert_memory_equal(mac, expected_multi, sizeof(expected_multi));
+
+	/* DO99-only body (4 bytes, single padded block). */
+	assert_int_equal(aes128_encrypt_cmac_iv(&card, key, msg + 19, 4, mac, iv), SC_SUCCESS);
+	assert_memory_equal(mac, expected_short, sizeof(expected_short));
+
+	/* Exact 16-byte body uses K1 rather than K2. */
+	for (i = 0; i < 16; i++)
+		msg[i] = (u8)(0x30 + i);
+	assert_int_equal(aes128_encrypt_cmac_iv(&card, key, msg, 16, mac, iv), SC_SUCCESS);
+	assert_memory_equal(mac, expected_block, sizeof(expected_block));
+
+	sc_release_context(ctx);
+}
+
+static void
+torture_sm_response_mac_fips(void **state)
+{
+	sc_context_t *ctx = NULL;
+	sc_card_t card = {0};
+	epass2003_exdata exdata = {0};
+	struct sc_apdu sm;
+	u8 resp[64];
+	u8 resp2[32];
+	u8 saved_icv[16];
+	const u8 expected_do87_mac[8] = {
+			0x72, 0xeb, 0xb0, 0x75, 0xc3, 0x44, 0xb6, 0x1d};
+	const u8 expected_do99_mac[8] = {
+			0x8d, 0xf2, 0x50, 0x81, 0x1b, 0xa4, 0xcb, 0x6d};
+	size_t i;
+
+	(void)state;
+	assert_int_equal(sc_establish_context(&ctx, "epass2003-test"), SC_SUCCESS);
+	assert_non_null(ctx);
+	ctx->debug = 0;
+
+	card.ctx = ctx;
+	card.drv_data = &exdata;
+	exdata.sm = SM_SCP01;
+	exdata.smtype = KEY_TYPE_AES;
+	exdata.bFipsCertification = 1;
+	for (i = 0; i < 16; i++) {
+		exdata.sk_mac[i] = (u8)(0x21 + i);
+		exdata.icv_mac[i] = (u8)(0xA0 + i);
+	}
+	memcpy(saved_icv, exdata.icv_mac, sizeof(saved_icv));
+
+	/* DO87 87 11 01 + 16 cipher bytes, DO99 99 02 90 00, DO8E. */
+	resp[0] = 0x87;
+	resp[1] = 0x11;
+	resp[2] = 0x01;
+	for (i = 0; i < 16; i++)
+		resp[3 + i] = (u8)(0xC0 + i);
+	resp[19] = 0x99;
+	resp[20] = 0x02;
+	resp[21] = 0x90;
+	resp[22] = 0x00;
+	resp[23] = 0x8e;
+	resp[24] = 0x08;
+	memcpy(resp + 25, expected_do87_mac, sizeof(expected_do87_mac));
+
+	memset(&sm, 0, sizeof(sm));
+	sm.resp = resp;
+	sm.resplen = 33;
+	sm.sw1 = 0x90;
+	sm.sw2 = 0x00;
+
+	/* Correct response MAC is accepted; ICV chaining value is unchanged. */
+	assert_int_equal(epass2003_check_response_mac_and_sw(&card, &sm), 0);
+	assert_memory_equal(exdata.icv_mac, saved_icv, sizeof(saved_icv));
+
+	/* Tampered DO8E MAC is rejected. */
+	resp[32] ^= 0x01;
+	assert_true(epass2003_check_response_mac_and_sw(&card, &sm) != 0);
+	resp[32] ^= 0x01;
+
+	/* Tampered response data (DO87 ciphertext) is rejected. */
+	resp[5] ^= 0x01;
+	assert_true(epass2003_check_response_mac_and_sw(&card, &sm) != 0);
+	resp[5] ^= 0x01;
+
+	/* Tampered DO99 content with matching outer SW is rejected by MAC. */
+	resp[21] = 0x63;
+	resp[22] = 0xc6;
+	sm.sw1 = 0x63;
+	sm.sw2 = 0xc6;
+	assert_true(epass2003_check_response_mac_and_sw(&card, &sm) != 0);
+	resp[21] = 0x90;
+	resp[22] = 0x00;
+	sm.sw1 = 0x90;
+	sm.sw2 = 0x00;
+
+	/* DO99 and outer SW mismatch is rejected. */
+	sm.sw1 = 0x6a;
+	assert_true(epass2003_check_response_mac_and_sw(&card, &sm) != 0);
+	sm.sw1 = 0x90;
+
+	/* Missing DO8E is rejected even with otherwise well-formed DO87/DO99. */
+	sm.resplen = 23;
+	assert_true(epass2003_check_response_mac_and_sw(&card, &sm) != 0);
+	sm.resplen = 33;
+
+	/* Malformed DO8E length is rejected. */
+	resp[24] = 0x07;
+	assert_true(epass2003_check_response_mac_and_sw(&card, &sm) != 0);
+	resp[24] = 0x08;
+
+	/* DO99-only protected response (no DO87, 4-byte MAC input) is accepted. */
+	resp2[0] = 0x99;
+	resp2[1] = 0x02;
+	resp2[2] = 0x90;
+	resp2[3] = 0x00;
+	resp2[4] = 0x8e;
+	resp2[5] = 0x08;
+	memcpy(resp2 + 6, expected_do99_mac, sizeof(expected_do99_mac));
+	sm.resp = resp2;
+	sm.resplen = 14;
+	sm.sw1 = 0x90;
+	sm.sw2 = 0x00;
+	assert_int_equal(epass2003_check_response_mac_and_sw(&card, &sm), 0);
+
+	/* Tampered DO99 content with matching outer SW is rejected. */
+	resp2[2] = 0x63;
+	resp2[3] = 0xc6;
+	sm.sw1 = 0x63;
+	sm.sw2 = 0xc6;
+	assert_true(epass2003_check_response_mac_and_sw(&card, &sm) != 0);
+
+	sc_release_context(ctx);
+}
+
 int
 main(void)
 {
@@ -419,6 +589,8 @@ main(void)
 			cmocka_unit_test_setup_teardown(torture_modern_sign_apdus, setup, teardown),
 			cmocka_unit_test_setup_teardown(torture_legacy_fallback_and_gating, setup, teardown),
 			cmocka_unit_test(torture_sm_framing),
+			cmocka_unit_test(torture_cmac_iv_kat),
+			cmocka_unit_test(torture_sm_response_mac_fips),
 	};
 
 	return cmocka_run_group_tests(tests, NULL, NULL);
