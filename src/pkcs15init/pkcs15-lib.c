@@ -4353,6 +4353,15 @@ sc_pkcs15init_update_file(struct sc_profile *profile,
 		datalen = selected_file->size;
 		data = copy;
 	}
+	/* If the FCI does not specify SC_AC_OP_UPDATE, use the profile to retrieve this ACL. */
+	const struct sc_acl_entry *sel_acl =
+			sc_file_get_acl_entry(selected_file, SC_AC_OP_UPDATE);
+	const struct sc_acl_entry *src_acl =
+			sc_file_get_acl_entry(file, SC_AC_OP_UPDATE);
+	if (!sel_acl && src_acl) {
+		r = sc_file_add_acl_entry(selected_file, SC_AC_OP_UPDATE, src_acl->method, src_acl->key_ref);
+		LOG_TEST_RET(ctx, r, "Failed to copy ACL entry to selected file");
+	}
 
 	/* Present authentication info needed */
 	r = sc_pkcs15init_authenticate(profile, p15card, selected_file, SC_AC_OP_UPDATE);
