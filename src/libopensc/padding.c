@@ -286,7 +286,7 @@ static EVP_MD *hash_flag2md(sc_context_t *ctx, unsigned long hash);
 int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigned long flags, uint8_t *param, size_t paramlen)
 {
 	size_t i;
-	size_t mdlen, dblen;
+	size_t dblen;
 	unsigned int good, found_one = 0, bad = 0, one_index = 0;
 	u8 seed[EVP_MAX_MD_SIZE];
 	EVP_MD *mgf1_md = NULL, *hash_md = NULL;
@@ -324,9 +324,8 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	if (!mgf1_md)
 		return SC_ERROR_NOT_SUPPORTED;
 
-	mdlen = EVP_MD_size(mgf1_md);
-
-	if (len < 2 * mdlen + 2) {
+	/* the seed and lHash have the length of the OAEP hash, not of the MGF1 hash */
+	if (len < 2 * (size_t)hash_len + 2) {
 		sc_evp_md_free(mgf1_md);
 		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
 	}
@@ -335,21 +334,21 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	 * to not reveal which of the checks failed */
 	good = constant_time_is_zero(*data);
 
-	dblen = len - 1 - mdlen;
+	dblen = len - 1 - hash_len;
 	if (dblen > sizeof(db)) {
 		sc_evp_md_free(mgf1_md);
 		LOG_FUNC_RETURN(ctx, SC_ERROR_INTERNAL);
 	}
 
-	if (mgf1(seed, mdlen, data + mdlen + 1, dblen, mgf1_md)) {
+	if (mgf1(seed, hash_len, data + hash_len + 1, dblen, mgf1_md)) {
 		sc_log_openssl(ctx);
 		sc_evp_md_free(mgf1_md);
 		LOG_FUNC_RETURN(ctx, SC_ERROR_INTERNAL);
 	}
-	for (i = 0; i < mdlen; i++)
+	for (i = 0; i < hash_len; i++)
 		seed[i] ^= data[i + 1];
 
-	if (mgf1(db, dblen, seed, mdlen, mgf1_md)) {
+	if (mgf1(db, dblen, seed, hash_len, mgf1_md)) {
 		sc_log_openssl(ctx);
 		sc_evp_md_free(mgf1_md);
 		sc_mem_clear(seed, sizeof(seed));
@@ -358,7 +357,7 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	sc_mem_clear(seed, sizeof(seed));
 	sc_evp_md_free(mgf1_md);
 	for (i = 0; i < dblen; i++) {
-		db[i] ^= data[i + mdlen + 1];
+		db[i] ^= data[i + hash_len + 1];
 		/* clear lHash' if same as lHash */
 		if (i < hash_len)
 			db[i] ^= label[i];
@@ -378,7 +377,7 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 		bad |= ~found_one & ~is_zero;
 	}
 	good &= found_one & ~bad;
-	good &= constant_time_ge(one_index, (unsigned int)mdlen);
+	good &= constant_time_ge(one_index, hash_len);
 
 	if (!good) {
 		sc_mem_clear(db, sizeof(db));
