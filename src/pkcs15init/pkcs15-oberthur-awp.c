@@ -1687,6 +1687,7 @@ awp_delete_from_container(struct sc_pkcs15_card *p15card,
 			break;
 		}
 		if (rv < AWP_CONTAINER_RECORD_LEN) {
+			sc_log(ctx, "AWP update container entry: record %u too short (%i bytes), skipped", rec, rv);
 			continue;
 		}
 		rec_len = rv;
