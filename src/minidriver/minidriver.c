@@ -3229,6 +3229,7 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 	LocalFree((WCHAR *) tc.pszExpandedControlText);
 	LocalFree((WCHAR *) tc.pszCollapsedControlText);
 	LocalFree((WCHAR *) tc.pszExpandedInformation);
+	LocalFree((WCHAR *)tc.pszVerificationText);
 	LocalFree((WCHAR *) tc.pszContent);
 
 	SecureZeroMemory(parameter, sizeof(parameter));
