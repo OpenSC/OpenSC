@@ -410,7 +410,13 @@ aes128_encrypt_cmac_ft(struct sc_card *card, const unsigned char *key, int keysi
 	for (int i = 0; i < 16; i++) {
 		data2[i] = data2[i] ^ k2Bin[offset + i];
 	}
-	r = openssl_enc(alg, key, iv, data2, 16, output);
+	EVP_CIPHER *cbc = sc_evp_cipher(card->ctx, "AES-128-CBC");
+	if (cbc == NULL) {
+		sc_evp_cipher_free(alg);
+		return SC_ERROR_INTERNAL;
+	}
+	r = openssl_enc(cbc, key, iv, data2, 16, output);
+	sc_evp_cipher_free(cbc);
 	sc_evp_cipher_free(alg);
 	if (r != SC_SUCCESS)
 		sc_log_openssl(card->ctx);
