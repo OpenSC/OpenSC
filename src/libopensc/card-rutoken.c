@@ -201,7 +201,7 @@ static int rutoken_check_sw(sc_card_t *card, unsigned int sw1, unsigned int sw2)
 {
 	size_t i;
 
-	for (i = 0; i < sizeof(rutoken_errors)/sizeof(rutoken_errors[0]); ++i) {
+	for (i = 0; i < ARRAY_SIZE(rutoken_errors); ++i) {
 		if (rutoken_errors[i].SWs == ((sw1 << 8) | sw2)) {
 			if ( rutoken_errors[i].errorstr )
 				sc_log(card->ctx,  "%s\n", rutoken_errors[i].errorstr);
@@ -564,12 +564,12 @@ static int set_sec_attr_from_acl(sc_card_t *card, sc_file_t *file)
 	if (file->type == SC_FILE_TYPE_DF)
 	{
 		conv_attr = arr_convert_attr_df;
-		n_conv_attr = sizeof(arr_convert_attr_df)/sizeof(arr_convert_attr_df[0]);
+		n_conv_attr = ARRAY_SIZE(arr_convert_attr_df);
 	}
 	else
 	{
 		conv_attr = arr_convert_attr_ef;
-		n_conv_attr = sizeof(arr_convert_attr_ef)/sizeof(arr_convert_attr_ef[0]);
+		n_conv_attr = ARRAY_SIZE(arr_convert_attr_ef);
 	}
 	sc_log(card->ctx,  "file->type = %i", file->type);
 

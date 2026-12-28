@@ -189,6 +189,7 @@ add_module_mozilla(const struct location *locations, size_t locations_len,
 
 #include "pkcs11/pkcs11.h"
 #include "common/libpkcs11.h"
+#include "libopensc/internal.h"
 
 const char *
 get_module_name(const char *module_path)
@@ -237,7 +238,7 @@ add_module_firefox(const char *module_path, const char *module_name, const char 
 #endif
 	};
 
-	add_module_mozilla(locations, sizeof locations/sizeof *locations,
+	add_module_mozilla(locations, ARRAY_SIZE(locations),
 			module_path, module_name, exclude_module_path);
 }
 
@@ -256,7 +257,7 @@ add_module_thunderbird(const char *module_path, const char *module_name, const c
 #endif
 	};
 
-	add_module_mozilla(locations, sizeof locations/sizeof *locations,
+	add_module_mozilla(locations, ARRAY_SIZE(locations),
 			module_path, module_name, exclude_module_path);
 }
 
@@ -274,7 +275,7 @@ add_module_seamonkey(const char *module_path, const char *module_name, const cha
 #endif
 	};
 
-	add_module_mozilla(locations, sizeof locations/sizeof *locations,
+	add_module_mozilla(locations, ARRAY_SIZE(locations),
 			module_path, module_name, exclude_module_path);
 }
 

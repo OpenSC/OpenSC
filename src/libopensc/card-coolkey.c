@@ -871,7 +871,7 @@ static const struct coolkey_error_codes_st coolkey_error_codes[]= {
 };
 
 static const unsigned int
-coolkey_number_of_error_codes = sizeof(coolkey_error_codes)/sizeof(coolkey_error_codes[0]);
+		coolkey_number_of_error_codes = ARRAY_SIZE(coolkey_error_codes);
 
 static int coolkey_check_sw(sc_card_t *card, unsigned int sw1, unsigned int sw2)
 {
@@ -1304,7 +1304,7 @@ static const struct manufacturer_list_st {
 	{ 0x534e, "%04x SafeNet" },
 };
 
-int manufacturer_list_count = sizeof(manufacturer_list)/sizeof(manufacturer_list[0]);
+int manufacturer_list_count = ARRAY_SIZE(manufacturer_list);
 
 static char * coolkey_get_manufacturer(coolkey_cuid_t *cuid)
 {

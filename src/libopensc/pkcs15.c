@@ -664,7 +664,7 @@ sc_pkcs15_encode_odf(struct sc_context *ctx, struct sc_pkcs15_card *p15card,
 	struct sc_asn1_entry *asn1_paths = NULL;
 	struct sc_asn1_entry *asn1_odf = NULL;
 	int df_count = 0, r, c = 0;
-	const int nr_indexes = sizeof(odf_indexes)/sizeof(odf_indexes[0]);
+	const int nr_indexes = ARRAY_SIZE(odf_indexes);
 	struct sc_pkcs15_df *df;
 
 	df = p15card->df_list;
@@ -1313,7 +1313,7 @@ const char *pkcs15_get_default_use_file_cache(struct sc_card *card)
 
 	if (NULL == card || NULL == card->driver || NULL == card->driver->short_name)
 		return "no";
-	for (size_t i = 0; i < (sizeof card_drivers_with_file_cache / sizeof *card_drivers_with_file_cache); i++) {
+	for (size_t i = 0; i < ARRAY_SIZE(card_drivers_with_file_cache); i++) {
 		if (0 == strcmp(card->driver->short_name, card_drivers_with_file_cache[i]))
 			return "public";
 	}

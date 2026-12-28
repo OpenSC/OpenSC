@@ -111,8 +111,6 @@ enum {
 	OPT_READ_CERT,
 };
 
-#define NELEMENTS(x)	(sizeof(x)/sizeof((x)[0]))
-
 static int	authenticate(sc_pkcs15_object_t *obj);
 
 static const struct option options[] = {
@@ -256,7 +254,7 @@ static void print_common_flags(const struct sc_pkcs15_object *obj)
 	const char *common_flags[] = {"private", "modifiable"};
 	unsigned int i;
 	printf("\tObject Flags   : [0x%02X]", obj->flags);
-	for (i = 0; i < NELEMENTS(common_flags); i++) {
+	for (i = 0; i < ARRAY_SIZE(common_flags); i++) {
 		if (obj->flags & (1 << i)) {
 			printf(", %s", common_flags[i]);
 		}
@@ -600,7 +598,7 @@ static void print_key_usages(unsigned int usage)
 		"encrypt", "decrypt", "sign", "signRecover", "wrap", "unwrap",
 		"verify", "verifyRecover", "derive", "nonRepudiation"
 	};
-	const size_t usage_count = NELEMENTS(usages);
+	const size_t usage_count = ARRAY_SIZE(usages);
 	for (i = 0; i < usage_count; i++)
 		if (usage & (1 << i))
 			printf(", %s", usages[i]);
@@ -612,7 +610,7 @@ static void print_key_access_flags(int flags)
 	const char *key_access_flags[] = {
 		"sensitive", "extract", "alwaysSensitive","neverExtract", "local"
 	};
-	const size_t af_count = NELEMENTS(key_access_flags);
+	const size_t af_count = ARRAY_SIZE(key_access_flags);
 	for (i = 0; i < af_count; i++)
 		if (flags & (1 << i))
 			printf(", %s", key_access_flags[i]);
@@ -1581,7 +1579,7 @@ static void print_pin_info(const struct sc_pkcs15_object *obj)
 	};
 	const char *pin_types[] = {"bcd", "ascii-numeric", "UTF-8", "halfnibble bcd", "iso 9664-1"};
 	const struct sc_pkcs15_auth_info *auth_info = (const struct sc_pkcs15_auth_info *) obj->data;
-	const size_t pf_count = NELEMENTS(pin_flags);
+	const size_t pf_count = ARRAY_SIZE(pin_flags);
 	size_t i;
 
 	if (obj->type != SC_PKCS15_TYPE_AUTH_PIN && obj->type != SC_PKCS15_TYPE_AUTH_AUTHKEY)
@@ -1631,7 +1629,7 @@ static void print_pin_info(const struct sc_pkcs15_object *obj)
 			(unsigned long)pin_attrs->stored_length);
 		printf("\tPad char       : 0x%02X\n", pin_attrs->pad_char);
 		printf("\tReference      : %d (0x%02X)\n", pin_attrs->reference, pin_attrs->reference);
-		if (pin_attrs->type < NELEMENTS(pin_types))
+		if (pin_attrs->type < ARRAY_SIZE(pin_types))
 			printf("\tType           : %s\n", pin_types[pin_attrs->type]);
 		else
 			printf("\tType           : [encoding %d]\n", pin_attrs->type);
@@ -1706,7 +1704,7 @@ static void print_supported_algo_info_operations(unsigned int operation)
 		"compute_checksum", "compute_signature", "verify_checksum", "verify_signature",
 		"encipher", "decipher", "hash", "generate/derive_key"
 	};
-	const size_t operations_count = NELEMENTS(operations);
+	const size_t operations_count = ARRAY_SIZE(operations);
 	for (i = 0; i < operations_count; i++)
 		if (operation & (1 << i))
 			printf(", %s", operations[i]);
@@ -2271,7 +2269,7 @@ int main(int argc, char *argv[])
 	int action_count = 0;
 	sc_context_param_t ctx_param;
 
-	static_assert(sizeof(option_help) / sizeof(char *) == sizeof(options) / sizeof(struct option),
+	static_assert(ARRAY_SIZE(option_help) == ARRAY_SIZE(options),
 			"internal error");
 
 	while (1) {

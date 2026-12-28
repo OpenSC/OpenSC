@@ -244,7 +244,7 @@ int sc_enum_apps(sc_card_t *card)
 
 	/* Move known PKCS#15 applications to the head of the list */
 	for (ii=0, idx=0; ii<card->app_count; ii++)   {
-		for (jj=0; jj < sizeof(apps)/sizeof(apps[0]); jj++) {
+		for (jj = 0; jj < ARRAY_SIZE(apps); jj++) {
 			if (apps[jj].aid_len != card->app[ii]->aid.len)
 				continue;
 			if (memcmp(apps[jj].aid, card->app[ii]->aid.value, apps[jj].aid_len))
@@ -252,7 +252,7 @@ int sc_enum_apps(sc_card_t *card)
 			break;
 		}
 
-		if (ii != idx && jj < sizeof(apps)/sizeof(apps[0]))   {
+		if (ii != idx && jj < ARRAY_SIZE(apps)) {
 			struct sc_app_info *tmp = card->app[idx];
 
 			card->app[idx] = card->app[ii];

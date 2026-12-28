@@ -207,7 +207,7 @@ static const cac_object_t cac_objects[] = {
 		{ CAC_TO_AID(CAC_1_RID "\x02\xFE") }}},
 };
 
-static const int cac_object_count = sizeof(cac_objects)/sizeof(cac_objects[0]);
+static const int cac_object_count = ARRAY_SIZE(cac_objects);
 
 /*
  * use the object id to find our object info on the object in our CAC-1 list

@@ -40,6 +40,7 @@
 #include "libopensc/pkcs15.h"
 #include "libopensc/cards.h"
 #include "libopensc/authentic.h"
+#include "libopensc/internal.h"
 
 #include "pkcs15-init.h"
 #include "profile.h"
@@ -355,7 +356,7 @@ authentic_sdo_allocate_prvkey(struct sc_profile *profile, struct sc_card *card,
 	sdo->docp.mech = authentic_v3_rsa_mechs[(key_info->modulus_length - 1024) / 256];
 
 	rv = authentic_docp_set_acls(card, file, authentic_v3_rsa_ac_ops,
-			sizeof(authentic_v3_rsa_ac_ops)/sizeof(authentic_v3_rsa_ac_ops[0]), &sdo->docp);
+			ARRAY_SIZE(authentic_v3_rsa_ac_ops), &sdo->docp);
 	sc_file_free(file);
 	if (rv != SC_SUCCESS) {
 		free(sdo);
@@ -495,7 +496,7 @@ authentic_pkcs15_fix_usage(struct sc_pkcs15_card *p15card, struct sc_pkcs15_obje
 static void
 authentic_free_sdo_data(struct sc_authentic_sdo *sdo)
 {
-	int rsa_mechs_num = sizeof(authentic_v3_rsa_mechs)/sizeof(authentic_v3_rsa_mechs[0]);
+	int rsa_mechs_num = ARRAY_SIZE(authentic_v3_rsa_mechs);
 	int ii;
 
 	if (!sdo)

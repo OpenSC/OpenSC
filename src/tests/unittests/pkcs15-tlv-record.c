@@ -277,7 +277,7 @@ mock_record_transmit(sc_reader_t *reader, sc_apdu_t *apdu)
 	unsigned step = iso_record_calls++;
 	size_t offset, n, header;
 
-	assert_true(step < sizeof(sequence) / sizeof(sequence[0]));
+	assert_true(step < ARRAY_SIZE(sequence));
 	offset = sequence[step].offset;
 	assert_int_equal(apdu->ins, offset ? 0xb3 : 0xb2);
 	assert_int_equal(apdu->p1, sequence[step].record);
@@ -582,11 +582,11 @@ check_iso_record_write_boundary(unsigned int idx, int update)
 	card.max_send_size = 256;
 	expected_ins = update ? (idx ? 0xdd : 0xdc) : 0xd2;
 	apdu_calls = 0;
-	for (j = 0; j < sizeof(flags) / sizeof(flags[0]); j++) {
+	for (j = 0; j < ARRAY_SIZE(flags); j++) {
 		expected_p2 = flags[j] & SC_RECORD_BY_REC_NR ? 4 : 0;
 		/* Offset coverage checks rejection before encoding or transport. */
 		if (idx == 0) {
-			for (i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+			for (i = 0; i < ARRAY_SIZE(valid); i++) {
 				expected_record = valid[i];
 				if (update)
 					r = iso->update_record(&card, valid[i], idx, &value, 1, flags[j]);
@@ -596,7 +596,7 @@ check_iso_record_write_boundary(unsigned int idx, int update)
 				assert_int_equal(apdu_calls, ++valid_calls);
 			}
 		}
-		for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+		for (i = 0; i < ARRAY_SIZE(invalid); i++) {
 			expected_record = invalid[i];
 			if (update)
 				r = iso->update_record(&card, invalid[i], idx, &value, 1, flags[j]);

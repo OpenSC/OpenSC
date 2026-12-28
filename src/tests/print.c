@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "libopensc/internal.h"
 #include "libopensc/opensc.h"
 #include "libopensc/pkcs15.h"
 #include "sc-test.h"
@@ -54,7 +55,7 @@ static void print_pin(const struct sc_pkcs15_object *obj)
 		"exchangeRefData"
 	};
 	struct sc_pkcs15_auth_info *pin;
-	const int pf_count = sizeof(pin_flags) / sizeof(pin_flags[0]);
+	const int pf_count = ARRAY_SIZE(pin_flags);
 	int i;
 
 	pin = (struct sc_pkcs15_auth_info *) obj->data;
@@ -104,13 +105,13 @@ static void print_prkey(const struct sc_pkcs15_object *obj)
 		"wrap", "unwrap", "verify", "verifyRecover",
 		"derive", "nonRepudiation"
 	};
-	const int usage_count = sizeof(usages) / sizeof(usages[0]);
+	const int usage_count = ARRAY_SIZE(usages);
 	const char *access_flags[] =
 	{
 		"sensitive", "extract", "alwaysSensitive",
 		"neverExtract", "local"
 	};
-	const int af_count = sizeof(access_flags) / sizeof(access_flags[0]);
+	const int af_count = ARRAY_SIZE(access_flags);
 	struct sc_pkcs15_prkey_info *prkey;
 
 	prkey = (struct sc_pkcs15_prkey_info *) obj->data;
@@ -153,13 +154,13 @@ static void print_pubkey(const struct sc_pkcs15_object *obj)
 		"wrap", "unwrap", "verify", "verifyRecover",
 		"derive", "nonRepudiation"
 	};
-	const int usage_count = sizeof(usages) / sizeof(usages[0]);
+	const int usage_count = ARRAY_SIZE(usages);
 	const char *access_flags[] =
 	{
 		"sensitive", "extract", "alwaysSensitive",
 		"neverExtract", "local"
 	};
-	const int af_count = sizeof(access_flags) / sizeof(access_flags[0]);
+	const int af_count = ARRAY_SIZE(access_flags);
 	struct sc_pkcs15_pubkey_info *pubkey;
 
 	pubkey = (struct sc_pkcs15_pubkey_info *) obj->data;

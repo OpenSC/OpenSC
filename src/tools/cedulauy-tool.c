@@ -102,7 +102,7 @@ main(int argc, char *argv[])
 	unsigned char mrz[CEDULAUY_MRZ_LEN];
 	int c, r;
 
-	static_assert(sizeof(options) / sizeof(options[0]) == sizeof(option_help) / sizeof(option_help[0]),
+	static_assert(ARRAY_SIZE(options) == ARRAY_SIZE(option_help),
 			"Inconsistent size of the options and option_help structures!");
 
 	while ((c = getopt_long(argc, argv, "r:wcdvh", options, NULL)) != -1) {
