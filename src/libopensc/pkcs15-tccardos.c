@@ -58,7 +58,7 @@ static int read_file(struct sc_card *card, const char *file, u8 *buf,
 		*len = fid->size;
 	r = sc_read_binary(card, 0, buf, *len, 0);
 	sc_file_free(fid);
-	if ((size_t)r < *len)
+	if (r < 0 || (size_t)r < *len)
 		return SC_ERROR_INTERNAL;
 
 	return SC_SUCCESS;
