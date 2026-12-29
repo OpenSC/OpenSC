@@ -961,6 +961,8 @@ sc_pkcs15init_add_app(struct sc_card *card, struct sc_profile *profile,
 		r = sc_pkcs15init_update_dir(p15card, profile, app);
 		if (r >= 0) {
 			r = sc_pkcs15init_update_tokeninfo(p15card, profile);
+			if (r > 0)
+				r = SC_SUCCESS;
 		} else {
 			/* FIXED: what to do if sc_pkcs15init_update_dir failed? */
 			/* sc_pkcs15init_update_dir may add app to card->app[] */
