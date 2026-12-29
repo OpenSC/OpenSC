@@ -66,8 +66,7 @@ static int cie_add_private_key(sc_pkcs15_card_t *p15card)
 	info.native = 1;
 	info.key_reference = CIE_SIGN_KEY_REF;
 	info.modulus_length = 2048;
-	info.usage = SC_PKCS15_PRKEY_USAGE_SIGN |
-		     SC_PKCS15_PRKEY_USAGE_NONREPUDIATION;
+	info.usage = SC_PKCS15_PRKEY_USAGE_SIGN;
 
 	obj.auth_id = cie_auth_id;
 	obj.flags = SC_PKCS15_CO_FLAG_PRIVATE;
