@@ -482,6 +482,10 @@ cflex_create_dummy_chvs(sc_profile_t *profile, sc_pkcs15_card_t *p15card,
 		if (acl->method != SC_AC_CHV)
 			continue;
 
+		if (file->path.len < 2) {
+			r = SC_ERROR_INVALID_ARGUMENTS;
+			break;
+		}
 		parent = file->path;
 		parent.len -= 2;
 
