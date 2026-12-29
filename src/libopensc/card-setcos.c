@@ -237,6 +237,8 @@ static int setcos_construct_fci_44(sc_card_t *card, const sc_file_t *file, u8 *o
 					bLen = 1;
 				else {
 					/* Setcos V4.4 */
+					if (file->record_length == 0)
+						LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
 					bLen = 5;
 					buf[1] = 0x41;				/* fixed */
 					buf[2] = file->record_length >> 8;	/* 2 byte record length  */
