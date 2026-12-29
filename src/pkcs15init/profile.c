@@ -2325,6 +2325,8 @@ sc_profile_find_file_by_path(struct sc_profile *pro, const sc_path_t *path)
 			continue;
 
 		if (path->aid.len && fp_path->aid.len)   {
+			if (fp_path->aid.len != path->aid.len)
+				continue;
 			if (memcmp(fp_path->aid.value, path->aid.value, path->aid.len))
 				continue;
 		}
