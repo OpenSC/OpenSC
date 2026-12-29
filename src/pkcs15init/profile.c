@@ -2657,7 +2657,6 @@ expr_eval(struct num_exp_ctx *ctx, unsigned int *vp, unsigned int pri, int openi
 			expr_unget(ctx, tok);
 			break;
 		}
-		pri = new_pri;
 
 		expr_eval(ctx, &right, new_pri + 1, opening_brackets);
 		switch (op) {
