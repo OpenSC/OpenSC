@@ -459,14 +459,14 @@ void
 sc_pkcs15init_set_p15card(struct sc_profile *profile, struct sc_pkcs15_card *p15card)
 {
 	struct sc_context *ctx = p15card->card->ctx;
-	struct sc_pkcs15_object *p15objects[10];
+	struct sc_pkcs15_object *p15objects[32];
 	int i, r, nn_objs;
 
 	LOG_FUNC_CALLED(ctx);
 
 	/* Prepare pin-domain instantiation:
 	 * for every present local User PIN, add to the profile EF list the named PIN path. */
-	nn_objs = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_AUTH_PIN, p15objects, 10);
+	nn_objs = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_AUTH_PIN, p15objects, ARRAY_SIZE(p15objects));
 	for (i = 0; i < nn_objs; i++) {
 		struct sc_pkcs15_auth_info *auth_info = (struct sc_pkcs15_auth_info *) p15objects[i]->data;
 		struct sc_pkcs15_pin_attributes *pin_attrs = &auth_info->attrs.pin;
