@@ -1282,6 +1282,18 @@ int iasecc_cie_init(sc_card_t *card)
 	return r;
 }
 
+static int cie_card_ctl(sc_card_t *card, unsigned long cmd, void *ptr)
+{
+	switch (cmd) {
+	case SC_CARDCTL_GET_SERIALNR:
+		if (!ptr || card->serialnr.len == 0)
+			return SC_ERROR_OBJECT_NOT_FOUND;
+		memcpy(ptr, &card->serialnr, sizeof(card->serialnr));
+		return SC_SUCCESS;
+	}
+	return SC_ERROR_NOT_SUPPORTED;
+}
+
 void iasecc_cie_bind_ops(struct sc_card_operations *ops)
 {
 	ops->get_response = cie_get_response;
@@ -1292,6 +1304,7 @@ void iasecc_cie_bind_ops(struct sc_card_operations *ops)
 	ops->compute_signature = cie_compute_signature;
 	ops->pin_cmd = cie_pin_cmd;
 	ops->logout = cie_logout;
+	ops->card_ctl = cie_card_ctl;
 	ops->card_reader_lock_obtained = cie_reader_lock_obtained;
 
 	/* Disable IAS/ECC operations that expect struct iasecc_private_data */
@@ -1299,7 +1312,6 @@ void iasecc_cie_bind_ops(struct sc_card_operations *ops)
 	ops->decipher = NULL;
 	ops->create_file = NULL;
 	ops->delete_file = NULL;
-	ops->card_ctl = NULL;
 	ops->read_public_key = NULL;
 }
 
