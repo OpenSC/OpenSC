@@ -666,7 +666,7 @@ iasecc_init(struct sc_card *card)
 	LOG_FUNC_CALLED(ctx);
 
 	if (card->type == SC_CARD_TYPE_IASECC_CIE) {
-		iasecc_cie_bind_ops(card->ops);
+		iasecc_cie_bind_ops(card);
 		return iasecc_cie_init(card);
 	}
 

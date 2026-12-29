@@ -1294,32 +1294,28 @@ static int cie_card_ctl(sc_card_t *card, unsigned long cmd, void *ptr)
 	return SC_ERROR_NOT_SUPPORTED;
 }
 
-void iasecc_cie_bind_ops(struct sc_card_operations *ops)
+void iasecc_cie_bind_ops(sc_card_t *card)
 {
-	ops->get_response = cie_get_response;
-	ops->finish = cie_finish;
-	ops->select_file = cie_select_file;
-	ops->read_binary = cie_read_binary;
-	ops->set_security_env = cie_set_security_env;
-	ops->compute_signature = cie_compute_signature;
-	ops->pin_cmd = cie_pin_cmd;
-	ops->logout = cie_logout;
-	ops->card_ctl = cie_card_ctl;
-	ops->card_reader_lock_obtained = cie_reader_lock_obtained;
+	*card->ops = *sc_get_iso7816_driver()->ops;
 
-	/* Disable IAS/ECC and write operations not supported by CIE 3.0 */
-	ops->write_binary = NULL;
-	ops->update_binary = NULL;
-	ops->erase_binary = NULL;
-	ops->write_record = NULL;
-	ops->append_record = NULL;
-	ops->update_record = NULL;
-	ops->get_challenge = NULL;
-	ops->decipher = NULL;
-	ops->create_file = NULL;
-	ops->delete_file = NULL;
-	ops->process_fci = NULL;
-	ops->read_public_key = NULL;
+	card->ops->get_response = cie_get_response;
+	card->ops->finish = cie_finish;
+	card->ops->select_file = cie_select_file;
+	card->ops->read_binary = cie_read_binary;
+	card->ops->set_security_env = cie_set_security_env;
+	card->ops->compute_signature = cie_compute_signature;
+	card->ops->pin_cmd = cie_pin_cmd;
+	card->ops->logout = cie_logout;
+	card->ops->card_ctl = cie_card_ctl;
+	card->ops->card_reader_lock_obtained = cie_reader_lock_obtained;
+
+	/* Disable write and record operations not supported by CIE 3.0 */
+	card->ops->write_binary = NULL;
+	card->ops->update_binary = NULL;
+	card->ops->erase_binary = NULL;
+	card->ops->write_record = NULL;
+	card->ops->append_record = NULL;
+	card->ops->update_record = NULL;
 }
 
 #else
@@ -1336,9 +1332,9 @@ int iasecc_cie_init(sc_card_t *card)
 	return SC_ERROR_NOT_SUPPORTED;
 }
 
-void iasecc_cie_bind_ops(struct sc_card_operations *ops)
+void iasecc_cie_bind_ops(sc_card_t *card)
 {
-	(void)ops;
+	(void)card;
 }
 
 #endif /* ENABLE_OPENSSL && ENABLE_SM */

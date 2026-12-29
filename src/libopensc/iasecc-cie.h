@@ -34,6 +34,6 @@
 
 int iasecc_cie_match_card(sc_card_t *card);
 int iasecc_cie_init(sc_card_t *card);
-void iasecc_cie_bind_ops(struct sc_card_operations *ops);
+void iasecc_cie_bind_ops(sc_card_t *card);
 
 #endif /* _IASECC_CIE_H */
