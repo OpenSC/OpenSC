@@ -219,10 +219,14 @@ myeid_init_card(sc_profile_t *profile,
 
 	p15card->tokeninfo->flags = SC_PKCS15_TOKEN_PRN_GENERATION | SC_PKCS15_TOKEN_EID_COMPLIANT;
 
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes128_ecb);
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes128_cbc);
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes256_ecb);
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes256_cbc);
+	if (sc_card_find_alg(p15card->card, SC_ALGORITHM_AES, 128, NULL) != NULL) {
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes128_ecb);
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes128_cbc);
+	}
+	if (sc_card_find_alg(p15card->card, SC_ALGORITHM_AES, 256, NULL) != NULL) {
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes256_ecb);
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes256_cbc);
+	}
 
 	memset(&serialnr, 0, sizeof(serialnr));
 	r = sc_card_ctl(p15card->card, SC_CARDCTL_GET_SERIALNR, &serialnr);
