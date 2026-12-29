@@ -684,7 +684,9 @@ void sc_file_dup(sc_file_t **dest, const sc_file_t *src)
 	newf->ef_structure = src->ef_structure;
 	newf->size    = src->size;
 	newf->id      = src->id;
+	newf->sid = src->sid;
 	newf->status  = src->status;
+	newf->acl_inactive = src->acl_inactive;
 	for (op = 0; op < SC_MAX_AC_OPS; op++) {
 		newf->acl[op] = NULL;
 		e = sc_file_get_acl_entry(src, op);
