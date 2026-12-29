@@ -140,6 +140,11 @@ static const struct sc_atr_table iasecc_known_atrs[] = {
 		"ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00",
 		"Italian CIE 3.0 (NXP Contactless)", SC_CARD_TYPE_IASECC_CIE, 0, NULL
 	},
+	{
+		"3b:8f:80:01:80:73:c0:21:c0:00:00:00:00:00:00:00:00:00:00:00",
+		"ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00:00",
+		"Italian CIE 3.0 (NXP Contactless)", SC_CARD_TYPE_IASECC_CIE, 0, NULL
+	},
 	{ NULL, NULL, NULL, 0, 0, NULL }
 };
 

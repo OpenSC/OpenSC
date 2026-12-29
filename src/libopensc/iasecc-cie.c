@@ -363,6 +363,7 @@ static enum cie_chip_family cie_detect_family(const sc_card_t *card, int *generi
 		enum cie_chip_family fam;
 	} patterns[] = {
 		{ (const u8 *)"\x80\x31\x80\x65\x49\x54\x4E\x58\x50", 9, 0, CIE_CHIP_NXP },
+		{ (const u8 *)"\x80\x73\xC0\x21\xC0", 5, 0, CIE_CHIP_NXP },
 		{ (const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x04\x00\x11", 11, 0, CIE_CHIP_GEMALTO },
 		{ (const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x03\x00\xEF", 11, 0, CIE_CHIP_GEMALTO },
 		{ (const u8 *)"\x80\x01\x80\x66\x47\x50\x00\xB8\x00\x94\x82\x90\x00\xC5", 14, 0, CIE_CHIP_STM },
