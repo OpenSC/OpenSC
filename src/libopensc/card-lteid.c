@@ -24,6 +24,7 @@
 #include <string.h>
 
 #include "asn1.h"
+#include "common/compat_secure_getenv.h"
 #include "common/compat_strlcat.h"
 #include "internal.h"
 #include "opensc.h"
@@ -146,7 +147,7 @@ lteid_get_can(sc_card_t *card, struct sc_establish_pace_channel_input *pace_inpu
 	drv_data->can_from_cache = 0;
 
 	// Try env variables first
-	const char *can_from_env = getenv("LTEID_CAN");
+	const char *can_from_env = sc_secure_getenv("LTEID_CAN");
 	if (can_from_env && strlen(can_from_env) == LTEID_CAN_LENGTH) {
 		got_can = 1;
 		memcpy(drv_data->can, can_from_env, LTEID_CAN_LENGTH);

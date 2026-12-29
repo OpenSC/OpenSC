@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <ctype.h>
 
+#include "common/compat_secure_getenv.h"
 #include "internal.h"
 #include "cardctl.h"
 #include "asn1.h"
@@ -1178,7 +1179,7 @@ next_pubkey:
 				if (pubkeys[i].getenvname == NULL)
 					continue;
 
-				filename = getenv(pubkeys[i].getenvname);
+				filename = sc_secure_getenv(pubkeys[i].getenvname);
 				sc_log(card->ctx, "DEE look for file %s", filename ? filename : "NULL");
 				if (filename == NULL)
 					continue;

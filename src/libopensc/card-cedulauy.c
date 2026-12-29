@@ -55,6 +55,7 @@
 #include <string.h>
 
 #include "card-cedulauy.h"
+#include "common/compat_secure_getenv.h"
 #include "internal.h"
 
 #if defined(ENABLE_SM) && defined(ENABLE_OPENPACE)
@@ -176,7 +177,7 @@ cedulauy_select_mf(struct sc_card *card)
 static int
 cedulauy_get_mrz(sc_context_t *ctx, unsigned char *mrz)
 {
-	const char *env = getenv("CEDULAUY_MRZ");
+	const char *env = sc_secure_getenv("CEDULAUY_MRZ");
 
 	if (env != NULL) {
 		if (strlen(env) == CEDULAUY_MRZ_LEN) {

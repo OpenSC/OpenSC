@@ -32,6 +32,7 @@
 #include <openssl/sha.h>
 #include "internal.h"
 #include "sm/sm-eac.h"
+#include "common/compat_secure_getenv.h"
 #include "common/compat_strlcpy.h"
 #include "card-eoi.h"
 
@@ -290,7 +291,7 @@ static int eoi_init(sc_card_t* card) {
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Add EC alg failed");
 	}
 
-	can = getenv("EOI_CAN");
+	can = sc_secure_getenv("EOI_CAN");
 	if (can)
 		strlcpy(privdata->can, can, sizeof(privdata->can));
 	for (i = 0; card->ctx->conf_blocks[i]; i++) {

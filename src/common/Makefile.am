@@ -9,7 +9,8 @@ dist_noinst_DATA = \
 	compat_getopt_main.c \
 	README.compat_strlcpy compat_strlcpy.3
 noinst_HEADERS = compat_strlcat.h compat_strlcpy.h compat_strnlen.h compat_getpass.h \
-	compat_getopt.h simclist.h libpkcs11.h libscdl.h compat_overflow.h constant-time.h
+	compat_getopt.h simclist.h libpkcs11.h libscdl.h compat_overflow.h constant-time.h \
+	compat_secure_getenv.h
 
 AM_CPPFLAGS = -I$(top_srcdir)/src
 
@@ -23,6 +24,7 @@ libcompat_la_SOURCES = \
 	compat_report_rangecheckfailure.c \
 	compat___iob_func.c \
 	compat_overflow.c \
+	compat_secure_getenv.c \
 	simclist.c
 
 compat_getopt_main_LDADD = libcompat.la
@@ -43,6 +45,7 @@ TIDY_FILES = \
 	compat_report_rangecheckfailure.c \
 	compat___iob_func.c \
 	compat_overflow.h compat_overflow.c \
+	compat_secure_getenv.h compat_secure_getenv.c \
 	simclist.c simclist.h \
 	libpkcs11.c libscdl.c \
 	constant-time.h

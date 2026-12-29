@@ -28,6 +28,7 @@
 #include "libopensc/sm.h"
 #include "libopensc/asn1.h"
 #include "sm/sm-eac.h"
+#include "common/compat_secure_getenv.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -74,7 +75,7 @@ edo_get_can(sc_card_t *card, struct sc_establish_pace_channel_input *pace_input)
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 	const char* can;
 
-	can = getenv("EDO_CAN");
+	can = sc_secure_getenv("EDO_CAN");
 
 	if (!can || can[0] != '\0') {
 		for (size_t i = 0; card->ctx->conf_blocks[i]; ++i) {

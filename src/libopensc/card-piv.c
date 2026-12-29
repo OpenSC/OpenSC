@@ -49,6 +49,7 @@
 #endif
 #endif
 
+#include "common/compat_secure_getenv.h"
 #include "common/compat_strlcat.h"
 #include "common/compat_strlcpy.h"
 #include "internal.h"
@@ -1704,7 +1705,7 @@ piv_load_options(sc_card_t *card)
 	int piv_use_sm_found = 0;
 
 	/* pairing code is 8 decimal digits and is card specific */
-	if ((option = getenv("PIV_PAIRING_CODE")) != NULL) {
+	if ((option = sc_secure_getenv("PIV_PAIRING_CODE")) != NULL) {
 		sc_log(card->ctx, "getenv(\"PIV_PAIRING_CODE\") found");
 		if (piv_parse_pairing_code(card, option) == SC_SUCCESS) {
 			memcpy(priv->pairing_code, option, PIV_PAIRING_CODE_LEN);
@@ -1712,7 +1713,7 @@ piv_load_options(sc_card_t *card)
 		}
 	}
 
-	if ((option = getenv("PIV_USE_SM")) != NULL) {
+	if ((option = sc_secure_getenv("PIV_USE_SM")) != NULL) {
 		sc_log(card->ctx, "getenv(\"PIV_USE_SM\")=\"%s\"", option);
 		if (!strcmp(option, "never")) {
 			priv->sm_flags |= PIV_SM_FLAGS_NEVER;
@@ -3746,7 +3747,7 @@ piv_get_key(sc_card_t *card, unsigned int alg_id, u8 **key, size_t *len)
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	keyfilename = (char *)getenv("PIV_EXT_AUTH_KEY");
+	keyfilename = (char *)sc_secure_getenv("PIV_EXT_AUTH_KEY");
 
 	if (keyfilename == NULL) {
 		sc_log(card->ctx,
