@@ -3200,17 +3200,12 @@ select_object_path(struct sc_pkcs15_card *p15card, struct sc_profile *profile,
 			r = get_object_path_from_object(objs[ii], &obj_path);
 			LOG_TEST_RET(ctx, r, "Failed to get object path from pkcs15 object");
 
-			if (obj_path.len != file->path.len)
-				break;
-
-			if (!memcmp(obj_path.value, file->path.value, obj_path.len))
+			if (obj_path.len == file->path.len &&
+					!memcmp(obj_path.value, file->path.value, obj_path.len))
 				break;
 		}
 
 		if (ii==nn_objs)
-			break;
-
-		if (obj_path.len != file->path.len)
 			break;
 
 		sc_file_free(file);
