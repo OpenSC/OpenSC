@@ -97,7 +97,7 @@ cosm_write_tokeninfo (struct sc_pkcs15_card *p15card, struct sc_profile *profile
 
 	sz = strlen(buffer);
 	if (sz < file->size - 4)
-		memset(buffer + sz, ' ', file->size - sz);
+		memset(buffer + sz, ' ', file->size - 4 - sz);
 
 	sc_log(ctx,  "cosm_write_tokeninfo() token label '%s'; oberthur flags 0x%X", buffer, flags);
 
