@@ -1307,11 +1307,18 @@ void iasecc_cie_bind_ops(struct sc_card_operations *ops)
 	ops->card_ctl = cie_card_ctl;
 	ops->card_reader_lock_obtained = cie_reader_lock_obtained;
 
-	/* Disable IAS/ECC operations that expect struct iasecc_private_data */
+	/* Disable IAS/ECC and write operations not supported by CIE 3.0 */
+	ops->write_binary = NULL;
+	ops->update_binary = NULL;
 	ops->erase_binary = NULL;
+	ops->write_record = NULL;
+	ops->append_record = NULL;
+	ops->update_record = NULL;
+	ops->get_challenge = NULL;
 	ops->decipher = NULL;
 	ops->create_file = NULL;
 	ops->delete_file = NULL;
+	ops->process_fci = NULL;
 	ops->read_public_key = NULL;
 }
 
