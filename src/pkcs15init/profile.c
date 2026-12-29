@@ -1842,7 +1842,7 @@ do_pin_flags(struct state *cur, int argc, char **argv)
 
 	cur->pin->pin.attrs.pin.flags = 0;
 	for (i = 0; i < argc; i++) {
-		if ((r = map_str2int(cur, argv[i], &flags, pinFlagNames)) < 0)
+		if ((r = map_str2int(cur, argv[i], &flags, pinFlagNames)) != 0)
 			return r;
 		cur->pin->pin.attrs.pin.flags |= flags;
 	}
