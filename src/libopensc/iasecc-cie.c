@@ -1293,6 +1293,14 @@ void iasecc_cie_bind_ops(struct sc_card_operations *ops)
 	ops->pin_cmd = cie_pin_cmd;
 	ops->logout = cie_logout;
 	ops->card_reader_lock_obtained = cie_reader_lock_obtained;
+
+	/* Disable IAS/ECC operations that expect struct iasecc_private_data */
+	ops->erase_binary = NULL;
+	ops->decipher = NULL;
+	ops->create_file = NULL;
+	ops->delete_file = NULL;
+	ops->card_ctl = NULL;
+	ops->read_public_key = NULL;
 }
 
 #else
