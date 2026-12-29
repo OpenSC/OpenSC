@@ -4389,6 +4389,8 @@ sc_pkcs15init_fixup_acls(struct sc_pkcs15_card *p15card, struct sc_file *file,
 		acl = sc_file_get_acl_entry(file, op);
 		for (num = 0; num < SC_MAX_OP_ACS && acl; num++, acl = acl->next)
 			acls[num] = *acl;
+		if (acl)
+			LOG_TEST_RET(ctx, SC_ERROR_INVALID_ARGUMENTS, "Too many ACL entries");
 
 		sc_file_clear_acl_entries(file, op);
 		for (ii = 0; ii < num; ii++) {
