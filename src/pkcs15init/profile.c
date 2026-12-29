@@ -1325,6 +1325,9 @@ do_file_path(struct state *cur, int argc, char **argv)
 {
 	struct sc_file	*file = NULL;
 	struct sc_path	*path = NULL;
+	const char *hex = argv[0];
+	u8 value[SC_MAX_PATH_SIZE];
+	size_t len = sizeof(value);
 
 	if (!cur->file) {
 		parse_error(cur, "Invalid state\n");
@@ -1335,6 +1338,12 @@ do_file_path(struct state *cur, int argc, char **argv)
 
 	/* sc_format_path doesn't return an error indication
 	 * when it's unable to parse the path */
+	if (*hex == 'i' || *hex == 'I')
+		hex++;
+	if (sc_hex_to_bin(hex, value, &len) < 0) {
+		parse_error(cur, "Invalid path \"%s\"\n", argv[0]);
+		return 1;
+	}
 	sc_format_path(argv[0], path);
 	if (!path->len || (path->len & 1)) {
 		parse_error(cur, "Invalid path length\n");
