@@ -295,7 +295,9 @@ myeid_select_pin_reference(sc_profile_t *profile, sc_pkcs15_card_t *p15card,
 
 	}
 
-	if (auth_info->attrs.pin.reference <= 0 || auth_info->attrs.pin.reference > MYEID_MAX_PINS)
+	if (auth_info->attrs.pin.reference > MYEID_MAX_PINS)
+		LOG_FUNC_RETURN(p15card->card->ctx, SC_ERROR_TOO_MANY_OBJECTS);
+	if (auth_info->attrs.pin.reference <= 0)
 		auth_info->attrs.pin.reference = 1;
 
 	LOG_FUNC_RETURN(p15card->card->ctx, SC_SUCCESS);
