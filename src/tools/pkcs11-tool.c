@@ -9449,7 +9449,9 @@ static int test_signature(CK_SESSION_HANDLE sess)
 			printf(" -- can't be used for signature, skipping: can't obtain modulus\n");
 			continue;
 		}
-		/* the test block is 00 01 FF .. FF 00 followed by the DigestInfo */
+		/* the test block built below is 00 01 FF .. FF 00 || DigestInfo:
+		 * the modulus has to hold the three bytes 00, 01 and 00 and the
+		 * DigestInfo (dataLens[1]), and it has to fit into data */
 		if (modLenBytes < dataLens[1] + 3 || modLenBytes > sizeof(data)) {
 			printf(" -- can't be used for signature, skipping: unsupported modulus length\n");
 			continue;
@@ -9647,7 +9649,9 @@ static int test_signature(CK_SESSION_HANDLE sess)
 			printf(" -- can't be used to sign/verify, skipping: can't obtain modulus\n");
 			continue;
 		}
-		/* the test block is 00 01 FF .. FF 00 followed by the DigestInfo */
+		/* the test block built below is 00 01 FF .. FF 00 || DigestInfo:
+		 * the modulus has to hold the three bytes 00, 01 and 00 and the
+		 * DigestInfo (dataLens[1]), and it has to fit into data */
 		if (modLenBytes < dataLens[1] + 3 || modLenBytes > sizeof(data)) {
 			printf(" -- can't be used to sign/verify, skipping: unsupported modulus length\n");
 			continue;
