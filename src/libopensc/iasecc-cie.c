@@ -1282,6 +1282,9 @@ static int cie_finish(sc_card_t *card)
 
 int iasecc_cie_init(sc_card_t *card)
 {
+	static const char * const family_names[] = {
+		"unknown", "Gemalto", "NXP", "STMicroelectronics", "ITJ4"
+	};
 	struct cie_priv *priv = calloc(1, sizeof(*priv));
 	unsigned long flags;
 	int r;
@@ -1295,6 +1298,8 @@ int iasecc_cie_init(sc_card_t *card)
 		cie_finish(card);
 		return SC_ERROR_INVALID_CARD;
 	}
+
+	sc_log(card->ctx, "CIE 3.0 chip family: %s", family_names[priv->family]);
 
 	card->name = "Italian CIE 3.0";
 	card->max_recv_size = 256;
