@@ -705,10 +705,12 @@ sc_profile_instantiate_template(sc_profile_t *profile,
 	tmpl = info->data;
 	idx = id->value[id->len-1];
 	for (fi = profile->ef_list; fi; fi = fi->next) {
-		if (fi->base_template == tmpl
-		 && fi->inst_index == idx
-		 && sc_compare_path(&fi->inst_path, base_path)
-		 && !strcmp(fi->ident, file_name)) {
+		if (fi->base_template == tmpl &&
+				fi->inst_index == idx &&
+				sc_compare_path(&fi->inst_path, base_path) &&
+				fi->inst_path.aid.len == base_path->aid.len &&
+				!memcmp(fi->inst_path.aid.value, base_path->aid.value, base_path->aid.len) &&
+				!strcmp(fi->ident, file_name)) {
 			sc_file_dup(ret, fi->file);
 			if (*ret == NULL)
 				return SC_ERROR_OUT_OF_MEMORY;
