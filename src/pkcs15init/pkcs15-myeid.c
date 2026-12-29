@@ -331,7 +331,7 @@ myeid_create_pin(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 
 	if (auth_info->auth_type != SC_PKCS15_PIN_AUTH_TYPE_PIN)
 		return SC_ERROR_OBJECT_NOT_VALID;
-	if (auth_info->attrs.pin.reference >= MYEID_MAX_PINS)
+	if (auth_info->attrs.pin.reference > MYEID_MAX_PINS)
 		return SC_ERROR_INVALID_ARGUMENTS;
 	if (pin == NULL || puk == NULL || pin_len < 4 || pin_len > 8 || puk_len < 4 || puk_len > 8)
 		return SC_ERROR_INVALID_PIN_LENGTH;
@@ -674,7 +674,7 @@ myeid_create_key(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 
 		pin_reference = pkcs15_auth_info->attrs.pin.reference;
 
-		if (pin_reference >= 1 && pin_reference < MYEID_MAX_PINS) {
+		if (pin_reference >= 1 && pin_reference <= MYEID_MAX_PINS) {
 			sec_attrs[0] = (pin_reference << 4 | (pin_reference & 0x0F));
 			sec_attrs[1] = (pin_reference << 4 | (pin_reference & 0x0F));
 			sc_file_set_sec_attr(file, sec_attrs, sizeof(sec_attrs));
