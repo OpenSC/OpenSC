@@ -2516,8 +2516,10 @@ __expr_get(struct num_exp_ctx *ctx, int eof_okay)
 	do {
 		if (s == NULL || *s == '\0') {
 			if (ctx->argc == 0) {
-				if (eof_okay)
+				if (eof_okay) {
+					ctx->str = s;
 					return NULL;
+				}
 				expr_fail(ctx);
 			}
 			ctx->str = s = *(ctx->argv++);
