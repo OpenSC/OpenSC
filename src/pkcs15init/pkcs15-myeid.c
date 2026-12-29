@@ -64,6 +64,20 @@ myeid_delete_object(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 }
 
 /*
+ * PIN references are encoded in one nibble, where 0 means 'NONE'.
+ */
+static int
+myeid_check_acl_pin_reference(struct sc_context *ctx, const struct sc_file *file, unsigned int op)
+{
+	const struct sc_acl_entry *entry = sc_file_get_acl_entry(file, op);
+
+	if (entry && entry->method == SC_AC_CHV && (entry->key_ref < 1 || entry->key_ref > MYEID_MAX_PINS))
+		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "Invalid PIN reference in ACL");
+
+	return SC_SUCCESS;
+}
+
+/*
  * Get 'Initialize Applet' data
  * using the ACLs defined in card profile.
  */
@@ -89,6 +103,10 @@ myeid_get_init_applet_data(struct sc_profile *profile, struct sc_pkcs15_card *p1
 		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "Cannot duplicate MF file");
 
 	r = sc_pkcs15init_fixup_file(profile, p15card, tmp_file);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_CREATE);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_DELETE);
 	if (r < 0)
 		sc_file_free(tmp_file);
 	LOG_TEST_RET(ctx, r, "MF fixup failed");
@@ -120,6 +138,10 @@ myeid_get_init_applet_data(struct sc_profile *profile, struct sc_pkcs15_card *p1
 	if (tmp_file == NULL)
 		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "Cannot duplicate Application DF file");
 	r = sc_pkcs15init_fixup_file(profile, p15card, tmp_file);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_CREATE);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_DELETE);
 	if (r < 0)
 		sc_file_free(tmp_file);
 	LOG_TEST_RET(ctx, r, "Application DF fixup failed");
