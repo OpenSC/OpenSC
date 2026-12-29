@@ -2493,6 +2493,12 @@ sc_pkcs15init_store_data(struct sc_pkcs15_card *p15card, struct sc_profile *prof
 	r = sc_profile_get_file_by_path(profile, path, &file);
 	LOG_TEST_RET(ctx, r, "Failed to get file by path");
 
+	/* without a template for the object, the path is the one of the application DF */
+	if (file->type == SC_FILE_TYPE_DF) {
+		sc_file_free(file);
+		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "Profile doesn't define a file for the object");
+	}
+
 	if (file->path.count == 0) {
 		file->path.index = 0;
 		file->path.count = -1;
