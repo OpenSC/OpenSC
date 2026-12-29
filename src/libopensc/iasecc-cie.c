@@ -354,7 +354,7 @@ static int cie_get_response(sc_card_t *card, size_t *count, u8 *buf)
 	return sc_check_sw(card, apdu.sw1, apdu.sw2);
 }
 
-static enum cie_chip_family cie_detect_family(const sc_card_t *card)
+static enum cie_chip_family cie_detect_family(const sc_card_t *card, int *generic_atr)
 {
 	static const struct {
 		const u8 *pat;
@@ -372,25 +372,37 @@ static enum cie_chip_family cie_detect_family(const sc_card_t *card)
 	};
 	size_t i, j;
 
+	if (generic_atr)
+		*generic_atr = 0;
+
 	for (i = 0; i < sizeof(patterns) / sizeof(patterns[0]); i++) {
 		size_t plen = patterns[i].len;
 		if (card->atr.len < plen || (patterns[i].exact && card->atr.len != plen))
 			continue;
 		for (j = 0; j + plen <= card->atr.len; j++) {
-			if (memcmp(card->atr.value + j, patterns[i].pat, plen) == 0)
+			if (memcmp(card->atr.value + j, patterns[i].pat, plen) == 0) {
+				if (generic_atr)
+					*generic_atr = patterns[i].exact;
 				return patterns[i].fam;
+			}
 		}
 	}
 	return CIE_CHIP_UNKNOWN;
 }
 
-static int cie_select_df(sc_card_t *card, enum cie_chip_family family)
+static int cie_select_df(sc_card_t *card, enum cie_chip_family family, int strict_aid)
 {
 	sc_apdu_t apdu;
 	int ias_first = (family == CIE_CHIP_GEMALTO || family == CIE_CHIP_STM);
 	int r;
 
-	if (ias_first) {
+	if (strict_aid) {
+		sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
+				  cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
+		r = sc_transmit_apdu(card, &apdu);
+		if (r != SC_SUCCESS || apdu.sw1 != 0x90)
+			return SC_ERROR_WRONG_CARD;
+	} else if (ias_first) {
 		sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
 				  cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
 		r = sc_transmit_apdu(card, &apdu);
@@ -419,14 +431,15 @@ static int cie_select_df(sc_card_t *card, enum cie_chip_family family)
 
 int iasecc_cie_match_card(sc_card_t *card)
 {
-	enum cie_chip_family family = cie_detect_family(card);
+	int generic_atr = 0;
+	enum cie_chip_family family = cie_detect_family(card, &generic_atr);
 	sc_apdu_t apdu;
 	u8 nis[16];
 
 	if (family == CIE_CHIP_UNKNOWN)
 		return 0;
 
-	if (cie_select_df(card, family) != SC_SUCCESS)
+	if (cie_select_df(card, family, generic_atr) != SC_SUCCESS)
 		return 0;
 
 	/* Verify EF.ID_Servizi (1001, SFI 01) readable in plain to avoid false positives */
@@ -990,7 +1003,7 @@ static int cie_handshake(sc_card_t *card)
 
 	cie_session_stop(card);
 
-	r = cie_select_df(card, priv->family);
+	r = cie_select_df(card, priv->family, 0);
 	LOG_TEST_RET(card->ctx, r, "Failed to select CIE DF_CIE");
 
 	r = cie_read_dapp_keys(card, priv);
@@ -1277,7 +1290,7 @@ int iasecc_cie_init(sc_card_t *card)
 		return SC_ERROR_OUT_OF_MEMORY;
 
 	card->drv_data = priv;
-	priv->family = cie_detect_family(card);
+	priv->family = cie_detect_family(card, NULL);
 	if (priv->family == CIE_CHIP_UNKNOWN) {
 		cie_finish(card);
 		return SC_ERROR_INVALID_CARD;
