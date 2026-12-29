@@ -488,6 +488,9 @@ void clearScreen()
 		fprintf(stderr, "Clearing the screen failed\n");
 	}
 #else
+	if (!isatty(fileno(stdout))) {
+		return;
+	}
 	/* do not run a program found through PATH */
 	fputs(ANSI_ERASE_SCREEN ANSI_ERASE_SCROLLBACK ANSI_CURSOR_HOME, stdout);
 	fflush(stdout);
