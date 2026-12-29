@@ -1564,6 +1564,8 @@ do_exclusive_aid(struct state *cur, int argc, char **argv)
 		}
 		memcpy(file->name, name, len);
 		file->namelen = len;
+		memcpy(file->path.aid.value, name, len);
+		file->path.aid.len = len;
 	}
 	else {
 		file->namelen = sizeof(file->name);
