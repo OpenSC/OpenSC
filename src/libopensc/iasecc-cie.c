@@ -93,8 +93,12 @@ static const u8 cie_df_aid[] = {
 };
 
 /*
- * Public interoperability DAPP / Terminal keys published in the official
- * Italian Ministry of Interior specification ("CIE 3.0 - Specifiche Chip").
+ * Publicly documented terminal key pair (PuK.CV / PrK.CV) used for External
+ * Authentication when establishing Secure Messaging with the CIE 3.0 chip.
+ * - Protocol specification (section "External Authentication", p. 17):
+ *   https://www.cartaidentita.interno.gov.it/downloads/2021/03/cie_3.0_-_specifiche_chip.pdf
+ * - Key values published in the official Italian CIE middleware (BSD-3-Clause):
+ *   https://github.com/italia/cie-middleware
  */
 static const u8 cie_extauth_privexp[256] = {
 	0x18, 0x6B, 0x31, 0x48, 0x8C, 0x25, 0xDC, 0xF8, 0x5D, 0x95, 0x3D, 0x36, 0x30, 0xC0, 0xD0, 0x73,
