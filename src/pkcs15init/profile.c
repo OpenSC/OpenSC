@@ -421,6 +421,8 @@ sc_profile_finish(struct sc_profile *profile, const struct sc_app_info *app_info
 	profile->df_info = sc_profile_find_file(profile, NULL, "PKCS15-AppDF");
 	if (!profile->df_info)
 		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "Profile doesn't define a PKCS15-AppDF");
+	if (profile->df_info->file->type != SC_FILE_TYPE_DF)
+		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "PKCS15-AppDF is not a DF");
 
 	profile->p15_spec->file_app = profile->df_info->file;
 	profile->df_info->dont_free = 1;
