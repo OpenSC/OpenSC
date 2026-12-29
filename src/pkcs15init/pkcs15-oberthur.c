@@ -868,6 +868,11 @@ cosm_emu_update_tokeninfo(struct sc_profile *profile, struct sc_pkcs15_card *p15
 	if (sc_profile_get_file(profile, COSM_TITLE"-token-info", &file))
 		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "cannot find "COSM_TITLE"-token-info");
 
+	if (file->size < 16) {
+		sc_file_free(file);
+		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "Insufficient size of the " COSM_TITLE "-token-info file");
+	}
+
 	buf = calloc(1, file->size);
 	if (!buf) {
 		sc_file_free(file);
