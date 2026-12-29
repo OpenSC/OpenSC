@@ -4762,7 +4762,11 @@ sc_pkcs15init_write_info(struct sc_pkcs15_card *p15card,
 	file->path.type = SC_PATH_TYPE_PATH;
 	memcpy(file->path.value, df->path.value, df->path.len);
 	file->path.len = df->path.len;
-	sc_append_file_id(&file->path, OPENSC_INFO_FILEID);
+	r = sc_append_file_id(&file->path, OPENSC_INFO_FILEID);
+	if (r < 0) {
+		sc_file_free(file);
+		return r;
+	}
 	file->type = SC_FILE_TYPE_WORKING_EF;
 	file->ef_structure = SC_FILE_EF_TRANSPARENT;
 	file->id = OPENSC_INFO_FILEID;
