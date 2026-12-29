@@ -793,10 +793,17 @@ sc_profile_instantiate_file(sc_profile_t *profile, struct file_info *ft,
 	fi->file->path = parent->file->path;
 	fi->file->id += skew;
 
-	if (fi->file->type == SC_FILE_TYPE_INTERNAL_EF
-			|| fi->file->type == SC_FILE_TYPE_WORKING_EF
-			|| (fi->file->type == SC_FILE_TYPE_DF && fi->file->id))
-		sc_append_file_id(&fi->file->path, fi->file->id);
+	if (fi->file->type == SC_FILE_TYPE_INTERNAL_EF ||
+			fi->file->type == SC_FILE_TYPE_WORKING_EF ||
+			(fi->file->type == SC_FILE_TYPE_DF && fi->file->id)) {
+		if (sc_append_file_id(&fi->file->path, fi->file->id) != SC_SUCCESS) {
+			sc_log(ctx, "Path of %s is too long", ft->ident);
+			sc_file_free(fi->file);
+			free(fi->ident);
+			free(fi);
+			return NULL;
+		}
+	}
 
 	append_file(profile, fi);
 
