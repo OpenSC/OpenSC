@@ -1882,7 +1882,8 @@ static int myeid_get_info(struct sc_card *card, u8 *rbuf, size_t buflen)
 	card->version.fw_minor = rbuf[7];
 	/* add version to name */
 	snprintf(card_name_buf, sizeof(card_name_buf),
-			"%s %d.%d.%d", card->name, rbuf[5], rbuf[6], rbuf[7]);
+			"%s %d.%d.%d", card->type == SC_CARD_TYPE_MYEID_OSEID ? oseid_card_name : myeid_card_name,
+			rbuf[5], rbuf[6], rbuf[7]);
 	card->name = card_name_buf;
 
 	LOG_FUNC_RETURN(card->ctx, r);
