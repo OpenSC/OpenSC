@@ -615,6 +615,8 @@ static size_t starcos_ipf_get_lastpos(u8 *ipf, size_t ipf_len)
 		return 1;
 	while (num_keys--) {
 		size_t offset = p - ipf;	/* note: p > ipf */
+		if (offset + 12 > ipf_len)
+			return 0;
 		/* get offset to the next key header */
 		tmp = 12 + (p[1] << 8) + p[2];
 		if (tmp + offset > ipf_len)
