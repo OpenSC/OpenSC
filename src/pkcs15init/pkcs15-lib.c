@@ -2364,6 +2364,7 @@ sc_pkcs15init_store_data_object(struct sc_pkcs15_card *p15card,
 		return SC_ERROR_OUT_OF_MEMORY;
 
 	data_object_info = (struct sc_pkcs15_data_info *) object->data;
+	data_object_info->id = args->id;
 	if (args->app_label != NULL)
 		strlcpy(data_object_info->app_label, args->app_label, sizeof(data_object_info->app_label));
 	else if (label != NULL)
