@@ -651,8 +651,10 @@ static int cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 	} while (!BN_is_odd(x));
 
 	BN_set_flags(x, BN_FLG_CONSTTIME);
-	BN_mod_exp(y, g, x, p, bn_ctx);
-	BN_bn2binpad(y, priv->dh_y_ifd, 256);
+	if (BN_mod_exp(y, g, x, p, bn_ctx) != 1 ||
+	    BN_bn2binpad(y, priv->dh_y_ifd, 256) < 0) {
+		goto done;
+	}
 
 	mse_data[0] = 0x80; mse_data[1] = 0x01; mse_data[2] = 0x9B;
 	mse_data[3] = 0x83; mse_data[4] = 0x01; mse_data[5] = 0x81;
@@ -689,13 +691,16 @@ static int cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 		r = SC_ERROR_INVALID_DATA;
 		goto done;
 	}
-	BN_mod_exp(zz, bn_icc, x, p, bn_ctx);
+	if (BN_mod_exp(zz, bn_icc, x, p, bn_ctx) != 1) {
+		goto done;
+	}
 	if (BN_is_zero(zz) || BN_is_one(zz)) {
 		r = SC_ERROR_INVALID_DATA;
 		goto done;
 	}
-	BN_bn2binpad(zz, zz_buf, 256);
-
+	if (BN_bn2binpad(zz, zz_buf, 256) < 0) {
+		goto done;
+	}
 	sm_priv = calloc(1, sizeof(*sm_priv));
 	sctx = iso_sm_ctx_create();
 	if (!sm_priv || !sctx) {
@@ -707,12 +712,20 @@ static int cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 
 	memcpy(kdf_in, zz_buf, 256);
 	kdf_in[256] = 0x00; kdf_in[257] = 0x00; kdf_in[258] = 0x00; kdf_in[259] = 0x01;
-	SHA256(kdf_in, 260, digest);
+	if (EVP_Digest(kdf_in, 260, digest, NULL, EVP_sha256(), NULL) != 1) {
+		free(sm_priv);
+		iso_sm_ctx_clear_free(sctx);
+		goto done;
+	}
 	memcpy(sm_priv->k_enc, digest, 16);
 	memcpy(sm_priv->k_enc + 16, sm_priv->k_enc, 8);
 
 	kdf_in[259] = 0x02;
-	SHA256(kdf_in, 260, digest);
+	if (EVP_Digest(kdf_in, 260, digest, NULL, EVP_sha256(), NULL) != 1) {
+		free(sm_priv);
+		iso_sm_ctx_clear_free(sctx);
+		goto done;
+	}
 	memcpy(sm_priv->k_mac, digest, 16);
 
 	sm_priv->ssc[7] = 1;
@@ -759,16 +772,20 @@ static int cie_rsa_raw(const u8 *mod, size_t mod_len, const u8 *exp, size_t exp_
 	BIGNUM *m = BN_bin2bn(in, (int)in_len, NULL);
 	BIGNUM *res = BN_new();
 	int r = SC_ERROR_INTERNAL;
-
-	if (ctx && n && e && m && res && BN_mod_exp(res, m, e, n, ctx) == 1) {
-		BN_bn2binpad(res, out, (int)out_len);
+	if (ctx && n && e && m && res &&
+	    BN_mod_exp(res, m, e, n, ctx) == 1 &&
+	    BN_bn2binpad(res, out, (int)out_len) >= 0) {
 		/* ISO/IEC 9796-2 allows returning n - s instead of s */
 		if (allow_complement && (out[0] != 0x6A || out[out_len - 1] != 0xBC)) {
-			if (BN_sub(res, n, res) == 1 && !BN_is_negative(res))
-				BN_bn2binpad(res, out, (int)out_len);
+			if (BN_sub(res, n, res) != 1 || BN_is_negative(res) ||
+			    BN_bn2binpad(res, out, (int)out_len) < 0) {
+				goto out_free;
+			}
 		}
 		r = SC_SUCCESS;
 	}
+
+out_free:
 	BN_clear_free(n);
 	BN_clear_free(e);
 	BN_clear_free(m);
@@ -802,7 +819,8 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 	memcpy(end_cert + end_len, cie_ts_module, 256); end_len += 256;
 	memcpy(end_cert + end_len, cie_ts_pubexp, 4); end_len += 4;
 
-	SHA256(end_cert, end_len, digest);
+	if (EVP_Digest(end_cert, end_len, digest, NULL, EVP_sha256(), NULL) != 1)
+		goto out;
 	to_sign[0] = 0x6A;
 	memcpy(to_sign + 1, end_cert, 222);
 	memcpy(to_sign + 223, digest, 32);
@@ -868,16 +886,17 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 		r = SC_ERROR_OUT_OF_MEMORY;
 		goto out;
 	}
-	EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL);
-	EVP_DigestUpdate(mdctx, prnd, sizeof(prnd));
-	EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256);
-	EVP_DigestUpdate(mdctx, sn_ifd, 8);
-	EVP_DigestUpdate(mdctx, rnd_icc, 8);
-	EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256);
-	EVP_DigestUpdate(mdctx, priv->dh_g, 256);
-	EVP_DigestUpdate(mdctx, priv->dh_p, 256);
-	EVP_DigestUpdate(mdctx, priv->dh_q, 32);
-	EVP_DigestFinal_ex(mdctx, digest, NULL);
+	if (EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL) != 1 ||
+	    EVP_DigestUpdate(mdctx, prnd, sizeof(prnd)) != 1 ||
+	    EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256) != 1 ||
+	    EVP_DigestUpdate(mdctx, sn_ifd, 8) != 1 ||
+	    EVP_DigestUpdate(mdctx, rnd_icc, 8) != 1 ||
+	    EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256) != 1 ||
+	    EVP_DigestUpdate(mdctx, priv->dh_g, 256) != 1 ||
+	    EVP_DigestUpdate(mdctx, priv->dh_p, 256) != 1 ||
+	    EVP_DigestUpdate(mdctx, priv->dh_q, 32) != 1 ||
+	    EVP_DigestFinal_ex(mdctx, digest, NULL) != 1)
+		goto out;
 
 	to_sign[0] = 0x6A;
 	memcpy(to_sign + 1, prnd, 222);
@@ -916,16 +935,17 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 		    int_plain[0] != 0x6A || int_plain[255] != 0xBC)
 			goto out;
 
-		EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL);
-		EVP_DigestUpdate(mdctx, int_plain + 1, 222);
-		EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256);
-		EVP_DigestUpdate(mdctx, int_resp, 8);
-		EVP_DigestUpdate(mdctx, rnd_ifd, 8);
-		EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256);
-		EVP_DigestUpdate(mdctx, priv->dh_g, 256);
-		EVP_DigestUpdate(mdctx, priv->dh_p, 256);
-		EVP_DigestUpdate(mdctx, priv->dh_q, 32);
-		EVP_DigestFinal_ex(mdctx, calc_hash, NULL);
+		if (EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL) != 1 ||
+		    EVP_DigestUpdate(mdctx, int_plain + 1, 222) != 1 ||
+		    EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256) != 1 ||
+		    EVP_DigestUpdate(mdctx, int_resp, 8) != 1 ||
+		    EVP_DigestUpdate(mdctx, rnd_ifd, 8) != 1 ||
+		    EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256) != 1 ||
+		    EVP_DigestUpdate(mdctx, priv->dh_g, 256) != 1 ||
+		    EVP_DigestUpdate(mdctx, priv->dh_p, 256) != 1 ||
+		    EVP_DigestUpdate(mdctx, priv->dh_q, 32) != 1 ||
+		    EVP_DigestFinal_ex(mdctx, calc_hash, NULL) != 1)
+			goto out;
 
 		if (CRYPTO_memcmp(calc_hash, int_plain + 223, 32) != 0)
 			goto out;
