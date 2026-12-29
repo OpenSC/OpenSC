@@ -792,6 +792,7 @@ myeid_store_key(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 			args.key_type = SC_CARDCTL_MYEID_KEY_AES;
 			break;
 		case SC_ALGORITHM_DES:
+		case SC_ALGORITHM_3DES:
 			args.key_type = SC_CARDCTL_MYEID_KEY_DES;
 			break;
 		}
