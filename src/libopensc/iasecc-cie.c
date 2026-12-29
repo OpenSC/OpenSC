@@ -1316,6 +1316,7 @@ void iasecc_cie_bind_ops(sc_card_t *card)
 	card->ops->write_record = NULL;
 	card->ops->append_record = NULL;
 	card->ops->update_record = NULL;
+	card->ops->get_challenge = NULL;
 }
 
 #else
