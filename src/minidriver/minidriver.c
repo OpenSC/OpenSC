@@ -3102,7 +3102,6 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 	VENDOR_SPECIFIC* pv = (VENDOR_SPECIFIC*)(pCardData->pvVendorSpecific);
 	static HMODULE hComctl = NULL;
 	HRESULT(WINAPI * pfnTaskDialogIndirect)(const TASKDIALOGCONFIG *, int *, int *, BOOL *) = NULL;
-	WCHAR *main_instruction = NULL;
 
 	/* stack the parameters */
 	parameter[0] = (LONG_PTR)operation;
@@ -3138,9 +3137,20 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 
 	tc.pszWindowTitle = wchar_from_char_str(md_get_ui_str(pCardData,
 			MD_PINPAD_DLG_TITLE));
-	main_instruction = wchar_from_char_str(md_get_ui_str(pCardData,
-			MD_PINPAD_DLG_MAIN));
-	tc.pszMainInstruction = main_instruction;
+	if (pv->wszPinContext) {
+		/* show the application's information as main instruction; the copy
+		 * is released with the other strings of the dialog */
+		size_t size = (wcslen(pv->wszPinContext) + 1) * sizeof(WCHAR);
+		WCHAR *instruction = (WCHAR *)LocalAlloc(0, size);
+
+		if (instruction) {
+			memcpy(instruction, pv->wszPinContext, size);
+		}
+		tc.pszMainInstruction = instruction;
+	} else {
+		tc.pszMainInstruction = wchar_from_char_str(md_get_ui_str(pCardData,
+				MD_PINPAD_DLG_MAIN));
+	}
 	tc.pszExpandedControlText = wchar_from_char_str(md_get_ui_str(pCardData,
 			MD_PINPAD_DLG_CONTROL_EXPANDED));
 	tc.pszCollapsedControlText = wchar_from_char_str(md_get_ui_str(pCardData,
@@ -3163,12 +3173,6 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 			tc.pszContent = wchar_from_char_str(md_get_ui_str(pCardData,
 					MD_PINPAD_DLG_CONTENT_USER));
 			break;
-	}
-
-	if (pv->wszPinContext) {
-		/* overwrite the main instruction with the application's information if
-		 * possible */
-		tc.pszMainInstruction = pv->wszPinContext;
 	}
 
 	tc.dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW;
@@ -3224,8 +3228,7 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 	}
 
 	LocalFree((WCHAR *) tc.pszWindowTitle);
-	/* tc.pszMainInstruction may point to the PIN context string */
-	LocalFree(main_instruction);
+	LocalFree((WCHAR *)tc.pszMainInstruction);
 	LocalFree((WCHAR *) tc.pszExpandedControlText);
 	LocalFree((WCHAR *) tc.pszCollapsedControlText);
 	LocalFree((WCHAR *) tc.pszExpandedInformation);
