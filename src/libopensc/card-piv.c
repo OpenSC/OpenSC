@@ -3471,6 +3471,8 @@ piv_read_binary(sc_card_t *card, unsigned int idx, unsigned char *buf, size_t co
 	}
 	/* rbuf rbuflen has pointer and length to cached data */
 
+	if (idx > rbuflen)
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_FILE_END_REACHED);
 	if (rbuflen < idx + count)
 		count = rbuflen - idx;
 	if (count <= 0) {
