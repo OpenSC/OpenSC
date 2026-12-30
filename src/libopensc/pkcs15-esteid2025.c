@@ -169,6 +169,10 @@ sc_pkcs15emu_esteid2025_init(sc_pkcs15_card_t *p15card)
 				{0x81, 0x82, 0x83},
 				{0x11, 0x82, 0x83},
 		};
+		static const int pin_max_tries[2][3] = {
+				{3, 3, 3},
+				{5, 5, 5},
+		};
 
 		static const unsigned int pin_flags[2][3] = {
 				{SC_PKCS15_PIN_FLAG_NEEDS_PADDING | SC_PKCS15_PIN_TYPE_FLAGS_PIN_LOCAL,
@@ -191,9 +195,9 @@ sc_pkcs15emu_esteid2025_init(sc_pkcs15_card_t *p15card)
 								.stored_length = 12,
 								.max_length = 12,
 								.pad_char = 0x00}},
-				.tries_left = 3,
-				.max_tries = 3
-		      };
+				.tries_left = -1,
+				.max_tries = pin_max_tries[is_fin_eid(p15card)][i]
+		  };
 		struct sc_pkcs15_object pin_obj = {.flags = pin_flags[is_fin_eid(p15card)][i]};
 
 		strlcpy(pin_obj.label, pin_names[i], sizeof(pin_obj.label));
@@ -206,18 +210,6 @@ sc_pkcs15emu_esteid2025_init(sc_pkcs15_card_t *p15card)
 
 		r = sc_pkcs15emu_add_pin_obj(p15card, &pin_obj, &pin_info);
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Could not add pin object");
-	}
-
-	// trigger PIN counter refresh via pin_cmd
-	struct sc_pkcs15_object *objs[3];
-	r = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_AUTH, objs, 3);
-	if (r != 3) {
-		sc_log(card->ctx, "Can not get auth objects");
-		goto err;
-	}
-	for (i = 0; i < r; i++) {
-		r = sc_pkcs15_get_pin_info(p15card, objs[i]);
-		LOG_TEST_GOTO_ERR(card->ctx, r, "Could not get pin object");
 	}
 
 	/* add private keys */
@@ -253,7 +245,7 @@ sc_pkcs15emu_esteid2025_init(sc_pkcs15_card_t *p15card)
 	return SC_SUCCESS;
 err:
 	sc_pkcs15_card_clear(p15card);
-	LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
+	LOG_FUNC_RETURN(card->ctx, r);
 }
 
 int
