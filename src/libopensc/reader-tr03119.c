@@ -139,21 +139,11 @@ int escape_pace_input_to_buf(sc_context_t *ctx,
 		unsigned char **asn1, size_t *asn1_len)
 {
 	size_t pin_id_len = sizeof input->pin_id;
-	struct sc_asn1_entry EstablishPACEChannelInput_data[
-		sizeof g_EstablishPACEChannelInput_data/
-		sizeof *g_EstablishPACEChannelInput_data];
-	struct sc_asn1_entry EstablishPACEChannel[
-		sizeof g_EstablishPACEChannel/
-		sizeof *g_EstablishPACEChannel];
-	struct sc_asn1_entry passwordID[
-		sizeof g_int_as_octet_string/
-		sizeof *g_int_as_octet_string];
-	struct sc_asn1_entry transmittedPassword[
-		sizeof g_numeric_string_as_octet_string/
-		sizeof *g_numeric_string_as_octet_string];
-	struct sc_asn1_entry cHAT[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
+	struct sc_asn1_entry EstablishPACEChannelInput_data[ARRAY_SIZE(g_EstablishPACEChannelInput_data)];
+	struct sc_asn1_entry EstablishPACEChannel[ARRAY_SIZE(g_EstablishPACEChannel)];
+	struct sc_asn1_entry passwordID[ARRAY_SIZE(g_int_as_octet_string)];
+	struct sc_asn1_entry transmittedPassword[ARRAY_SIZE(g_numeric_string_as_octet_string)];
+	struct sc_asn1_entry cHAT[ARRAY_SIZE(g_octet_string)];
 
 	sc_copy_asn1_entry(g_EstablishPACEChannel,
 			EstablishPACEChannel);
@@ -206,21 +196,11 @@ int escape_buf_to_pace_input(sc_context_t *ctx,
 		struct sc_establish_pace_channel_input *input)
 {
 	size_t pin_id_len = sizeof input->pin_id;
-	struct sc_asn1_entry EstablishPACEChannelInput_data[
-		sizeof g_EstablishPACEChannelInput_data/
-		sizeof *g_EstablishPACEChannelInput_data];
-	struct sc_asn1_entry EstablishPACEChannel[
-		sizeof g_EstablishPACEChannel/
-		sizeof *g_EstablishPACEChannel];
-	struct sc_asn1_entry passwordID[
-		sizeof g_int_as_octet_string/
-		sizeof *g_int_as_octet_string];
-	struct sc_asn1_entry transmittedPassword[
-		sizeof g_numeric_string_as_octet_string/
-		sizeof *g_numeric_string_as_octet_string];
-	struct sc_asn1_entry cHAT[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
+	struct sc_asn1_entry EstablishPACEChannelInput_data[ARRAY_SIZE(g_EstablishPACEChannelInput_data)];
+	struct sc_asn1_entry EstablishPACEChannel[ARRAY_SIZE(g_EstablishPACEChannel)];
+	struct sc_asn1_entry passwordID[ARRAY_SIZE(g_int_as_octet_string)];
+	struct sc_asn1_entry transmittedPassword[ARRAY_SIZE(g_numeric_string_as_octet_string)];
+	struct sc_asn1_entry cHAT[ARRAY_SIZE(g_octet_string)];
 	/* FIXME handle hashOID */
 
 	sc_copy_asn1_entry(g_EstablishPACEChannel,
@@ -279,27 +259,13 @@ int escape_pace_output_to_buf(sc_context_t *ctx,
 	uint16_t status_mse_set_at = ((output->mse_set_at_sw1 & 0xff) << 8) | output->mse_set_at_sw2;
 	size_t result_len = sizeof output->result,
 		   status_mse_set_at_len = sizeof status_mse_set_at;
-	struct sc_asn1_entry EstablishPACEChannelOutput_data[
-		sizeof g_EstablishPACEChannelOutput_data/
-		sizeof *g_EstablishPACEChannelOutput_data];
-	struct sc_asn1_entry EstablishPACEChannel[
-		sizeof g_EstablishPACEChannel/
-		sizeof *g_EstablishPACEChannel];
-	struct sc_asn1_entry errorCode[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry statusMSESetAT[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry idPICC[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry curCAR[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry prevCAR[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
+	struct sc_asn1_entry EstablishPACEChannelOutput_data[ARRAY_SIZE(g_EstablishPACEChannelOutput_data)];
+	struct sc_asn1_entry EstablishPACEChannel[ARRAY_SIZE(g_EstablishPACEChannel)];
+	struct sc_asn1_entry errorCode[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry statusMSESetAT[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry idPICC[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry curCAR[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry prevCAR[ARRAY_SIZE(g_octet_string)];
 
 	sc_copy_asn1_entry(g_EstablishPACEChannel,
 			EstablishPACEChannel);
@@ -365,27 +331,13 @@ int escape_buf_to_pace_output(sc_context_t *ctx,
 	uint16_t status_mse_set_at;
 	size_t result_len = sizeof output->result,
 		   status_mse_set_at_len = sizeof status_mse_set_at;
-	struct sc_asn1_entry EstablishPACEChannelOutput_data[
-		sizeof g_EstablishPACEChannelOutput_data/
-		sizeof *g_EstablishPACEChannelOutput_data];
-	struct sc_asn1_entry EstablishPACEChannel[
-		sizeof g_EstablishPACEChannel/
-		sizeof *g_EstablishPACEChannel];
-	struct sc_asn1_entry errorCode[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry statusMSESetAT[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry idPICC[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry curCAR[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
-	struct sc_asn1_entry prevCAR[
-		sizeof g_octet_string/
-		sizeof *g_octet_string];
+	struct sc_asn1_entry EstablishPACEChannelOutput_data[ARRAY_SIZE(g_EstablishPACEChannelOutput_data)];
+	struct sc_asn1_entry EstablishPACEChannel[ARRAY_SIZE(g_EstablishPACEChannel)];
+	struct sc_asn1_entry errorCode[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry statusMSESetAT[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry idPICC[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry curCAR[ARRAY_SIZE(g_octet_string)];
+	struct sc_asn1_entry prevCAR[ARRAY_SIZE(g_octet_string)];
 
 	sc_copy_asn1_entry(g_EstablishPACEChannel,
 			EstablishPACEChannel);
@@ -782,24 +734,12 @@ int escape_buf_to_pace_capabilities(sc_context_t *ctx,
 		unsigned long *sc_reader_t_capabilities)
 {
 	int pace = 0, eid = 0, esign = 0, destroy = 0;
-	struct sc_asn1_entry PACECapabilities_data[
-		sizeof g_PACECapabilities_data/
-		sizeof *g_PACECapabilities_data];
-	struct sc_asn1_entry PACECapabilities[
-		sizeof g_PACECapabilities/
-		sizeof *g_PACECapabilities];
-	struct sc_asn1_entry capabilityPACE[
-		sizeof g_boolean/
-		sizeof *g_boolean];
-	struct sc_asn1_entry capabilityEID[
-		sizeof g_boolean/
-		sizeof *g_boolean];
-	struct sc_asn1_entry capabilityESign[
-		sizeof g_boolean/
-		sizeof *g_boolean];
-	struct sc_asn1_entry capabilityDestroy[
-		sizeof g_boolean/
-		sizeof *g_boolean];
+	struct sc_asn1_entry PACECapabilities_data[ARRAY_SIZE(g_PACECapabilities_data)];
+	struct sc_asn1_entry PACECapabilities[ARRAY_SIZE(g_PACECapabilities)];
+	struct sc_asn1_entry capabilityPACE[ARRAY_SIZE(g_boolean)];
+	struct sc_asn1_entry capabilityEID[ARRAY_SIZE(g_boolean)];
+	struct sc_asn1_entry capabilityESign[ARRAY_SIZE(g_boolean)];
+	struct sc_asn1_entry capabilityDestroy[ARRAY_SIZE(g_boolean)];
 
 	sc_copy_asn1_entry(g_PACECapabilities,
 			PACECapabilities);
@@ -865,24 +805,12 @@ int escape_pace_capabilities_to_buf(sc_context_t *ctx,
 		unsigned char **asn1, size_t *asn1_len)
 {
 	int yes = 1, no = 0;
-	struct sc_asn1_entry PACECapabilities_data[
-		sizeof g_PACECapabilities_data/
-		sizeof *g_PACECapabilities_data];
-	struct sc_asn1_entry PACECapabilities[
-		sizeof g_PACECapabilities/
-		sizeof *g_PACECapabilities];
-	struct sc_asn1_entry capabilityPACE[
-		sizeof g_boolean/
-		sizeof *g_boolean];
-	struct sc_asn1_entry capabilityEID[
-		sizeof g_boolean/
-		sizeof *g_boolean];
-	struct sc_asn1_entry capabilityESign[
-		sizeof g_boolean/
-		sizeof *g_boolean];
-	struct sc_asn1_entry capabilityDestroy[
-		sizeof g_boolean/
-		sizeof *g_boolean];
+	struct sc_asn1_entry PACECapabilities_data[ARRAY_SIZE(g_PACECapabilities_data)];
+	struct sc_asn1_entry PACECapabilities[ARRAY_SIZE(g_PACECapabilities)];
+	struct sc_asn1_entry capabilityPACE[ARRAY_SIZE(g_boolean)];
+	struct sc_asn1_entry capabilityEID[ARRAY_SIZE(g_boolean)];
+	struct sc_asn1_entry capabilityESign[ARRAY_SIZE(g_boolean)];
+	struct sc_asn1_entry capabilityDestroy[ARRAY_SIZE(g_boolean)];
 
 	sc_copy_asn1_entry(g_EstablishPACEChannel,
 			PACECapabilities);

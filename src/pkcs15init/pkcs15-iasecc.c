@@ -44,6 +44,7 @@
 #include "../libopensc/cards.h"
 #include "../libopensc/iasecc.h"
 #include "../libopensc/iasecc-sdo.h"
+#include "../libopensc/internal.h"
 
 #include "pkcs15-init.h"
 #include "profile.h"
@@ -624,7 +625,7 @@ iasecc_sdo_convert_to_file(struct sc_card *card, struct iasecc_sdo *sdo, struct 
 			SC_AC_OP_GENERATE, SC_AC_OP_UPDATE, SC_AC_OP_READ
 		};
 
-		for (ii=0; ii<sizeof(ops)/sizeof(ops[0]);ii++)   {
+		for (ii = 0; ii < ARRAY_SIZE(ops); ii++) {
 			unsigned op_method, op_ref;
 
 			rv = iasecc_sdo_convert_acl(card, sdo, ops[ii], &op_method, &op_ref);

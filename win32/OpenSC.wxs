@@ -166,7 +166,7 @@
             Description="After login, start smart card notifications.">
           <Component Condition="BUILD_ARCH = NATIVE_ARCH">
             <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\Run"
-              Type="string" Name="opensc-notify.exe" Value="[INSTALLDIR_TOOLS]\opensc-notify.exe" />
+              Type="string" Name="opensc-notify.exe" Value="&quot;[INSTALLDIR_TOOLS]opensc-notify.exe&quot;" />
           </Component>
         </Feature>
       </Feature>

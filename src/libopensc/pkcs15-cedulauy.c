@@ -174,7 +174,7 @@ sc_pkcs15emu_cedulauy_init(struct sc_pkcs15_card *p15card)
 	LOG_TEST_RET(ctx, r, "Cannot add signing private key object");
 
 	/* Public identity data objects (DF 7000), readable without PIN. */
-	for (i = 0; i < sizeof cedulauy_data_files / sizeof cedulauy_data_files[0]; i++) {
+	for (i = 0; i < ARRAY_SIZE(cedulauy_data_files); i++) {
 		struct sc_pkcs15_data_info dinfo = {0};
 		struct sc_pkcs15_object dobj = {0};
 

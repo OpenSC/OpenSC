@@ -3236,7 +3236,7 @@ set_gost3410_params(struct sc_pkcs15init_prkeyargs *prkey_args,
 	gost_params_encoded_oid_from_template = (const CK_BYTE *) ptr;
 
 	if (rv == CKR_OK) {
-		size_t nn = sizeof(gostr3410_param_oid)/sizeof(gostr3410_param_oid[0]);
+		size_t nn = ARRAY_SIZE(gostr3410_param_oid);
 
 		for (param_index = 0; param_index < nn; ++param_index) {
 			if (len != gostr3410_param_oid[param_index].encoded_oid_size)
@@ -3264,7 +3264,7 @@ set_gost3410_params(struct sc_pkcs15init_prkeyargs *prkey_args,
 	gost_hash_params_encoded_oid_from_template = ptr;
 
 	if (rv == CKR_OK) {
-		size_t nn = sizeof(gostr3410_hash_param_oid)/sizeof(gostr3410_hash_param_oid[0]);
+		size_t nn = ARRAY_SIZE(gostr3410_hash_param_oid);
 
 		for (hash_index = 0; hash_index < nn; ++hash_index) {
 			if (len != gostr3410_hash_param_oid[hash_index].encoded_oid_size)
@@ -6066,7 +6066,7 @@ get_gostr3410_params(const u8 *params, size_t params_len, CK_ATTRIBUTE_PTR attr)
 	if (!params || params_len == sizeof(int))
 		return CKR_ATTRIBUTE_TYPE_INVALID;
 
-	for (i = 0; i < sizeof(gostr3410_param_oid)/sizeof(gostr3410_param_oid[0]); ++i) {
+	for (i = 0; i < ARRAY_SIZE(gostr3410_param_oid); ++i) {
 		if (gostr3410_param_oid[i].oid_id == ((int*)params)[0]) {
 			check_attribute_buffer(attr, gostr3410_param_oid[i].encoded_oid_size);
 			memcpy(attr->pValue, gostr3410_param_oid[i].encoded_oid,

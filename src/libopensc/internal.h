@@ -69,6 +69,9 @@ extern "C" {
 #define MIN(x, y) (((x) < (y)) ? (x) : (y))
 #endif
 
+/* number of elements of an array; does not work with pointers */
+#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
+
 struct sc_atr_table {
 	/* The atr fields are required to
 	 * be in aa:bb:cc hex format. */

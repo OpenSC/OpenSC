@@ -251,7 +251,7 @@ static int hash_data(struct sc_card *card, const unsigned char *data, size_t dat
 static int
 epass2003_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 {
-	const int err_count = sizeof(epass2003_errors)/sizeof(epass2003_errors[0]);
+	const int err_count = ARRAY_SIZE(epass2003_errors);
 	int i;
 
 	/* Handle special cases here */
@@ -2504,7 +2504,7 @@ sec_attr_to_entry(struct sc_card *card, sc_file_t *file, int index)
 		break;
 	}
 
-	for (i = 0; i < (int)(sizeof(sec_attr_to_acl_entry) / sizeof(sec_attr_to_acl_entries_t)); i++) {
+	for (i = 0; i < (int)ARRAY_SIZE(sec_attr_to_acl_entry); i++) {
 		const sec_attr_to_acl_entries_t *e = &sec_attr_to_acl_entry[i];
 
 		if (index == e->index && file->type == e->file_type

@@ -23,7 +23,7 @@ sudo make install
 popd
 
 # prepare pcscd
-PCSCD_DEBUG="-d -a"
+PCSCD_ARGS="$PCSCD_ARGS -d -a"
 . .github/restart-pcscd.sh
 sleep 5
 

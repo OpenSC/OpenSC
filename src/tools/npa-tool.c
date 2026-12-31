@@ -682,13 +682,13 @@ main (int argc, char **argv)
 							templates, &p);
 					if (0 > (int) auxiliary_data_len
 							|| auxiliary_data_len > sizeof auxiliary_data) {
-						free(p);
+						OPENSSL_free(p);
 						fprintf(stderr, "Auxiliary data too big.\n");
 						r = SC_ERROR_OUT_OF_MEMORY;
 						goto err;
 					}
 					memcpy(auxiliary_data, p, auxiliary_data_len);
-					free(p);
+					OPENSSL_free(p);
 				}
 			}
 		}
@@ -915,7 +915,7 @@ err:
 		free(certs);
 	}
 	free(certs_lens);
-	free(certs_chat);
+	OPENSSL_free(certs_chat);
 	if (cvc_cert)
 		CVC_CERT_free(cvc_cert);
 	if (privkey) {

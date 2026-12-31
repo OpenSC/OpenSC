@@ -390,7 +390,7 @@ static int setcos_create_file_44(sc_card_t *card, sc_file_t *file)
 		SETEC_LCSI_CREATE : SETEC_LCSI_ACTIVATED;
 	u8 bCommands_always = 0;
 	int pins[] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-	u8 bCommands_pin[sizeof(pins)/sizeof(pins[0])]; /* both 7 entries big */
+	u8 bCommands_pin[ARRAY_SIZE(pins)]; /* both 7 entries big */
 	u8 bCommands_key = 0;
 	u8 bNumber = 0;
 	u8 bKeyNumber = 0;
@@ -454,7 +454,7 @@ static int setcos_create_file_44(sc_card_t *card, sc_file_t *file)
 					sc_log(card->ctx,  "SetCOS 4.4 PIN refs can only be 1..7\n");
 					return SC_ERROR_INVALID_ARGUMENTS;
 				}
-				pin_index = setcos_pin_index_44(pins, sizeof(pins) / sizeof(pins[0]), (int)bNumber);
+				pin_index = setcos_pin_index_44(pins, ARRAY_SIZE(pins), (int)bNumber);
 				if (pin_index < 0) {
 					return SC_ERROR_INTERNAL;
 				}

@@ -871,7 +871,7 @@ static const struct coolkey_error_codes_st coolkey_error_codes[]= {
 };
 
 static const unsigned int
-coolkey_number_of_error_codes = sizeof(coolkey_error_codes)/sizeof(coolkey_error_codes[0]);
+		coolkey_number_of_error_codes = ARRAY_SIZE(coolkey_error_codes);
 
 static int coolkey_check_sw(sc_card_t *card, unsigned int sw1, unsigned int sw2)
 {
@@ -1220,12 +1220,21 @@ static int coolkey_read_binary(sc_card_t *card, unsigned int idx,
 
 
 	/* OK we've read the data, now copy the required portion out to the callers buffer */
-	len = MIN(count, priv->obj->length-idx);
-	memcpy(buf, &data[idx], len);
-	r = (int)len;
-	/* cache the data in the object */
-	priv->obj->data=data;
+	/* cache the data in the object before the bounds check, so an out of range offset
+	 * does not throw away what we just read off the card */
+	priv->obj->data = data;
 	data = NULL;
+
+	/* the offset was checked against the length the object list advertised, which the
+	 * applet is free to undercut */
+	if (idx > priv->obj->length) {
+		r = SC_ERROR_FILE_END_REACHED;
+		goto done;
+	}
+	len = MIN(count, priv->obj->length-idx);
+	if (len)
+		memcpy(buf, &priv->obj->data[idx], len);
+	r = (int)len;
 
 done:
 	if (data)
@@ -1295,7 +1304,7 @@ static const struct manufacturer_list_st {
 	{ 0x534e, "%04x SafeNet" },
 };
 
-int manufacturer_list_count = sizeof(manufacturer_list)/sizeof(manufacturer_list[0]);
+int manufacturer_list_count = ARRAY_SIZE(manufacturer_list);
 
 static char * coolkey_get_manufacturer(coolkey_cuid_t *cuid)
 {
