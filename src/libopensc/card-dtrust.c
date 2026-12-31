@@ -42,6 +42,7 @@
 
 #include "asn1.h"
 #include "card-cardos-common.h"
+#include "common/compat_secure_getenv.h"
 #include "common/compat_strlcpy.h"
 #include "internal.h"
 #include "sm.h"
@@ -284,7 +285,7 @@ dtrust_init(sc_card_t *card)
 	drv_data->p15card = NULL;
 
 	/* read environment variable */
-	can_env = getenv("DTRUST_CAN");
+	can_env = sc_secure_getenv("DTRUST_CAN");
 
 	/* read configuration */
 	can_value = NULL;

@@ -1879,6 +1879,11 @@ app <replaceable>application</replaceable> {
 
 	<refsect1>
 		<title>Environment</title>
+		<para>
+			Environment variables are ignored when the process
+			runs with elevated privileges, for example in a
+			setuid or setgid program.
+		</para>
 		<variablelist>
 			<varlistentry>
 				<term>
