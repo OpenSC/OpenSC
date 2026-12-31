@@ -1293,6 +1293,7 @@ const char *pkcs15_get_default_use_file_cache(struct sc_card *card)
 			"cedulauy",
 			"coolkey",
 			"edo",
+			"epki",
 			"esteid2018",
 			"esteid2025",
 			"flex",
