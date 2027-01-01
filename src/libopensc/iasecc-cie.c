@@ -1281,6 +1281,13 @@ cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		sm->pin_verified = 0;
 	if (data->cmd == SC_PIN_CMD_VERIFY || data->cmd == SC_PIN_CMD_CHANGE) {
 		r = sc_get_iso7816_driver()->ops->pin_cmd(card, data);
+		if (cie_is_sm_error(r) && cie_handshake(card) == SC_SUCCESS) {
+			struct sc_pin_cmd_data pin_info = {0};
+
+			cie_pin_get_info(card, CIE_PIN_REF, &pin_info);
+			if (pin_info.pin1.tries_left > 1)
+				r = sc_get_iso7816_driver()->ops->pin_cmd(card, data);
+		}
 		sm = cie_sm_data(card);
 		if (sm && r == SC_SUCCESS && data->cmd == SC_PIN_CMD_VERIFY)
 			sm->pin_verified = 1;
