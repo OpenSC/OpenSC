@@ -177,7 +177,7 @@ static int sc_pkcs15emu_actalis_init(sc_pkcs15_card_t * p15card)
 		return SC_ERROR_WRONG_CARD;
 
 	r = sc_read_binary(card, 0xC3, serial_buf, 12, 0);
-	if (r != SC_SUCCESS)
+	if (r != 12)
 		return SC_ERROR_WRONG_CARD;
 	serial = serial_buf;
 
@@ -216,7 +216,7 @@ static int sc_pkcs15emu_actalis_init(sc_pkcs15_card_t * p15card)
 			memset(&cert_info, 0, sizeof(cert_info));
 			memset(&cert_obj, 0, sizeof(cert_obj));
 
-			if (SC_SUCCESS != sc_read_binary(card, 2, size, 2, 0))
+			if (sc_read_binary(card, 2, size, 2, 0) != 2)
 				continue;
 			compLen = (size[0] << 8) + size[1];
 			compCert = malloc(compLen * sizeof(unsigned char));
@@ -230,7 +230,7 @@ static int sc_pkcs15emu_actalis_init(sc_pkcs15_card_t * p15card)
 				return SC_ERROR_OUT_OF_MEMORY;
 			}
 
-			if (sc_read_binary(card, 4, compCert, compLen, 0) != SC_SUCCESS
+			if (sc_read_binary(card, 4, compCert, compLen, 0) != (int)compLen
 					|| uncompress(cert, &len, compCert, compLen) != Z_OK) {
 				free(cert);
 				free(compCert);
