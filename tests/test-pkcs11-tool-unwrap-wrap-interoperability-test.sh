@@ -13,6 +13,9 @@ get_priv_args() {
         SoftHSM)
             ARGS=("${PRIV_ARGS_SOFTHSM[@]}")
             ;;
+        FreeHSM)
+            ARGS=("${PRIV_ARGS_FREEHSM[@]}")
+            ;;
         *)
             echo "Unknown target: $target" >&2
             return 1
@@ -53,6 +56,8 @@ source $SOURCE_PATH/tests/common.sh softhsm
 initialize_token
 source $SOURCE_PATH/tests/common.sh kryoptic
 initialize_token
+source $SOURCE_PATH/tests/common.sh freehsm
+initialize_token
 
 # Generate AES and RSA keys for wrapping/unwrapping
 ID_AES_WRAP="0100"
@@ -68,7 +73,7 @@ openssl genpkey -out "rsa_private.der" -outform DER -algorithm RSA -pkeyopt rsa_
 openssl pkey -in "rsa_private.der" -out "rsa_public.der" -pubout -inform DER -outform DER
 
 # import keys
-for TARGET in SoftHSM Kryoptic Softokn; do
+for TARGET in SoftHSM Kryoptic Softokn FreeHSM; do
     get_priv_args "$TARGET"
     # Write AES key for wrapping
     $PKCS11_TOOL "${ARGS[@]}" --write-object aes_wrap.key --id $ID_AES_WRAP \
@@ -107,8 +112,8 @@ for MECH in AES-CBC AES-KEY-WRAP RSA-PKCS; do
     if [ "$MECH" == "RSA-PKCS" ]; then
         ID_WRAP=$ID_RSA_WRAP
     fi
-    for WRAPPER in Kryoptic Softokn; do # SoftHSM removed temporarily as it crashes
-        for UNWRAPPER in SoftHSM Kryoptic Softokn; do
+    for WRAPPER in Kryoptic Softokn FreeHSM; do # SoftHSM removed temporarily as it crashes
+        for UNWRAPPER in SoftHSM Kryoptic Softokn FreeHSM; do
             if [ "$WRAPPER" == "$UNWRAPPER" ]; then
                 continue;
             fi
@@ -153,8 +158,8 @@ echo "======================================================="
 for MECH in AES-CBC-PAD; do
     ID_WRAP=$ID_AES_WRAP
 
-    for WRAPPER in Kryoptic Softokn; do
-        for UNWRAPPER in Kryoptic Softokn; do
+    for WRAPPER in Kryoptic Softokn FreeHSM; do
+        for UNWRAPPER in Kryoptic Softokn FreeHSM; do
             if [ "$WRAPPER" == "$UNWRAPPER" ]; then
                 continue;
             fi
@@ -178,7 +183,7 @@ for MECH in AES-CBC-PAD; do
             rm rsa_wrapped_key.data
 
             # Remove unwrapped RSA key
-            $PKCS11_TOOL "${PRIV_ARGS[@]}" --delete-object --type privkey --id $ID_RSA_UNWRAPPED
+            $PKCS11_TOOL "${ARGS[@]}" --delete-object --type privkey --id $ID_RSA_UNWRAPPED
         done
     done
 done
