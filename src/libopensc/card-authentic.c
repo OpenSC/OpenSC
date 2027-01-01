@@ -875,6 +875,8 @@ authentic_fcp_encode(struct sc_card *card, struct sc_file *file, unsigned char *
 		const struct sc_acl_entry *entry;
 
 		entry = sc_file_get_acl_entry(file, ops[ii]);
+		if (!entry)
+			LOG_TEST_RET(ctx, SC_ERROR_OBJECT_NOT_FOUND, "ACL entry not present");
 		sc_log(ctx, "acl entry(method:%X,ref:%X)", entry->method, entry->key_ref);
 
 		if (entry->method == SC_AC_NEVER)   {

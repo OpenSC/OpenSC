@@ -66,6 +66,15 @@ compression_SOURCES = compression.c
 compression_LDADD = $(LDADD) $(OPTIONAL_ZLIB_LIBS)
 endif
 
+if ENABLE_STATIC
+if ENABLE_OPENSSL
+noinst_PROGRAMS += authentic
+TESTS += authentic
+authentic_SOURCES = authentic.c
+authentic_LDFLAGS = -static
+endif
+endif
+
 if ENABLE_OPENSSL
 noinst_PROGRAMS += sm pkcs11-verify
 TESTS += sm pkcs11-verify
