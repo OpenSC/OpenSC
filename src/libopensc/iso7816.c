@@ -935,8 +935,17 @@ iso7816_get_response(struct sc_card *card, size_t *count, u8 *buf)
 	apdu.resp    = buf;
 	/* don't call GET RESPONSE recursively */
 	apdu.flags  |= SC_APDU_FLAGS_NO_GET_RESP;
+#if ENABLE_SM
+	int saved_sm_mode = card->sm_ctx.sm_mode; /* without SC_APDU_FLAGS_NO_SM save sm_mode */
+	/* SM_FLAGS_ENCRYPT_THEN_CHAINING implied get all responses then decrypt once */
+	if (card->sm_ctx.sm_flags & SM_FLAGS_ENCRYPT_THEN_CHAINING)
+		card->sm_ctx.sm_mode = SM_MODE_NONE;
+#endif /* ENABLE_SM */
 
 	r = sc_transmit_apdu(card, &apdu);
+#if ENABLE_SM
+	card->sm_ctx.sm_mode = saved_sm_mode; /* without SC_APDU_FLAGS_NO_SM restore sm_mode */
+#endif /* ENABLE_SM */
 	LOG_TEST_RET(card->ctx, r, "APDU transmit failed");
 
 	*count = apdu.resplen;

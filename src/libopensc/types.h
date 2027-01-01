@@ -311,8 +311,6 @@ typedef struct sc_file {
  */
 #define SC_APDU_FLAGS_NO_RETRY_WL	0x00000004UL
 /* 0x00000008UL (SC_APDU_FLAGS_NO_SM) is no longer used */
-/* let SM do the command chaining  */
-#define SC_APDU_FLAGS_SM_CHAINING	0x00000010UL
 /* on an SM error signalled by the card, re-establish SM and retry the APDU once */
 #define SC_APDU_FLAGS_RETRY_WITH_SM_OPEN 0x00000020UL
 
