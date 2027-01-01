@@ -368,6 +368,9 @@ static void sc_asn1_print_generalizedtime(const u8 * buf, size_t buflen)
 	sc_asn1_print_utctime(buf + 2, buflen - 2);
 }
 
+/* Limits the recursion, in columns of indentation */
+#define MAX_PRINT_DEPTH 300
+
 static void print_tags_recursive(const u8 * buf0, const u8 * buf,
 				 size_t buflen, size_t depth)
 {
@@ -426,6 +429,10 @@ static void print_tags_recursive(const u8 * buf0, const u8 * buf,
 		bytesleft -= hlen + len;
 
 		if (cla & SC_ASN1_TAG_CONSTRUCTED) {
+			if (depth >= MAX_PRINT_DEPTH) {
+				printf(" Nested too deep!\n");
+				continue;
+			}
 			putchar('\n');
 			print_tags_recursive(buf0, tagp, len, depth + 2*i + 1);
 			continue;
