@@ -91,4 +91,13 @@ endif
 endif
 endif
 
+if ENABLE_STATIC
+noinst_PROGRAMS += cardos
+TESTS += cardos
+
+cardos_SOURCES = cardos.c
+# Static link: the card driver is compiled into the test.
+cardos_LDFLAGS = -static
+endif
+
 endif

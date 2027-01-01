@@ -1188,10 +1188,14 @@ cardos_compute_signature(sc_card_t *card, const u8 *data, size_t datalen,
 			/* no pkcs1 bt01 padding => let's try zero padding
 			 * This can only work if the data tbs doesn't have a
 			 * leading 0 byte.  */
-			while (*stripped_data == 0 && stripped_datalen != 0) {
+			while (stripped_datalen != 0 && *stripped_data == 0) {
 				++stripped_data;
 				--stripped_datalen;
 			}
+		}
+		if (stripped_datalen == 0) {
+			free(buf);
+			LOG_FUNC_RETURN(ctx, SC_ERROR_INVALID_ARGUMENTS);
 		}
 		sc_log(ctx, "trying to sign raw hash value with prefix");
 		r = do_compute_signature(card, stripped_data, stripped_datalen, out, outlen);
