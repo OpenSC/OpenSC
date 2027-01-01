@@ -126,7 +126,9 @@ static int tcos_construct_fci(const sc_file_t *file,
 	u8 buf[64];
 	size_t n;
 
-	/* FIXME: possible buffer overflow */
+	if ((file->prop_attr != NULL && file->prop_attr_len > sizeof(buf)) ||
+			(file->sec_attr != NULL && file->sec_attr_len > sizeof(buf)))
+		return SC_ERROR_INVALID_DATA;
 
 	*p++ = 0x6F; /* FCI */
 	p++;
