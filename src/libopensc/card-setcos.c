@@ -534,6 +534,8 @@ static int setcos_create_file(sc_card_t *card, sc_file_t *file)
 		for (i = 0; i < 6; i++) {
 			const struct sc_acl_entry *entry;
 			entry = sc_file_get_acl_entry(file, idx[i]);
+			if (entry == NULL)
+				return SC_ERROR_INVALID_ARGUMENTS;
 			buf[i] = acl_to_byte(entry);
 		}
 
