@@ -421,6 +421,8 @@ sc_profile_finish(struct sc_profile *profile, const struct sc_app_info *app_info
 	profile->df_info = sc_profile_find_file(profile, NULL, "PKCS15-AppDF");
 	if (!profile->df_info)
 		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "Profile doesn't define a PKCS15-AppDF");
+	if (profile->df_info->file->type != SC_FILE_TYPE_DF)
+		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "PKCS15-AppDF is not a DF");
 
 	profile->p15_spec->file_app = profile->df_info->file;
 	profile->df_info->dont_free = 1;
@@ -703,10 +705,12 @@ sc_profile_instantiate_template(sc_profile_t *profile,
 	tmpl = info->data;
 	idx = id->value[id->len-1];
 	for (fi = profile->ef_list; fi; fi = fi->next) {
-		if (fi->base_template == tmpl
-		 && fi->inst_index == idx
-		 && sc_compare_path(&fi->inst_path, base_path)
-		 && !strcmp(fi->ident, file_name)) {
+		if (fi->base_template == tmpl &&
+				fi->inst_index == idx &&
+				sc_compare_path(&fi->inst_path, base_path) &&
+				fi->inst_path.aid.len == base_path->aid.len &&
+				!memcmp(fi->inst_path.aid.value, base_path->aid.value, base_path->aid.len) &&
+				!strcmp(fi->ident, file_name)) {
 			sc_file_dup(ret, fi->file);
 			if (*ret == NULL)
 				return SC_ERROR_OUT_OF_MEMORY;
@@ -789,10 +793,17 @@ sc_profile_instantiate_file(sc_profile_t *profile, struct file_info *ft,
 	fi->file->path = parent->file->path;
 	fi->file->id += skew;
 
-	if (fi->file->type == SC_FILE_TYPE_INTERNAL_EF
-			|| fi->file->type == SC_FILE_TYPE_WORKING_EF
-			|| (fi->file->type == SC_FILE_TYPE_DF && fi->file->id))
-		sc_append_file_id(&fi->file->path, fi->file->id);
+	if (fi->file->type == SC_FILE_TYPE_INTERNAL_EF ||
+			fi->file->type == SC_FILE_TYPE_WORKING_EF ||
+			(fi->file->type == SC_FILE_TYPE_DF && fi->file->id)) {
+		if (sc_append_file_id(&fi->file->path, fi->file->id) != SC_SUCCESS) {
+			sc_log(ctx, "Path of %s is too long", ft->ident);
+			sc_file_free(fi->file);
+			free(fi->ident);
+			free(fi);
+			return NULL;
+		}
+	}
 
 	append_file(profile, fi);
 
@@ -1325,6 +1336,9 @@ do_file_path(struct state *cur, int argc, char **argv)
 {
 	struct sc_file	*file = NULL;
 	struct sc_path	*path = NULL;
+	const char *hex = argv[0];
+	u8 value[SC_MAX_PATH_SIZE];
+	size_t len = sizeof(value);
 
 	if (!cur->file) {
 		parse_error(cur, "Invalid state\n");
@@ -1335,6 +1349,12 @@ do_file_path(struct state *cur, int argc, char **argv)
 
 	/* sc_format_path doesn't return an error indication
 	 * when it's unable to parse the path */
+	if (*hex == 'i' || *hex == 'I')
+		hex++;
+	if (sc_hex_to_bin(hex, value, &len) < 0) {
+		parse_error(cur, "Invalid path \"%s\"\n", argv[0]);
+		return 1;
+	}
 	sc_format_path(argv[0], path);
 	if (!path->len || (path->len & 1)) {
 		parse_error(cur, "Invalid path length\n");
@@ -1553,6 +1573,8 @@ do_exclusive_aid(struct state *cur, int argc, char **argv)
 		}
 		memcpy(file->name, name, len);
 		file->namelen = len;
+		memcpy(file->path.aid.value, name, len);
+		file->path.aid.len = len;
 	}
 	else {
 		file->namelen = sizeof(file->name);
@@ -1833,7 +1855,7 @@ do_pin_flags(struct state *cur, int argc, char **argv)
 
 	cur->pin->pin.attrs.pin.flags = 0;
 	for (i = 0; i < argc; i++) {
-		if ((r = map_str2int(cur, argv[i], &flags, pinFlagNames)) < 0)
+		if ((r = map_str2int(cur, argv[i], &flags, pinFlagNames)) != 0)
 			return r;
 		cur->pin->pin.attrs.pin.flags |= flags;
 	}
@@ -2312,6 +2334,8 @@ sc_profile_find_file_by_path(struct sc_profile *pro, const sc_path_t *path)
 			continue;
 
 		if (path->aid.len && fp_path->aid.len)   {
+			if (fp_path->aid.len != path->aid.len)
+				continue;
 			if (memcmp(fp_path->aid.value, path->aid.value, path->aid.len))
 				continue;
 		}
@@ -2516,8 +2540,10 @@ __expr_get(struct num_exp_ctx *ctx, int eof_okay)
 	do {
 		if (s == NULL || *s == '\0') {
 			if (ctx->argc == 0) {
-				if (eof_okay)
+				if (eof_okay) {
+					ctx->str = s;
 					return NULL;
+				}
 				expr_fail(ctx);
 			}
 			ctx->str = s = *(ctx->argv++);
@@ -2657,7 +2683,6 @@ expr_eval(struct num_exp_ctx *ctx, unsigned int *vp, unsigned int pri, int openi
 			expr_unget(ctx, tok);
 			break;
 		}
-		pri = new_pri;
 
 		expr_eval(ctx, &right, new_pri + 1, opening_brackets);
 		switch (op) {
