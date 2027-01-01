@@ -35,7 +35,7 @@
 
 static const struct sc_pkcs15_id cie_auth_id = {{CIE_AUTH_ID}, 1};
 static const struct sc_pkcs15_id cie_puk_id = {{CIE_PUK_ID}, 1 };
-static const struct sc_pkcs15_id cie_cert_id = {{CIE_CERT_ID }, 1};
+static const struct sc_pkcs15_id cie_cert_id = {{CIE_CERT_ID}, 1};
 
 static int
 cie_add_certificate(sc_pkcs15_card_t *p15card)

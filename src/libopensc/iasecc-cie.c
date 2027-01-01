@@ -298,8 +298,8 @@ cie_sm_verify_auth(sc_card_t *card, const struct iso_sm_ctx *ctx,
 	if (r != SC_SUCCESS)
 		return r;
 	return (maclen == 8 && CRYPTO_memcmp(mac, expected, 8) == 0)
-		? SC_SUCCESS
-		: SC_ERROR_SM_AUTHENTICATION_FAILED;
+			       ? SC_SUCCESS
+			       : SC_ERROR_SM_AUTHENTICATION_FAILED;
 }
 
 static int
@@ -362,8 +362,8 @@ cie_get_response(sc_card_t *card, size_t *count, u8 *buf)
 	return sc_check_sw(card, apdu.sw1, apdu.sw2);
 }
 
-static enum
-cie_chip_family cie_detect_family(const sc_card_t *card, int *generic_atr)
+static enum cie_chip_family
+cie_detect_family(const sc_card_t *card, int *generic_atr)
 {
 	static const struct {
 		const u8 *pat;
@@ -371,15 +371,15 @@ cie_chip_family cie_detect_family(const sc_card_t *card, int *generic_atr)
 		int exact;
 		enum cie_chip_family fam;
 	} patterns[] = {
-			{(const u8 *)"\x80\x31\x80\x65\x49\x54\x4E\x58\x50",		     9, 0, CIE_CHIP_NXP },
-			{(const u8 *)"\x80\x73\xC0\x21\xC0",				     5, 0, CIE_CHIP_NXP },
-			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x04\x00\x11",	     11, 0, CIE_CHIP_GEMALTO },
-			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x03\x00\xEF",	     11, 0, CIE_CHIP_GEMALTO },
-			{(const u8 *)"\x80\x01\x80\x66\x47\x50\x00\xB8\x00\x94\x82\x90\x00\xC5", 14, 0, CIE_CHIP_STM },
-			{(const u8 *)"\x80\x66\x47\x50\x00\xB8\x00\x7F",			8, 0, CIE_CHIP_STM },
-			{(const u8 *)"\x3B\x80\x80\x01\x01",				     5, 1, CIE_CHIP_STM },
-			{(const u8 *)"\x80\x31\x80\x65\x49\x54\x4A\x34",			8, 0, CIE_CHIP_ITJ4 }
-	};
+			{(const u8 *)"\x80\x31\x80\x65\x49\x54\x4E\x58\x50",			 9,  0, CIE_CHIP_NXP	},
+			{(const u8 *)"\x80\x73\xC0\x21\xC0",					 5,  0, CIE_CHIP_NXP	},
+			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x04\x00\x11",		 11, 0, CIE_CHIP_GEMALTO},
+			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x03\x00\xEF",		 11, 0, CIE_CHIP_GEMALTO},
+			{(const u8 *)"\x80\x01\x80\x66\x47\x50\x00\xB8\x00\x94\x82\x90\x00\xC5", 14, 0, CIE_CHIP_STM	},
+			{(const u8 *)"\x80\x66\x47\x50\x00\xB8\x00\x7F",			 8,  0, CIE_CHIP_STM	},
+			{(const u8 *)"\x3B\x80\x80\x01\x01",					 5,  1, CIE_CHIP_STM	},
+			{(const u8 *)"\x80\x31\x80\x65\x49\x54\x4A\x34",			 8,  0, CIE_CHIP_ITJ4	}
+	     };
 	size_t i, j;
 
 	if (generic_atr)
@@ -427,14 +427,14 @@ cie_select_df(sc_card_t *card, enum cie_chip_family family, int strict_aid)
 		r = sc_transmit_apdu(card, &apdu);
 		if (r != SC_SUCCESS || apdu.sw1 != 0x90) {
 			sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
-				cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
+					cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
 			r = sc_transmit_apdu(card, &apdu);
 			LOG_TEST_RET(card->ctx, r, "SELECT IAS Root fallback failed");
 		}
 	}
 
 	sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
-				cie_df_aid, sizeof(cie_df_aid), NULL, 0);
+			cie_df_aid, sizeof(cie_df_aid), NULL, 0);
 	r = sc_transmit_apdu(card, &apdu);
 	LOG_TEST_RET(card->ctx, r, "SELECT DF_CIE failed");
 	return sc_check_sw(card, apdu.sw1, apdu.sw2);
@@ -891,13 +891,14 @@ cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 	cert_tlv[cert_tlv_len++] = 0x01;
 	cert_tlv[cert_tlv_len++] = 0x00;
 	memcpy(cert_tlv + cert_tlv_len,
-	cert_sign, 256); cert_tlv_len += 256;
+			cert_sign, 256);
+	cert_tlv_len += 256;
 
 	cert_tlv[cert_tlv_len++] = 0x5F;
 	cert_tlv[cert_tlv_len++] = 0x38;
 	cert_tlv[cert_tlv_len++] = (u8)rem_len;
 	memcpy(cert_tlv + cert_tlv_len,
-	end_cert + 222, rem_len);
+			end_cert + 222, rem_len);
 	cert_tlv_len += rem_len;
 
 	cert_tlv[cert_tlv_len++] = 0x42;
@@ -1001,7 +1002,7 @@ cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 
 		if (cie_rsa_raw(priv->dapp_mod, 256, priv->dapp_exp, priv->dapp_exp_len,
 				    int_resp + 8, 256, int_plain, 256, 1) != SC_SUCCESS ||
-		    		int_plain[0] != 0x6A || int_plain[255] != 0xBC)
+				int_plain[0] != 0x6A || int_plain[255] != 0xBC)
 			goto out;
 
 		if (EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL) != 1 ||
@@ -1170,10 +1171,11 @@ cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
 		size_t count, unsigned long *flags)
 {
 	return sc_get_iso7816_driver()->ops->read_binary(
-		card, idx, buf, MIN(count, (size_t)CIE_MAX_READ_SIZE), flags);
+			card, idx, buf, MIN(count, (size_t)CIE_MAX_READ_SIZE), flags);
 }
 
-static struct cie_sm_priv *cie_sm_data(sc_card_t *card)
+static struct cie_sm_priv *
+cie_sm_data(sc_card_t *card)
 {
 	struct iso_sm_ctx *ctx = card->sm_ctx.info.cmd_data;
 
@@ -1202,8 +1204,8 @@ cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *data)
 	data->pin1.max_tries = (ref == CIE_PUK_REF) ? 10 : 3;
 	data->pin1.tries_left = -1;
 	data->pin1.logged_in = (ref == CIE_PIN_REF && !sm)
-						? SC_PIN_STATE_LOGGED_OUT
-						: SC_PIN_STATE_UNKNOWN;
+					       ? SC_PIN_STATE_LOGGED_OUT
+					       : SC_PIN_STATE_UNKNOWN;
 
 	if (!sm)
 		return;
@@ -1300,7 +1302,9 @@ cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 		LOG_TEST_RET(card->ctx, sc_check_sw(card, apdu.sw1, apdu.sw2), "RESET RETRY SW error");
 
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x2C, 0x02, ref);
-		apdu.data = data->pin2.data; apdu.datalen = 8; apdu.lc = 8;
+		apdu.data = data->pin2.data;
+		apdu.datalen = 8;
+		apdu.lc = 8;
 		r = sc_transmit_apdu(card, &apdu);
 		LOG_TEST_RET(card->ctx, r, "SET NEW PIN failed");
 		return sc_check_sw(card, apdu.sw1, apdu.sw2);
@@ -1349,7 +1353,7 @@ cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen,
 	if (hash != 0) {
 		size_t elen = sizeof(encoded);
 		r = sc_pkcs1_encode(card->ctx, hash | SC_ALGORITHM_RSA_PAD_NONE,
-				    data, datalen, encoded, &elen, 2048, NULL);
+				data, datalen, encoded, &elen, 2048, NULL);
 		LOG_TEST_RET(card->ctx, r, "sc_pkcs1_encode failed");
 		data = encoded;
 		datalen = elen;
@@ -1372,7 +1376,7 @@ cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen,
 		 * only when enough PIN retries remain to avoid locking the card.
 		 */
 		if (cie_handshake(card) == SC_SUCCESS) {
-			struct sc_pin_cmd_data pin_info = { 0 };
+			struct sc_pin_cmd_data pin_info = {0};
 
 			cie_pin_get_info(card, CIE_PIN_REF, &pin_info);
 			if (pin_info.pin1.tries_left > 1)
@@ -1408,8 +1412,7 @@ int
 iasecc_cie_init(sc_card_t *card)
 {
 	static const char *const family_names[] = {
-			"unknown", "Gemalto", "NXP", "STMicroelectronics", "ITJ4"
-	};
+			"unknown", "Gemalto", "NXP", "STMicroelectronics", "ITJ4"};
 	struct cie_priv *priv = calloc(1, sizeof(*priv));
 	unsigned long flags;
 	int r;
