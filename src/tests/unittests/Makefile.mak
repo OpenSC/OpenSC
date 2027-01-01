@@ -15,6 +15,9 @@ TARGETS = $(TARGETS) compression.exe
 
 !IF "$(OPENSSL_DEF)" == "/DENABLE_OPENSSL"
 TARGETS = $(TARGETS) sm.exe pkcs11-verify.exe
+!IF "$(SM_DEF)" == "/DENABLE_SM"
+TARGETS = $(TARGETS) epass2003.exe
+!ENDIF
 !ENDIF
 
 LIBS = $(TOPDIR)\src\libopensc\opensc_a.lib \

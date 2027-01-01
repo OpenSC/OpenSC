@@ -112,6 +112,8 @@ typedef struct epass2003_exdata_st {
 	unsigned char bFipsCertification;	/* fips mode Alg */
 	unsigned char currAlg;		/* current Alg */
 	unsigned int  ecAlgFlags; 	/* Ec Alg mechanism type*/
+	unsigned char signMsePending;	/* FIPS RSA sign: MSE deferred until compute_signature() */
+	unsigned short signFid;		/* sign key FID (0x2900 + 0x20 * key_ref) */
 	/* Absolute path (starting with 3F00) of the DF that was selected last,
 	 * or cur_df_len == 0 if it is not known. Try to avoid selecting the same
 	 * DF twice to preserve the security status which would otherwise be
@@ -410,7 +412,13 @@ aes128_encrypt_cmac_ft(struct sc_card *card, const unsigned char *key, int keysi
 	for (int i = 0; i < 16; i++) {
 		data2[i] = data2[i] ^ k2Bin[offset + i];
 	}
-	r = openssl_enc(alg, key, iv, data2, 16, output);
+	EVP_CIPHER *cbc = sc_evp_cipher(card->ctx, "AES-128-CBC");
+	if (cbc == NULL) {
+		sc_evp_cipher_free(alg);
+		return SC_ERROR_INTERNAL;
+	}
+	r = openssl_enc(cbc, key, iv, data2, 16, output);
+	sc_evp_cipher_free(cbc);
 	sc_evp_cipher_free(alg);
 	if (r != SC_SUCCESS)
 		sc_log_openssl(card->ctx);
@@ -491,6 +499,86 @@ aes128_encrypt_ecb(struct sc_card *card, const unsigned char *key, int keysize,
 	return r;
 }
 
+static void
+cmac_subkey_double(const unsigned char in[16], unsigned char out[16])
+{
+	int carry = 0;
+	int i;
+
+	for (i = 15; i >= 0; i--) {
+		int next = (in[i] >> 7) & 1;
+		out[i] = (unsigned char)((in[i] << 1) | carry);
+		carry = next;
+	}
+	if (carry)
+		out[15] ^= 0x87;
+}
+
+/* AES-128-CMAC with an explicit 16-byte chaining IV (OpenSSL's CMAC
+ * interface has no IV parameter). Used for FIPS SM response MACs. */
+static int
+aes128_encrypt_cmac_iv(struct sc_card *card, const unsigned char *key,
+		const unsigned char *input, size_t length,
+		unsigned char output[16], const unsigned char iv[16])
+{
+	unsigned char zero[16] = {0};
+	unsigned char l[16];
+	unsigned char k1[16];
+	unsigned char k2[16];
+	unsigned char chain[16];
+	unsigned char block[16];
+	unsigned char enc[16];
+	const unsigned char *subkey;
+	size_t blocks;
+	size_t i;
+	int complete = (length > 0 && length % 16 == 0);
+	int r;
+
+	r = aes128_encrypt_ecb(card, key, 128, zero, 16, l);
+	if (r != SC_SUCCESS)
+		return r;
+	cmac_subkey_double(l, k1);
+	cmac_subkey_double(k1, k2);
+
+	if (complete) {
+		blocks = length / 16;
+		subkey = k1;
+	} else {
+		blocks = length / 16 + 1;
+		subkey = k2;
+	}
+	memcpy(chain, iv, 16);
+
+	for (i = 0; i < blocks; i++) {
+		size_t offset = i * 16;
+		int j;
+
+		memset(block, 0, sizeof(block));
+		if (i + 1 == blocks) {
+			if (complete) {
+				memcpy(block, input + offset, 16);
+			} else {
+				size_t rem = length - offset;
+
+				if (rem > 0)
+					memcpy(block, input + offset, rem);
+				block[rem] = 0x80;
+			}
+			for (j = 0; j < 16; j++)
+				block[j] ^= subkey[j];
+		} else {
+			memcpy(block, input + offset, 16);
+		}
+		for (j = 0; j < 16; j++)
+			block[j] ^= chain[j];
+		r = aes128_encrypt_ecb(card, key, 128, block, 16, enc);
+		if (r != SC_SUCCESS)
+			return r;
+		memcpy(chain, enc, 16);
+	}
+	memcpy(output, chain, 16);
+	return SC_SUCCESS;
+}
 
 static int
 aes128_encrypt_cbc(struct sc_card *card, const unsigned char *key, int keysize, unsigned char iv[16],
@@ -1453,12 +1541,6 @@ epass2003_check_response_mac_and_sw(struct sc_card *card, struct sc_apdu *sm)
 	p += taglen;
 	left -= taglen;
 
-	/* no documentation/real hardware to test, the response is accepted without MAC check */
-	if (exdata->bFipsCertification) {
-		sc_log(card->ctx, "Warning, MAC is not checked");
-		return 0;
-	}
-
 	/* Next tag must be DO 0x8E */
 	tag_start = p;
 	if (SC_SUCCESS != epass2003_sm_read_tag(card, &p, left, &cla, &tag, &taglen) || p == NULL)
@@ -1477,6 +1559,20 @@ epass2003_check_response_mac_and_sw(struct sc_card *card, struct sc_apdu *sm)
 		blocksize = 8;
 
 	mac_len = tag_start - in;
+
+	if (exdata->bFipsCertification) {
+		unsigned char cmac[16];
+
+		/* FIPS response MAC: AES-128-CMAC with the current MAC
+		 * chaining value as IV over DO87 (if present) and DO99,
+		 * truncated to 8 bytes. */
+		if (aes128_encrypt_cmac_iv(card, exdata->sk_mac, in, mac_len, cmac,
+				    exdata->icv_mac) == SC_SUCCESS &&
+				!memcmp(mac_val, cmac, 8))
+			ret = 0;
+		return ret;
+	}
+
 	if (NULL == (data = calloc(1, mac_len + blocksize)))
 		goto end;
 	if (NULL == (mac = malloc(mac_len + blocksize)))
@@ -2273,13 +2369,14 @@ epass2003_set_security_env(struct sc_card *card, const sc_security_env_t * env, 
 	u8 sbuf[SC_MAX_APDU_BUFFER_SIZE] = {0};
 	u8 *p;
 	unsigned short fid = 0;
-	int r, locked = 0;
+	int r, locked = 0, defer_mse = 0;
 	epass2003_exdata *exdata = NULL;
 
 	if (!card->drv_data)
 		return SC_ERROR_INVALID_ARGUMENTS;
 
 	exdata = (epass2003_exdata *)card->drv_data;
+	exdata->signMsePending = 0;
 
 	sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x22, 0x41, 0);
 
@@ -2315,8 +2412,17 @@ epass2003_set_security_env(struct sc_card *card, const sc_security_env_t * env, 
 		}
 	} else if (env->algorithm == SC_ALGORITHM_RSA) {
 		exdata->currAlg = SC_ALGORITHM_RSA;
-		apdu.p2 = 0xB8;
-		sc_log(card->ctx, "setenv RSA Algorithm alg_flags = %0lx\n", env->algorithm_flags);
+		if (exdata->bFipsCertification && env->operation == SC_SEC_OPERATION_SIGN && se_num <= 0) {
+			/* Choose modern vs legacy MSE in epass2003_compute_signature()
+			 * once the PKCS#1 v1.5 DigestInfo block is available. */
+			exdata->signMsePending = 1;
+			exdata->signFid = fid;
+			defer_mse = 1;
+			sc_log(card->ctx, "setenv RSA FIPS sign deferred, fid 0x%04x\n", fid);
+		} else {
+			apdu.p2 = 0xB8;
+			sc_log(card->ctx, "setenv RSA Algorithm alg_flags = %0lx\n", env->algorithm_flags);
+		}
 	} else {
 		sc_log(card->ctx, "%0lx Alg Not Supported!", env->algorithm);
 	}
@@ -2326,7 +2432,7 @@ epass2003_set_security_env(struct sc_card *card, const sc_security_env_t * env, 
 		LOG_TEST_RET(card->ctx, r, "sc_lock() failed");
 		locked = 1;
 	}
-	if (apdu.datalen != 0) {
+	if (!defer_mse && apdu.datalen != 0) {
 		r = sc_transmit_apdu_t(card, &apdu);
 		if (r) {
 			sc_log(card->ctx, "%s: APDU transmit failed", sc_strerror(r));
@@ -2457,6 +2563,116 @@ static int epass2003_decipher(struct sc_card *card, const u8 * data, size_t data
 	LOG_FUNC_RETURN(card->ctx, sc_check_sw(card, apdu.sw1, apdu.sw2));
 }
 
+static int
+epass2003_send_sign_mse(struct sc_card *card, unsigned char p2, unsigned char alg_ref,
+		unsigned short fid)
+{
+	int r;
+	struct sc_apdu apdu;
+	u8 sbuf[7];
+
+	sbuf[0] = 0x80;
+	sbuf[1] = 0x01;
+	sbuf[2] = alg_ref;
+	sbuf[3] = 0x81;
+	sbuf[4] = 0x02;
+	sbuf[5] = (u8)(fid >> 8);
+	sbuf[6] = (u8)(fid & 0xff);
+
+	sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x22, 0x41, p2);
+	apdu.data = sbuf;
+	apdu.lc = sizeof(sbuf);
+	apdu.datalen = sizeof(sbuf);
+
+	r = sc_transmit_apdu_t(card, &apdu);
+	LOG_TEST_RET(card->ctx, r, "APDU transmit failed");
+	return sc_check_sw(card, apdu.sw1, apdu.sw2);
+}
+
+static int
+epass2003_is_pkcs1_sha256_digestinfo(const u8 *data, size_t datalen)
+{
+	static const u8 sha256_digestinfo[] = {
+			0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01,
+			0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20};
+	size_t sep = 2;
+
+	if (data == NULL || datalen < 2 + 8 + 1 + sizeof(sha256_digestinfo) + 32)
+		return 0;
+	if (data[0] != 0x00 || data[1] != 0x01)
+		return 0;
+	while (sep < datalen && data[sep] == 0xFF)
+		sep++;
+	if (sep < 2 + 8 || sep >= datalen || data[sep] != 0x00)
+		return 0;
+	if (datalen != sep + 1 + sizeof(sha256_digestinfo) + 32)
+		return 0;
+	if (memcmp(data + sep + 1, sha256_digestinfo, sizeof(sha256_digestinfo)) != 0)
+		return 0;
+	return 1;
+}
+
+static int
+epass2003_modern_rsa_sign(struct sc_card *card, const u8 *digest, size_t digestlen,
+		u8 *out, size_t outlen)
+{
+	int r;
+	struct sc_apdu apdu;
+	u8 rbuf[SC_MAX_APDU_BUFFER_SIZE] = {0};
+	epass2003_exdata *exdata = (epass2003_exdata *)card->drv_data;
+
+	LOG_FUNC_CALLED(card->ctx);
+
+	r = epass2003_send_sign_mse(card, 0xB6, 0x82, exdata->signFid);
+	if (r != SC_SUCCESS)
+		return r;
+
+	sc_format_apdu(card, &apdu, SC_APDU_CASE_4_EXT, 0x2A, 0x9E, 0x9A);
+	apdu.resp = rbuf;
+	apdu.resplen = sizeof(rbuf);
+	apdu.le = 0;
+	apdu.data = digest;
+	apdu.lc = digestlen;
+	apdu.datalen = digestlen;
+
+	r = sc_transmit_apdu_t(card, &apdu);
+	LOG_TEST_RET(card->ctx, r, "APDU transmit failed");
+
+	if (apdu.sw1 == 0x90 && apdu.sw2 == 0x00) {
+		size_t len = apdu.resplen > outlen ? outlen : apdu.resplen;
+		memcpy(out, apdu.resp, len);
+		LOG_FUNC_RETURN(card->ctx, (int)len);
+	}
+
+	LOG_FUNC_RETURN(card->ctx, sc_check_sw(card, apdu.sw1, apdu.sw2));
+}
+
+static int
+epass2003_compute_signature(struct sc_card *card, const u8 *data, size_t datalen,
+		u8 *out, size_t outlen)
+{
+	int r;
+	epass2003_exdata *exdata = NULL;
+
+	if (!card->drv_data)
+		return SC_ERROR_INVALID_ARGUMENTS;
+
+	exdata = (epass2003_exdata *)card->drv_data;
+
+	if (exdata->bFipsCertification && exdata->currAlg == SC_ALGORITHM_RSA && exdata->signMsePending) {
+		exdata->signMsePending = 0;
+		if (epass2003_is_pkcs1_sha256_digestinfo(data, datalen)) {
+			sc_log(card->ctx, "using modern RSA PKCS#1 v1.5 SHA-256 sign path");
+			return epass2003_modern_rsa_sign(card, data + datalen - 32, 32, out, outlen);
+		}
+		sc_log(card->ctx, "using legacy RSA sign path");
+		r = epass2003_send_sign_mse(card, 0xB8, 0x84, exdata->signFid);
+		if (r != SC_SUCCESS)
+			return r;
+	}
+
+	return epass2003_decipher(card, data, datalen, out, outlen);
+}
 
 static int
 acl_to_ac_byte(struct sc_card *card, const struct sc_acl_entry *e)
@@ -3573,7 +3789,7 @@ static struct sc_card_driver *sc_get_driver(void)
 	epass2003_ops.restore_security_env = epass2003_restore_security_env;
 	epass2003_ops.set_security_env = epass2003_set_security_env;
 	epass2003_ops.decipher = epass2003_decipher;
-	epass2003_ops.compute_signature = epass2003_decipher;
+	epass2003_ops.compute_signature = epass2003_compute_signature;
 	epass2003_ops.create_file = epass2003_create_file;
 	epass2003_ops.delete_file = epass2003_delete_file;
 	epass2003_ops.list_files = epass2003_list_files;
