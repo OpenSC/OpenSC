@@ -146,7 +146,6 @@ sc_pkcs15emu_cie_init_ex(sc_pkcs15_card_t *p15card, struct sc_aid *aid)
 	if (card->type != SC_CARD_TYPE_IASECC_CIE)
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_WRONG_CARD);
 
-	p15card->opts.use_pin_cache = 0;
 	p15card->opts.use_file_cache = SC_PKCS15_OPTS_CACHE_NO_FILES;
 
 	set_string(&p15card->tokeninfo->label, "CIE 3.0");

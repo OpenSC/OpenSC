@@ -62,6 +62,7 @@ struct cie_sm_priv {
 	u8 k_mac[16];
 	u8 ssc[8];
 	int in_transmit;
+	int pin_verified;
 };
 
 struct cie_priv {
@@ -1172,6 +1173,21 @@ cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
 		card, idx, buf, MIN(count, (size_t)CIE_MAX_READ_SIZE), flags);
 }
 
+static struct cie_sm_priv *cie_sm_data(sc_card_t *card)
+{
+	struct iso_sm_ctx *ctx = card->sm_ctx.info.cmd_data;
+
+	return cie_sm_active(card) ? ctx->priv_data : NULL;
+}
+
+static int
+cie_is_sm_error(int r)
+{
+	return r == SC_ERROR_ASN1_OBJECT_NOT_FOUND ||
+	       r == SC_ERROR_SM_AUTHENTICATION_FAILED ||
+	       r == SC_ERROR_SECURITY_STATUS_NOT_SATISFIED;
+}
+
 static void
 cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *data)
 {
@@ -1181,16 +1197,22 @@ cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *data)
 	sc_apdu_t apdu;
 	const u8 *p, *val;
 	size_t plen = 0, vallen = 0;
-	int active = cie_sm_active(card);
+	struct cie_sm_priv *sm = cie_sm_data(card);
 
 	data->pin1.max_tries = (ref == CIE_PUK_REF) ? 10 : 3;
 	data->pin1.tries_left = -1;
-	data->pin1.logged_in = (ref == CIE_PIN_REF && !active)
+	data->pin1.logged_in = (ref == CIE_PIN_REF && !sm)
 						? SC_PIN_STATE_LOGGED_OUT
 						: SC_PIN_STATE_UNKNOWN;
 
-	if (!active)
+	if (!sm)
 		return;
+
+	/* Polling with a stale SM channel can disrupt another client's login. */
+	if (ref == CIE_PIN_REF && sm->pin_verified) {
+		data->pin1.logged_in = SC_PIN_STATE_LOGGED_IN;
+		return;
+	}
 
 	sc_format_apdu(card, &apdu, SC_APDU_CASE_4_SHORT, 0xCB, 0x3F, 0xFF);
 	apdu.data = req;
@@ -1230,6 +1252,7 @@ cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *data)
 static int
 cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 {
+	struct cie_sm_priv *sm;
 	u8 ref = (u8)data->pin_reference;
 	sc_apdu_t apdu;
 	int r;
@@ -1251,8 +1274,16 @@ cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 	r = cie_ensure_sm(card);
 	LOG_TEST_RET(card->ctx, r, "SM restore failed before PIN command");
 
-	if (data->cmd == SC_PIN_CMD_VERIFY || data->cmd == SC_PIN_CMD_CHANGE)
-		return sc_get_iso7816_driver()->ops->pin_cmd(card, data);
+	sm = cie_sm_data(card);
+	if (sm)
+		sm->pin_verified = 0;
+	if (data->cmd == SC_PIN_CMD_VERIFY || data->cmd == SC_PIN_CMD_CHANGE) {
+		r = sc_get_iso7816_driver()->ops->pin_cmd(card, data);
+		sm = cie_sm_data(card);
+		if (sm && r == SC_SUCCESS && data->cmd == SC_PIN_CMD_VERIFY)
+			sm->pin_verified = 1;
+		return r;
+	}
 
 	if (data->cmd == SC_PIN_CMD_UNBLOCK) {
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x20, 0x00, CIE_PUK_REF);
@@ -1331,8 +1362,24 @@ cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen,
 	apdu.datalen = sizeof(mse_sign);
 	apdu.lc = sizeof(mse_sign);
 	r = sc_transmit_apdu(card, &apdu);
+	if (r == SC_SUCCESS)
+		r = sc_check_sw(card, apdu.sw1, apdu.sw2);
+	if (cie_is_sm_error(r)) {
+		/*
+		 * Another concurrent application may have renegotiated SM on the
+		 * card, invalidating our SM session and PIN state. Re-establish SM
+		 * so PKCS#11 can transparently re-authenticate via PIN cache, but
+		 * only when enough PIN retries remain to avoid locking the card.
+		 */
+		if (cie_handshake(card) == SC_SUCCESS) {
+			struct sc_pin_cmd_data pin_info = { 0 };
+
+			cie_pin_get_info(card, CIE_PIN_REF, &pin_info);
+			if (pin_info.pin1.tries_left > 1)
+				return SC_ERROR_SECURITY_STATUS_NOT_SATISFIED;
+		}
+	}
 	LOG_TEST_RET(card->ctx, r, "MSE SET SIGN failed");
-	LOG_TEST_RET(card->ctx, sc_check_sw(card, apdu.sw1, apdu.sw2), "MSE SET SIGN SW error");
 
 	sc_format_apdu_ex(&apdu, 0x00, 0x88, 0x00, 0x00, data, datalen, out, outlen);
 	apdu.le = 0;
