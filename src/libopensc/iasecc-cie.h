@@ -24,13 +24,13 @@
 
 #include "opensc.h"
 
-#define CIE_PIN_REF          0x81
-#define CIE_PUK_REF          0x82
-#define CIE_SIGN_KEY_REF     0x81
+#define CIE_PIN_REF	 0x81
+#define CIE_PUK_REF	 0x82
+#define CIE_SIGN_KEY_REF 0x81
 
-#define CIE_AUTH_ID          0x01
-#define CIE_PUK_ID           0x02
-#define CIE_CERT_ID          0x01
+#define CIE_AUTH_ID 0x01
+#define CIE_PUK_ID  0x02
+#define CIE_CERT_ID 0x01
 
 int iasecc_cie_match_card(sc_card_t *card);
 int iasecc_cie_init(sc_card_t *card);

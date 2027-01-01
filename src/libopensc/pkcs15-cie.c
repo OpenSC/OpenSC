@@ -26,17 +26,19 @@
 #include <string.h>
 
 #include "opensc.h"
+
 #include "cards.h"
 #include "common/compat_strlcpy.h"
 #include "iasecc-cie.h"
 #include "internal.h"
 #include "pkcs15.h"
 
-static const struct sc_pkcs15_id cie_auth_id = { { CIE_AUTH_ID }, 1 };
-static const struct sc_pkcs15_id cie_puk_id = { { CIE_PUK_ID }, 1 };
-static const struct sc_pkcs15_id cie_cert_id = { { CIE_CERT_ID }, 1 };
+static const struct sc_pkcs15_id cie_auth_id = {{CIE_AUTH_ID}, 1};
+static const struct sc_pkcs15_id cie_puk_id = {{CIE_PUK_ID}, 1 };
+static const struct sc_pkcs15_id cie_cert_id = {{CIE_CERT_ID }, 1};
 
-static int cie_add_certificate(sc_pkcs15_card_t *p15card)
+static int
+cie_add_certificate(sc_pkcs15_card_t *p15card)
 {
 	struct sc_pkcs15_cert_info info;
 	struct sc_pkcs15_object obj;
@@ -54,7 +56,8 @@ static int cie_add_certificate(sc_pkcs15_card_t *p15card)
 	return sc_pkcs15emu_add_x509_cert(p15card, &obj, &info);
 }
 
-static int cie_add_private_key(sc_pkcs15_card_t *p15card)
+static int
+cie_add_private_key(sc_pkcs15_card_t *p15card)
 {
 	struct sc_pkcs15_prkey_info info;
 	struct sc_pkcs15_object obj;
@@ -75,7 +78,8 @@ static int cie_add_private_key(sc_pkcs15_card_t *p15card)
 	return sc_pkcs15emu_add_rsa_prkey(p15card, &obj, &info);
 }
 
-static int cie_add_puk(sc_pkcs15_card_t *p15card)
+static int
+cie_add_puk(sc_pkcs15_card_t *p15card)
 {
 	struct sc_pkcs15_auth_info info;
 	struct sc_pkcs15_object obj;
@@ -102,7 +106,8 @@ static int cie_add_puk(sc_pkcs15_card_t *p15card)
 	return sc_pkcs15emu_add_pin_obj(p15card, &obj, &info);
 }
 
-static int cie_add_pin(sc_pkcs15_card_t *p15card)
+static int
+cie_add_pin(sc_pkcs15_card_t *p15card)
 {
 	struct sc_pkcs15_auth_info info;
 	struct sc_pkcs15_object obj;
@@ -129,10 +134,11 @@ static int cie_add_pin(sc_pkcs15_card_t *p15card)
 	return sc_pkcs15emu_add_pin_obj(p15card, &obj, &info);
 }
 
-int sc_pkcs15emu_cie_init_ex(sc_pkcs15_card_t *p15card, struct sc_aid *aid)
+int
+sc_pkcs15emu_cie_init_ex(sc_pkcs15_card_t *p15card, struct sc_aid *aid)
 {
 	sc_card_t *card = p15card->card;
-	char serial[13] = { 0 };
+	char serial[13] = {0};
 	int r;
 
 	(void)aid;

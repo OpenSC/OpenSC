@@ -45,9 +45,9 @@
 
 #if defined(ENABLE_OPENSSL) && defined(ENABLE_SM)
 
-#define CIE_SM_SEND_SIZE     0xE7
-#define CIE_PLAIN_SEND_SIZE  255
-#define CIE_MAX_READ_SIZE    128
+#define CIE_SM_SEND_SIZE    0xE7
+#define CIE_PLAIN_SEND_SIZE 255
+#define CIE_MAX_READ_SIZE   128
 
 enum cie_chip_family {
 	CIE_CHIP_UNKNOWN = 0,
@@ -85,12 +85,10 @@ struct cie_priv {
 #define CIE_DATA(card) ((struct cie_priv *)((card)->drv_data))
 
 static const u8 cie_ias_root_aid[] = {
-	0xA0, 0x00, 0x00, 0x00, 0x30, 0x80, 0x00, 0x00, 0x00, 0x09, 0x81, 0x60, 0x01
-};
+		0xA0, 0x00, 0x00, 0x00, 0x30, 0x80, 0x00, 0x00, 0x00, 0x09, 0x81, 0x60, 0x01};
 
 static const u8 cie_df_aid[] = {
-	0xA0, 0x00, 0x00, 0x00, 0x00, 0x39
-};
+		0xA0, 0x00, 0x00, 0x00, 0x00, 0x39};
 
 /*
  * Publicly documented terminal key pair (PuK.CV / PrK.CV) used for External
@@ -101,73 +99,72 @@ static const u8 cie_df_aid[] = {
  *   https://github.com/italia/cie-middleware
  */
 static const u8 cie_extauth_privexp[256] = {
-	0x18, 0x6B, 0x31, 0x48, 0x8C, 0x25, 0xDC, 0xF8, 0x5D, 0x95, 0x3D, 0x36, 0x30, 0xC0, 0xD0, 0x73,
-	0xBA, 0x1C, 0x6A, 0xA2, 0x45, 0x81, 0xAD, 0x25, 0x4F, 0x3B, 0x67, 0x19, 0xC5, 0xD7, 0x2C, 0xCA,
-	0x3E, 0x5C, 0xDC, 0x5A, 0x1E, 0x53, 0x16, 0x57, 0x8D, 0x75, 0x95, 0x4F, 0xF7, 0x3B, 0x23, 0x7B,
-	0x53, 0x2C, 0x9F, 0x8D, 0xE4, 0xA2, 0xC4, 0xC9, 0x11, 0x38, 0x5A, 0x23, 0xE6, 0x3E, 0x33, 0xE4,
-	0x7E, 0xE4, 0x5E, 0x66, 0xEF, 0xD4, 0x9B, 0x18, 0xE0, 0x2C, 0xFF, 0x87, 0x59, 0x8C, 0x39, 0x10,
-	0x9E, 0x8F, 0x86, 0xA6, 0x6B, 0xC3, 0x30, 0x24, 0x9C, 0xE3, 0xFC, 0xAD, 0x65, 0x5D, 0xCD, 0xBF,
-	0x98, 0xC9, 0xC5, 0xE4, 0x79, 0x32, 0x1A, 0xF5, 0x3B, 0x51, 0x7D, 0x04, 0x10, 0x61, 0x88, 0x0A,
-	0x64, 0x7B, 0xBE, 0x0F, 0xF8, 0x13, 0x68, 0x34, 0x70, 0xE6, 0xC5, 0x00, 0x94, 0xCE, 0x81, 0xD0,
-	0x64, 0xE2, 0x04, 0xE3, 0x51, 0xBD, 0x3A, 0xE0, 0xA7, 0x94, 0x7D, 0x8E, 0x91, 0xC3, 0xFD, 0x5C,
-	0x0A, 0x15, 0x23, 0x3C, 0x34, 0x9A, 0x52, 0x15, 0xA4, 0xE6, 0x6E, 0x21, 0xC5, 0xD3, 0x34, 0x98,
-	0xE7, 0x19, 0x91, 0xEA, 0x24, 0x47, 0x3B, 0x29, 0xF1, 0x47, 0x5F, 0x6F, 0xD9, 0xBE, 0x39, 0x96,
-	0xE1, 0x9B, 0xD4, 0x74, 0xFA, 0xD1, 0xB4, 0x1E, 0xA0, 0xDC, 0xD2, 0xFC, 0x16, 0xC9, 0xBF, 0xFA,
-	0x07, 0x1B, 0xFE, 0xC1, 0xB2, 0x24, 0x15, 0x18, 0x48, 0x11, 0xC1, 0x98, 0x5F, 0xBF, 0xE3, 0xE7,
-	0xB4, 0xF4, 0x4A, 0x4B, 0x3C, 0x8D, 0xFA, 0xB4, 0xD9, 0x0C, 0xEC, 0xFC, 0x5E, 0x60, 0x8D, 0x67,
-	0x3E, 0x67, 0x62, 0xC6, 0x2C, 0xB7, 0x98, 0x34, 0x12, 0x71, 0x14, 0x9B, 0xA6, 0x88, 0x16, 0x2E,
-	0xC7, 0xD0, 0xE3, 0x46, 0x8F, 0x65, 0xA9, 0x4A, 0xB4, 0xAD, 0x1A, 0xB6, 0x7E, 0x37, 0xBF, 0xC1
-};
+		0x18, 0x6B, 0x31, 0x48, 0x8C, 0x25, 0xDC, 0xF8, 0x5D, 0x95, 0x3D, 0x36, 0x30, 0xC0, 0xD0, 0x73,
+		0xBA, 0x1C, 0x6A, 0xA2, 0x45, 0x81, 0xAD, 0x25, 0x4F, 0x3B, 0x67, 0x19, 0xC5, 0xD7, 0x2C, 0xCA,
+		0x3E, 0x5C, 0xDC, 0x5A, 0x1E, 0x53, 0x16, 0x57, 0x8D, 0x75, 0x95, 0x4F, 0xF7, 0x3B, 0x23, 0x7B,
+		0x53, 0x2C, 0x9F, 0x8D, 0xE4, 0xA2, 0xC4, 0xC9, 0x11, 0x38, 0x5A, 0x23, 0xE6, 0x3E, 0x33, 0xE4,
+		0x7E, 0xE4, 0x5E, 0x66, 0xEF, 0xD4, 0x9B, 0x18, 0xE0, 0x2C, 0xFF, 0x87, 0x59, 0x8C, 0x39, 0x10,
+		0x9E, 0x8F, 0x86, 0xA6, 0x6B, 0xC3, 0x30, 0x24, 0x9C, 0xE3, 0xFC, 0xAD, 0x65, 0x5D, 0xCD, 0xBF,
+		0x98, 0xC9, 0xC5, 0xE4, 0x79, 0x32, 0x1A, 0xF5, 0x3B, 0x51, 0x7D, 0x04, 0x10, 0x61, 0x88, 0x0A,
+		0x64, 0x7B, 0xBE, 0x0F, 0xF8, 0x13, 0x68, 0x34, 0x70, 0xE6, 0xC5, 0x00, 0x94, 0xCE, 0x81, 0xD0,
+		0x64, 0xE2, 0x04, 0xE3, 0x51, 0xBD, 0x3A, 0xE0, 0xA7, 0x94, 0x7D, 0x8E, 0x91, 0xC3, 0xFD, 0x5C,
+		0x0A, 0x15, 0x23, 0x3C, 0x34, 0x9A, 0x52, 0x15, 0xA4, 0xE6, 0x6E, 0x21, 0xC5, 0xD3, 0x34, 0x98,
+		0xE7, 0x19, 0x91, 0xEA, 0x24, 0x47, 0x3B, 0x29, 0xF1, 0x47, 0x5F, 0x6F, 0xD9, 0xBE, 0x39, 0x96,
+		0xE1, 0x9B, 0xD4, 0x74, 0xFA, 0xD1, 0xB4, 0x1E, 0xA0, 0xDC, 0xD2, 0xFC, 0x16, 0xC9, 0xBF, 0xFA,
+		0x07, 0x1B, 0xFE, 0xC1, 0xB2, 0x24, 0x15, 0x18, 0x48, 0x11, 0xC1, 0x98, 0x5F, 0xBF, 0xE3, 0xE7,
+		0xB4, 0xF4, 0x4A, 0x4B, 0x3C, 0x8D, 0xFA, 0xB4, 0xD9, 0x0C, 0xEC, 0xFC, 0x5E, 0x60, 0x8D, 0x67,
+		0x3E, 0x67, 0x62, 0xC6, 0x2C, 0xB7, 0x98, 0x34, 0x12, 0x71, 0x14, 0x9B, 0xA6, 0x88, 0x16, 0x2E,
+		0xC7, 0xD0, 0xE3, 0x46, 0x8F, 0x65, 0xA9, 0x4A, 0xB4, 0xAD, 0x1A, 0xB6, 0x7E, 0x37, 0xBF, 0xC1};
 
 static const u8 cie_ts_module[256] = {
-	0xba, 0x28, 0x37, 0xab, 0x4c, 0x6b, 0xb8, 0x27, 0x57, 0x7b, 0xff, 0x4e, 0xb7, 0xb1, 0xe4, 0x9c,
-	0xdd, 0xe0, 0xf1, 0x66, 0x14, 0xd1, 0xef, 0x24, 0xc1, 0xb7, 0x5c, 0xf7, 0x0f, 0xb1, 0x2c, 0xd1,
-	0x8f, 0x4d, 0x14, 0xe2, 0x81, 0x4b, 0xa4, 0x87, 0x7e, 0xa8, 0x00, 0xe1, 0x75, 0x90, 0x60, 0x76,
-	0xb5, 0x62, 0xba, 0x53, 0x59, 0x73, 0xc5, 0xd8, 0xb3, 0x78, 0x05, 0x1d, 0x8a, 0xfc, 0x74, 0x07,
-	0xa1, 0xd9, 0x19, 0x52, 0x9e, 0x03, 0xc1, 0x06, 0xcd, 0xa1, 0x8d, 0x69, 0x9a, 0xfb, 0x0d, 0x8a,
-	0xb4, 0xfd, 0xdd, 0x9d, 0xc7, 0x19, 0x15, 0x9a, 0x50, 0xde, 0x94, 0x68, 0xf0, 0x2a, 0xb1, 0x03,
-	0xe2, 0x82, 0xa5, 0x0e, 0x71, 0x6e, 0xc2, 0x3c, 0xda, 0x5b, 0xfc, 0x4a, 0x23, 0x2b, 0x09, 0xa4,
-	0xb2, 0xc7, 0x07, 0x45, 0x93, 0x95, 0x49, 0x09, 0x9b, 0x44, 0x83, 0xcb, 0xae, 0x62, 0xd0, 0x09,
-	0x96, 0x74, 0xdb, 0xf6, 0xf3, 0x9b, 0x72, 0x23, 0xa9, 0x9d, 0x88, 0xe3, 0x3f, 0x1a, 0x0c, 0xde,
-	0xde, 0xeb, 0xbd, 0xc3, 0x55, 0x17, 0xab, 0xe9, 0x88, 0x0a, 0xab, 0x24, 0x0e, 0x1e, 0xa1, 0x66,
-	0x28, 0x3a, 0x27, 0x4a, 0x9a, 0xd9, 0x3b, 0x4b, 0x1d, 0x19, 0xf3, 0x67, 0x9f, 0x3e, 0x8b, 0x5f,
-	0xf6, 0xa1, 0xe0, 0xed, 0x73, 0x6e, 0x84, 0xd5, 0xab, 0xe0, 0x3c, 0x59, 0xe7, 0x34, 0x6b, 0x42,
-	0x18, 0x75, 0x5d, 0x75, 0x36, 0x6c, 0xbf, 0x41, 0x36, 0xf0, 0xa2, 0x6c, 0x3d, 0xc7, 0x0a, 0x69,
-	0xab, 0xaa, 0xf6, 0x6e, 0x13, 0xa1, 0xb2, 0xfa, 0xad, 0x05, 0x2c, 0xa6, 0xec, 0x9c, 0x51, 0xe2,
-	0xae, 0xd1, 0x4d, 0x16, 0xe0, 0x90, 0x25, 0x4d, 0xc3, 0xf6, 0x4e, 0xa2, 0xbd, 0x8a, 0x83, 0x6b,
-	0xba, 0x99, 0xde, 0xfa, 0xcb, 0xa3, 0xa6, 0x13, 0xae, 0xed, 0xd9, 0x3a, 0x96, 0x15, 0x27, 0x3d
-};
+		0xba, 0x28, 0x37, 0xab, 0x4c, 0x6b, 0xb8, 0x27, 0x57, 0x7b, 0xff, 0x4e, 0xb7, 0xb1, 0xe4, 0x9c,
+		0xdd, 0xe0, 0xf1, 0x66, 0x14, 0xd1, 0xef, 0x24, 0xc1, 0xb7, 0x5c, 0xf7, 0x0f, 0xb1, 0x2c, 0xd1,
+		0x8f, 0x4d, 0x14, 0xe2, 0x81, 0x4b, 0xa4, 0x87, 0x7e, 0xa8, 0x00, 0xe1, 0x75, 0x90, 0x60, 0x76,
+		0xb5, 0x62, 0xba, 0x53, 0x59, 0x73, 0xc5, 0xd8, 0xb3, 0x78, 0x05, 0x1d, 0x8a, 0xfc, 0x74, 0x07,
+		0xa1, 0xd9, 0x19, 0x52, 0x9e, 0x03, 0xc1, 0x06, 0xcd, 0xa1, 0x8d, 0x69, 0x9a, 0xfb, 0x0d, 0x8a,
+		0xb4, 0xfd, 0xdd, 0x9d, 0xc7, 0x19, 0x15, 0x9a, 0x50, 0xde, 0x94, 0x68, 0xf0, 0x2a, 0xb1, 0x03,
+		0xe2, 0x82, 0xa5, 0x0e, 0x71, 0x6e, 0xc2, 0x3c, 0xda, 0x5b, 0xfc, 0x4a, 0x23, 0x2b, 0x09, 0xa4,
+		0xb2, 0xc7, 0x07, 0x45, 0x93, 0x95, 0x49, 0x09, 0x9b, 0x44, 0x83, 0xcb, 0xae, 0x62, 0xd0, 0x09,
+		0x96, 0x74, 0xdb, 0xf6, 0xf3, 0x9b, 0x72, 0x23, 0xa9, 0x9d, 0x88, 0xe3, 0x3f, 0x1a, 0x0c, 0xde,
+		0xde, 0xeb, 0xbd, 0xc3, 0x55, 0x17, 0xab, 0xe9, 0x88, 0x0a, 0xab, 0x24, 0x0e, 0x1e, 0xa1, 0x66,
+		0x28, 0x3a, 0x27, 0x4a, 0x9a, 0xd9, 0x3b, 0x4b, 0x1d, 0x19, 0xf3, 0x67, 0x9f, 0x3e, 0x8b, 0x5f,
+		0xf6, 0xa1, 0xe0, 0xed, 0x73, 0x6e, 0x84, 0xd5, 0xab, 0xe0, 0x3c, 0x59, 0xe7, 0x34, 0x6b, 0x42,
+		0x18, 0x75, 0x5d, 0x75, 0x36, 0x6c, 0xbf, 0x41, 0x36, 0xf0, 0xa2, 0x6c, 0x3d, 0xc7, 0x0a, 0x69,
+		0xab, 0xaa, 0xf6, 0x6e, 0x13, 0xa1, 0xb2, 0xfa, 0xad, 0x05, 0x2c, 0xa6, 0xec, 0x9c, 0x51, 0xe2,
+		0xae, 0xd1, 0x4d, 0x16, 0xe0, 0x90, 0x25, 0x4d, 0xc3, 0xf6, 0x4e, 0xa2, 0xbd, 0x8a, 0x83, 0x6b,
+		0xba, 0x99, 0xde, 0xfa, 0xcb, 0xa3, 0xa6, 0x13, 0xae, 0xed, 0xd9, 0x3a, 0x96, 0x15, 0x27, 0x3d};
 
 static const u8 cie_ts_privexp[256] = {
-	0x47, 0x16, 0xc2, 0xa3, 0x8c, 0xcc, 0x7a, 0x07, 0xb4, 0x15, 0xeb, 0x1a, 0x61, 0x75, 0xf2, 0xaa,
-	0xa0, 0xe4, 0x9c, 0xea, 0xf1, 0xba, 0x75, 0xcb, 0xa0, 0x9a, 0x68, 0x4b, 0x04, 0xd8, 0x11, 0x18,
-	0x79, 0xd3, 0xe2, 0xcc, 0xd8, 0xb9, 0x4d, 0x3c, 0x5c, 0xf6, 0xc5, 0x57, 0x53, 0xf0, 0xed, 0x95,
-	0x87, 0x91, 0x0b, 0x3c, 0x77, 0x25, 0x8a, 0x01, 0x46, 0x0f, 0xe8, 0x4c, 0x2e, 0xde, 0x57, 0x64,
-	0xee, 0xbe, 0x9c, 0x37, 0xfb, 0x95, 0xcd, 0x69, 0xce, 0xaf, 0x09, 0xf4, 0xb1, 0x35, 0x7c, 0x27,
-	0x63, 0x14, 0xab, 0x43, 0xec, 0x5b, 0x3c, 0xef, 0xb0, 0x40, 0x3f, 0x86, 0x8f, 0x68, 0x8e, 0x2e,
-	0xc0, 0x9a, 0x49, 0x73, 0xe9, 0x87, 0x75, 0x6f, 0x8d, 0xa7, 0xa1, 0x01, 0xa2, 0xca, 0x75, 0xa5,
-	0x4a, 0x8c, 0x4c, 0xcf, 0x9a, 0x1b, 0x61, 0x47, 0xe4, 0xde, 0x56, 0x42, 0x3a, 0xf7, 0x0b, 0x20,
-	0x67, 0x17, 0x9c, 0x5e, 0xeb, 0x64, 0x68, 0x67, 0x86, 0x34, 0x78, 0xd7, 0x52, 0xc7, 0xf4, 0x12,
-	0xdb, 0x27, 0x75, 0x41, 0x57, 0x5a, 0xa0, 0x61, 0x9d, 0x30, 0xbc, 0xcc, 0x8d, 0x87, 0xe6, 0x17,
-	0x0b, 0x33, 0x43, 0x9a, 0x2c, 0x93, 0xf2, 0xd9, 0x7e, 0x18, 0xc0, 0xa8, 0x23, 0x43, 0xa6, 0x01,
-	0x2a, 0x5b, 0xb1, 0x82, 0x28, 0x08, 0xf0, 0x1b, 0x5c, 0xfd, 0x85, 0x67, 0x3a, 0xc0, 0x96, 0x4c,
-	0x5f, 0x3c, 0xfd, 0x2d, 0xaf, 0x81, 0x42, 0x35, 0x97, 0x64, 0xa9, 0xad, 0xb9, 0xe3, 0xf7, 0x6d,
-	0xb6, 0x13, 0x46, 0x1c, 0x1b, 0xc9, 0x13, 0xdc, 0x9a, 0xc0, 0xab, 0x50, 0xd3, 0x65, 0xf7, 0x7c,
-	0xb9, 0x31, 0x94, 0xc9, 0x8a, 0xa9, 0x66, 0xd8, 0x9c, 0xdd, 0x55, 0x51, 0x25, 0xa5, 0xe5, 0x9e,
-	0xcf, 0x4f, 0xa3, 0xf0, 0xc3, 0xfd, 0x61, 0x0c, 0xd3, 0xd0, 0x56, 0x43, 0x93, 0x38, 0xfd, 0x81
-};
+		0x47, 0x16, 0xc2, 0xa3, 0x8c, 0xcc, 0x7a, 0x07, 0xb4, 0x15, 0xeb, 0x1a, 0x61, 0x75, 0xf2, 0xaa,
+		0xa0, 0xe4, 0x9c, 0xea, 0xf1, 0xba, 0x75, 0xcb, 0xa0, 0x9a, 0x68, 0x4b, 0x04, 0xd8, 0x11, 0x18,
+		0x79, 0xd3, 0xe2, 0xcc, 0xd8, 0xb9, 0x4d, 0x3c, 0x5c, 0xf6, 0xc5, 0x57, 0x53, 0xf0, 0xed, 0x95,
+		0x87, 0x91, 0x0b, 0x3c, 0x77, 0x25, 0x8a, 0x01, 0x46, 0x0f, 0xe8, 0x4c, 0x2e, 0xde, 0x57, 0x64,
+		0xee, 0xbe, 0x9c, 0x37, 0xfb, 0x95, 0xcd, 0x69, 0xce, 0xaf, 0x09, 0xf4, 0xb1, 0x35, 0x7c, 0x27,
+		0x63, 0x14, 0xab, 0x43, 0xec, 0x5b, 0x3c, 0xef, 0xb0, 0x40, 0x3f, 0x86, 0x8f, 0x68, 0x8e, 0x2e,
+		0xc0, 0x9a, 0x49, 0x73, 0xe9, 0x87, 0x75, 0x6f, 0x8d, 0xa7, 0xa1, 0x01, 0xa2, 0xca, 0x75, 0xa5,
+		0x4a, 0x8c, 0x4c, 0xcf, 0x9a, 0x1b, 0x61, 0x47, 0xe4, 0xde, 0x56, 0x42, 0x3a, 0xf7, 0x0b, 0x20,
+		0x67, 0x17, 0x9c, 0x5e, 0xeb, 0x64, 0x68, 0x67, 0x86, 0x34, 0x78, 0xd7, 0x52, 0xc7, 0xf4, 0x12,
+		0xdb, 0x27, 0x75, 0x41, 0x57, 0x5a, 0xa0, 0x61, 0x9d, 0x30, 0xbc, 0xcc, 0x8d, 0x87, 0xe6, 0x17,
+		0x0b, 0x33, 0x43, 0x9a, 0x2c, 0x93, 0xf2, 0xd9, 0x7e, 0x18, 0xc0, 0xa8, 0x23, 0x43, 0xa6, 0x01,
+		0x2a, 0x5b, 0xb1, 0x82, 0x28, 0x08, 0xf0, 0x1b, 0x5c, 0xfd, 0x85, 0x67, 0x3a, 0xc0, 0x96, 0x4c,
+		0x5f, 0x3c, 0xfd, 0x2d, 0xaf, 0x81, 0x42, 0x35, 0x97, 0x64, 0xa9, 0xad, 0xb9, 0xe3, 0xf7, 0x6d,
+		0xb6, 0x13, 0x46, 0x1c, 0x1b, 0xc9, 0x13, 0xdc, 0x9a, 0xc0, 0xab, 0x50, 0xd3, 0x65, 0xf7, 0x7c,
+		0xb9, 0x31, 0x94, 0xc9, 0x8a, 0xa9, 0x66, 0xd8, 0x9c, 0xdd, 0x55, 0x51, 0x25, 0xa5, 0xe5, 0x9e,
+		0xcf, 0x4f, 0xa3, 0xf0, 0xc3, 0xfd, 0x61, 0x0c, 0xd3, 0xd0, 0x56, 0x43, 0x93, 0x38, 0xfd, 0x81};
 
-static const u8 cie_ts_pubexp[4] = { 0x00, 0x01, 0x00, 0x01 };
+static const u8 cie_ts_pubexp[4] = {0x00, 0x01, 0x00, 0x01};
 
-static void cie_inc_ssc(u8 ssc[8])
+static void
+cie_inc_ssc(u8 ssc[8])
 {
 	int i;
 	for (i = 7; i >= 0 && ++ssc[i] == 0; i--)
 		;
 }
 
-static int cie_retail_mac(sc_context_t *ctx, const u8 k_mac[16], const u8 ssc[8],
-			  const u8 *data, size_t datalen, u8 mac[8])
+static int
+cie_retail_mac(sc_context_t *ctx, const u8 k_mac[16], const u8 ssc[8],
+		const u8 *data, size_t datalen, u8 mac[8])
 {
 	EVP_CIPHER_CTX *cctx = EVP_CIPHER_CTX_new();
 	EVP_CIPHER *ecb3 = sc_evp_cipher(ctx, "DES-EDE3-ECB");
@@ -226,13 +223,14 @@ err:
 	return r;
 }
 
-static int cie_sm_crypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
-			const u8 *in, size_t len, u8 **out, int enc)
+static int
+cie_sm_crypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
+		const u8 *in, size_t len, u8 **out, int enc)
 {
 	struct cie_sm_priv *priv = ctx->priv_data;
 	EVP_CIPHER_CTX *cctx = EVP_CIPHER_CTX_new();
 	EVP_CIPHER *cbc3 = sc_evp_cipher(card->ctx, "DES-EDE3-CBC");
-	u8 iv[8] = { 0 };
+	u8 iv[8] = {0};
 	u8 *buf = malloc(len + 8);
 	int outl = 0, r = SC_ERROR_INTERNAL;
 
@@ -241,8 +239,8 @@ static int cie_sm_crypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
 		goto err;
 	}
 	if (EVP_CipherInit_ex(cctx, cbc3, NULL, priv->k_enc, iv, enc) == 1 &&
-	    EVP_CIPHER_CTX_set_padding(cctx, 0) == 1 &&
-	    EVP_CipherUpdate(cctx, buf, &outl, in, (int)len) == 1) {
+			EVP_CIPHER_CTX_set_padding(cctx, 0) == 1 &&
+			EVP_CipherUpdate(cctx, buf, &outl, in, (int)len) == 1) {
 		*out = buf;
 		buf = NULL;
 		r = outl;
@@ -254,20 +252,23 @@ err:
 	return r;
 }
 
-static int cie_sm_encrypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
-			  const u8 *data, size_t datalen, u8 **enc)
+static int
+cie_sm_encrypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
+		const u8 *data, size_t datalen, u8 **enc)
 {
 	return cie_sm_crypt(card, ctx, data, datalen, enc, 1);
 }
 
-static int cie_sm_decrypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
-			  const u8 *enc, size_t enclen, u8 **data)
+static int
+cie_sm_decrypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
+		const u8 *enc, size_t enclen, u8 **data)
 {
 	return cie_sm_crypt(card, ctx, enc, enclen, data, 0);
 }
 
-static int cie_sm_authenticate(sc_card_t *card, const struct iso_sm_ctx *ctx,
-			       const u8 *data, size_t datalen, u8 **outdata)
+static int
+cie_sm_authenticate(sc_card_t *card, const struct iso_sm_ctx *ctx,
+		const u8 *data, size_t datalen, u8 **outdata)
 {
 	struct cie_sm_priv *priv = ctx->priv_data;
 	u8 *mac = malloc(8);
@@ -284,9 +285,10 @@ static int cie_sm_authenticate(sc_card_t *card, const struct iso_sm_ctx *ctx,
 	return 8;
 }
 
-static int cie_sm_verify_auth(sc_card_t *card, const struct iso_sm_ctx *ctx,
-			      const u8 *mac, size_t maclen,
-			      const u8 *macdata, size_t macdatalen)
+static int
+cie_sm_verify_auth(sc_card_t *card, const struct iso_sm_ctx *ctx,
+		const u8 *mac, size_t maclen,
+		const u8 *macdata, size_t macdatalen)
 {
 	struct cie_sm_priv *priv = ctx->priv_data;
 	u8 expected[8];
@@ -295,10 +297,12 @@ static int cie_sm_verify_auth(sc_card_t *card, const struct iso_sm_ctx *ctx,
 	if (r != SC_SUCCESS)
 		return r;
 	return (maclen == 8 && CRYPTO_memcmp(mac, expected, 8) == 0)
-		? SC_SUCCESS : SC_ERROR_SM_AUTHENTICATION_FAILED;
+		? SC_SUCCESS
+		: SC_ERROR_SM_AUTHENTICATION_FAILED;
 }
 
-static int cie_sm_pre_transmit(sc_card_t *card, const struct iso_sm_ctx *ctx, sc_apdu_t *apdu)
+static int
+cie_sm_pre_transmit(sc_card_t *card, const struct iso_sm_ctx *ctx, sc_apdu_t *apdu)
 {
 	struct cie_sm_priv *priv = ctx->priv_data;
 	(void)card;
@@ -308,7 +312,8 @@ static int cie_sm_pre_transmit(sc_card_t *card, const struct iso_sm_ctx *ctx, sc
 	return SC_SUCCESS;
 }
 
-static int cie_sm_post_transmit(sc_card_t *card, const struct iso_sm_ctx *ctx, sc_apdu_t *sm_apdu)
+static int
+cie_sm_post_transmit(sc_card_t *card, const struct iso_sm_ctx *ctx, sc_apdu_t *sm_apdu)
 {
 	struct cie_sm_priv *priv = ctx->priv_data;
 	(void)card;
@@ -318,7 +323,8 @@ static int cie_sm_post_transmit(sc_card_t *card, const struct iso_sm_ctx *ctx, s
 	return SC_SUCCESS;
 }
 
-static void cie_sm_clear_free(const struct iso_sm_ctx *ctx)
+static void
+cie_sm_clear_free(const struct iso_sm_ctx *ctx)
 {
 	if (ctx && ctx->priv_data) {
 		sc_mem_clear(ctx->priv_data, sizeof(struct cie_sm_priv));
@@ -327,7 +333,8 @@ static void cie_sm_clear_free(const struct iso_sm_ctx *ctx)
 }
 
 /* SW 6100 in Secure Messaging requires CLA 0x0C for GET RESPONSE */
-static int cie_get_response(sc_card_t *card, size_t *count, u8 *buf)
+static int
+cie_get_response(sc_card_t *card, size_t *count, u8 *buf)
 {
 	struct iso_sm_ctx *sctx = card->sm_ctx.info.cmd_data;
 	struct cie_sm_priv *sm = sctx ? sctx->priv_data : NULL;
@@ -354,7 +361,8 @@ static int cie_get_response(sc_card_t *card, size_t *count, u8 *buf)
 	return sc_check_sw(card, apdu.sw1, apdu.sw2);
 }
 
-static enum cie_chip_family cie_detect_family(const sc_card_t *card, int *generic_atr)
+static enum
+cie_chip_family cie_detect_family(const sc_card_t *card, int *generic_atr)
 {
 	static const struct {
 		const u8 *pat;
@@ -362,14 +370,14 @@ static enum cie_chip_family cie_detect_family(const sc_card_t *card, int *generi
 		int exact;
 		enum cie_chip_family fam;
 	} patterns[] = {
-		{ (const u8 *)"\x80\x31\x80\x65\x49\x54\x4E\x58\x50", 9, 0, CIE_CHIP_NXP },
-		{ (const u8 *)"\x80\x73\xC0\x21\xC0", 5, 0, CIE_CHIP_NXP },
-		{ (const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x04\x00\x11", 11, 0, CIE_CHIP_GEMALTO },
-		{ (const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x03\x00\xEF", 11, 0, CIE_CHIP_GEMALTO },
-		{ (const u8 *)"\x80\x01\x80\x66\x47\x50\x00\xB8\x00\x94\x82\x90\x00\xC5", 14, 0, CIE_CHIP_STM },
-		{ (const u8 *)"\x80\x66\x47\x50\x00\xB8\x00\x7F", 8, 0, CIE_CHIP_STM },
-		{ (const u8 *)"\x3B\x80\x80\x01\x01", 5, 1, CIE_CHIP_STM },
-		{ (const u8 *)"\x80\x31\x80\x65\x49\x54\x4A\x34", 8, 0, CIE_CHIP_ITJ4 }
+			{(const u8 *)"\x80\x31\x80\x65\x49\x54\x4E\x58\x50",		     9, 0, CIE_CHIP_NXP },
+			{(const u8 *)"\x80\x73\xC0\x21\xC0",				     5, 0, CIE_CHIP_NXP },
+			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x04\x00\x11",	     11, 0, CIE_CHIP_GEMALTO },
+			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x03\x00\xEF",	     11, 0, CIE_CHIP_GEMALTO },
+			{(const u8 *)"\x80\x01\x80\x66\x47\x50\x00\xB8\x00\x94\x82\x90\x00\xC5", 14, 0, CIE_CHIP_STM },
+			{(const u8 *)"\x80\x66\x47\x50\x00\xB8\x00\x7F",			8, 0, CIE_CHIP_STM },
+			{(const u8 *)"\x3B\x80\x80\x01\x01",				     5, 1, CIE_CHIP_STM },
+			{(const u8 *)"\x80\x31\x80\x65\x49\x54\x4A\x34",			8, 0, CIE_CHIP_ITJ4 }
 	};
 	size_t i, j;
 
@@ -391,7 +399,8 @@ static enum cie_chip_family cie_detect_family(const sc_card_t *card, int *generi
 	return CIE_CHIP_UNKNOWN;
 }
 
-static int cie_select_df(sc_card_t *card, enum cie_chip_family family, int strict_aid)
+static int
+cie_select_df(sc_card_t *card, enum cie_chip_family family, int strict_aid)
 {
 	sc_apdu_t apdu;
 	int ias_first = (family == CIE_CHIP_GEMALTO || family == CIE_CHIP_STM);
@@ -399,13 +408,13 @@ static int cie_select_df(sc_card_t *card, enum cie_chip_family family, int stric
 
 	if (strict_aid) {
 		sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
-				  cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
+				cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
 		r = sc_transmit_apdu(card, &apdu);
 		if (r != SC_SUCCESS || apdu.sw1 != 0x90)
 			return SC_ERROR_WRONG_CARD;
 	} else if (ias_first) {
 		sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
-				  cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
+				cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
 		r = sc_transmit_apdu(card, &apdu);
 		if (r != SC_SUCCESS || apdu.sw1 != 0x90) {
 			sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x00, 0x00, NULL, 0, NULL, 0);
@@ -417,20 +426,21 @@ static int cie_select_df(sc_card_t *card, enum cie_chip_family family, int stric
 		r = sc_transmit_apdu(card, &apdu);
 		if (r != SC_SUCCESS || apdu.sw1 != 0x90) {
 			sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
-					  cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
+				cie_ias_root_aid, sizeof(cie_ias_root_aid), NULL, 0);
 			r = sc_transmit_apdu(card, &apdu);
 			LOG_TEST_RET(card->ctx, r, "SELECT IAS Root fallback failed");
 		}
 	}
 
 	sc_format_apdu_ex(&apdu, 0x00, 0xA4, 0x04, 0x0C,
-			  cie_df_aid, sizeof(cie_df_aid), NULL, 0);
+				cie_df_aid, sizeof(cie_df_aid), NULL, 0);
 	r = sc_transmit_apdu(card, &apdu);
 	LOG_TEST_RET(card->ctx, r, "SELECT DF_CIE failed");
 	return sc_check_sw(card, apdu.sw1, apdu.sw2);
 }
 
-int iasecc_cie_match_card(sc_card_t *card)
+int
+iasecc_cie_match_card(sc_card_t *card)
 {
 	int generic_atr = 0;
 	enum cie_chip_family family = cie_detect_family(card, &generic_atr);
@@ -453,11 +463,12 @@ int iasecc_cie_match_card(sc_card_t *card)
 	return 1;
 }
 
-static int cie_get_data_tag(sc_card_t *card, const u8 *req, size_t reqlen,
-			    unsigned int tag, u8 *out, size_t expected_len)
+static int
+cie_get_data_tag(sc_card_t *card, const u8 *req, size_t reqlen,
+		unsigned int tag, u8 *out, size_t expected_len)
 {
 	sc_apdu_t apdu;
-	u8 resp[600] = { 0 };
+	u8 resp[600] = {0};
 	const u8 *p, *val;
 	size_t plen = 0, vallen = 0;
 	int r;
@@ -500,9 +511,10 @@ static int cie_get_data_tag(sc_card_t *card, const u8 *req, size_t reqlen,
 	return SC_SUCCESS;
 }
 
-static int cie_read_dh_params(sc_card_t *card, struct cie_priv *priv)
+static int
+cie_read_dh_params(sc_card_t *card, struct cie_priv *priv)
 {
-	u8 req_single[] = { 0x4D, 0x0A, 0x70, 0x08, 0xBF, 0xA1, 0x01, 0x04, 0xA3, 0x02, 0x97, 0x00 };
+	u8 req_single[] = {0x4D, 0x0A, 0x70, 0x08, 0xBF, 0xA1, 0x01, 0x04, 0xA3, 0x02, 0x97, 0x00};
 	int r;
 
 	/* Gemalto supports batch GET DATA; single-tag GET DATA works across all chip families */
@@ -521,12 +533,13 @@ static int cie_read_dh_params(sc_card_t *card, struct cie_priv *priv)
 	return SC_SUCCESS;
 }
 
-static int cie_read_dapp_keys(sc_card_t *card, struct cie_priv *priv)
+static int
+cie_read_dapp_keys(sc_card_t *card, struct cie_priv *priv)
 {
 	sc_apdu_t apdu;
-	const u8 get_ca[] = { 0x4D, 0x09, 0x70, 0x07, 0xBF, 0xA0, 0x04, 0x03, 0x7F, 0x49, 0x80 };
-	u8 ca_resp[400] = { 0 };
-	u8 int_kpub[512] = { 0 };
+	const u8 get_ca[] = {0x4D, 0x09, 0x70, 0x07, 0xBF, 0xA0, 0x04, 0x03, 0x7F, 0x49, 0x80};
+	u8 ca_resp[400] = {0};
+	u8 int_kpub[512] = {0};
 	const u8 *p, *tag;
 	size_t plen = 0, taglen = 0, kpub_len = 0;
 	int r;
@@ -580,7 +593,7 @@ static int cie_read_dapp_keys(sc_card_t *card, struct cie_priv *priv)
 	/* 2. Select and read EF.Int.Kpub (1004) until EOF and parse RSAPublicKey */
 	{
 		sc_apdu_t sel;
-		const u8 fid_1004[2] = { 0x10, 0x04 };
+		const u8 fid_1004[2] = {0x10, 0x04};
 		u8 fci[64];
 
 		sc_format_apdu_ex(&sel, 0x00, 0xA4, 0x02, 0x04, fid_1004, 2, fci, sizeof(fci));
@@ -627,14 +640,15 @@ static int cie_read_dapp_keys(sc_card_t *card, struct cie_priv *priv)
 	return SC_SUCCESS;
 }
 
-static int cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
+static int
+cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 {
 	u8 zz_buf[256];
 	BIGNUM *p = NULL, *q = NULL, *g = NULL, *x = NULL, *y = NULL, *bn_icc = NULL, *zz = NULL;
 	BN_CTX *bn_ctx = NULL;
 	sc_apdu_t apdu;
-	u8 mse_data[266], y_resp[300] = { 0 };
-	const u8 get_y[] = { 0x4D, 0x04, 0xA6, 0x02, 0x91, 0x00 };
+	u8 mse_data[266], y_resp[300] = {0};
+	const u8 get_y[] = {0x4D, 0x04, 0xA6, 0x02, 0x91, 0x00};
 	struct cie_sm_priv *sm_priv = NULL;
 	struct iso_sm_ctx *sctx = NULL;
 	u8 kdf_in[260], digest[SHA256_DIGEST_LENGTH];
@@ -666,13 +680,20 @@ static int cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 
 	BN_set_flags(x, BN_FLG_CONSTTIME);
 	if (BN_mod_exp(y, g, x, p, bn_ctx) != 1 ||
-	    BN_bn2binpad(y, priv->dh_y_ifd, 256) < 0) {
+			BN_bn2binpad(y, priv->dh_y_ifd, 256) < 0) {
 		goto done;
 	}
 
-	mse_data[0] = 0x80; mse_data[1] = 0x01; mse_data[2] = 0x9B;
-	mse_data[3] = 0x83; mse_data[4] = 0x01; mse_data[5] = 0x81;
-	mse_data[6] = 0x91; mse_data[7] = 0x82; mse_data[8] = 0x01; mse_data[9] = 0x00;
+	mse_data[0] = 0x80;
+	mse_data[1] = 0x01;
+	mse_data[2] = 0x9B;
+	mse_data[3] = 0x83;
+	mse_data[4] = 0x01;
+	mse_data[5] = 0x81;
+	mse_data[6] = 0x91;
+	mse_data[7] = 0x82;
+	mse_data[8] = 0x01;
+	mse_data[9] = 0x00;
 	memcpy(mse_data + 10, priv->dh_y_ifd, 256);
 
 	sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x22, 0x41, 0xA6);
@@ -725,7 +746,10 @@ static int cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 	}
 
 	memcpy(kdf_in, zz_buf, 256);
-	kdf_in[256] = 0x00; kdf_in[257] = 0x00; kdf_in[258] = 0x00; kdf_in[259] = 0x01;
+	kdf_in[256] = 0x00;
+	kdf_in[257] = 0x00;
+	kdf_in[258] = 0x00;
+	kdf_in[259] = 0x01;
 	if (EVP_Digest(kdf_in, 260, digest, NULL, EVP_sha256(), NULL) != 1) {
 		free(sm_priv);
 		iso_sm_ctx_clear_free(sctx);
@@ -777,8 +801,9 @@ done:
 	return r;
 }
 
-static int cie_rsa_raw(const u8 *mod, size_t mod_len, const u8 *exp, size_t exp_len,
-		       const u8 *in, size_t in_len, u8 *out, size_t out_len, int allow_complement)
+static int
+cie_rsa_raw(const u8 *mod, size_t mod_len, const u8 *exp, size_t exp_len,
+		const u8 *in, size_t in_len, u8 *out, size_t out_len, int allow_complement)
 {
 	BN_CTX *ctx = BN_CTX_new();
 	BIGNUM *n = BN_bin2bn(mod, (int)mod_len, NULL);
@@ -787,12 +812,12 @@ static int cie_rsa_raw(const u8 *mod, size_t mod_len, const u8 *exp, size_t exp_
 	BIGNUM *res = BN_new();
 	int r = SC_ERROR_INTERNAL;
 	if (ctx && n && e && m && res &&
-	    BN_mod_exp(res, m, e, n, ctx) == 1 &&
-	    BN_bn2binpad(res, out, (int)out_len) >= 0) {
+			BN_mod_exp(res, m, e, n, ctx) == 1 &&
+			BN_bn2binpad(res, out, (int)out_len) >= 0) {
 		/* ISO/IEC 9796-2 allows returning n - s instead of s */
 		if (allow_complement && (out[0] != 0x6A || out[out_len - 1] != 0xBC)) {
 			if (BN_sub(res, n, res) != 1 || BN_is_negative(res) ||
-			    BN_bn2binpad(res, out, (int)out_len) < 0) {
+					BN_bn2binpad(res, out, (int)out_len) < 0) {
 				goto out_free;
 			}
 		}
@@ -808,15 +833,16 @@ out_free:
 	return r;
 }
 
-static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
+static int
+cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 {
 	sc_apdu_t apdu;
-	const u8 sn_ifd[8] = { 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01 };
-	const u8 chr[12] = { 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01 };
-	const u8 oid[9] = { 0x2A, 0x81, 0x22, 0xF4, 0x2A, 0x02, 0x04, 0x01, 0x04 };
+	const u8 sn_ifd[8] = {0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
+	const u8 chr[12] = {0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
+	const u8 oid[9] = {0x2A, 0x81, 0x22, 0xF4, 0x2A, 0x02, 0x04, 0x01, 0x04};
 	u8 end_cert[320], to_sign[256], cert_sign[256], cert_tlv[360];
 	u8 rnd_icc[8], rnd_ifd[8], prnd[222], digest[32], sign_resp[256], ch_resp[264];
-	u8 int_resp[280] = { 0 }, int_plain[256], calc_hash[32], dummy[256];
+	u8 int_resp[280] = {0}, int_plain[256], calc_hash[32], dummy[256];
 	size_t end_len = 0, cert_tlv_len = 0, rem_len, body_len;
 	struct iso_sm_ctx *sctx = card->sm_ctx.info.cmd_data;
 	struct cie_sm_priv *sm = sctx ? sctx->priv_data : NULL;
@@ -825,13 +851,19 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 
 	/* 1. Build & sign Cert.TS */
 	end_cert[end_len++] = 0x8A;
-	memcpy(end_cert + end_len, priv->ca_car, 8); end_len += 8;
-	memcpy(end_cert + end_len, chr, 12); end_len += 12;
-	memcpy(end_cert + end_len, priv->ca_aid, 6); end_len += 6;
+	memcpy(end_cert + end_len, priv->ca_car, 8);
+	end_len += 8;
+	memcpy(end_cert + end_len, chr, 12);
+	end_len += 12;
+	memcpy(end_cert + end_len, priv->ca_aid, 6);
+	end_len += 6;
 	end_cert[end_len++] = 0x01;
-	memcpy(end_cert + end_len, oid, 9); end_len += 9;
-	memcpy(end_cert + end_len, cie_ts_module, 256); end_len += 256;
-	memcpy(end_cert + end_len, cie_ts_pubexp, 4); end_len += 4;
+	memcpy(end_cert + end_len, oid, 9);
+	end_len += 9;
+	memcpy(end_cert + end_len, cie_ts_module, 256);
+	end_len += 256;
+	memcpy(end_cert + end_len, cie_ts_pubexp, 4);
+	end_len += 4;
 
 	if (EVP_Digest(end_cert, end_len, digest, NULL, EVP_sha256(), NULL) != 1)
 		goto out;
@@ -841,38 +873,54 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 	to_sign[255] = 0xBC;
 
 	if (cie_rsa_raw(priv->ca_mod, 256, cie_extauth_privexp, 256,
-			to_sign, 256, cert_sign, 256, 0) != SC_SUCCESS)
+			    to_sign, 256, cert_sign, 256, 0) != SC_SUCCESS)
 		goto out;
 
 	rem_len = end_len - 222;
 	body_len = 5 + 256 + 3 + rem_len + 2 + 8;
-	cert_tlv[cert_tlv_len++] = 0x7F; cert_tlv[cert_tlv_len++] = 0x21;
+	cert_tlv[cert_tlv_len++] = 0x7F;
+	cert_tlv[cert_tlv_len++] = 0x21;
 	cert_tlv[cert_tlv_len++] = 0x82;
 	cert_tlv[cert_tlv_len++] = (body_len >> 8) & 0xFF;
 	cert_tlv[cert_tlv_len++] = body_len & 0xFF;
 
-	cert_tlv[cert_tlv_len++] = 0x5F; cert_tlv[cert_tlv_len++] = 0x37;
-	cert_tlv[cert_tlv_len++] = 0x82; cert_tlv[cert_tlv_len++] = 0x01; cert_tlv[cert_tlv_len++] = 0x00;
-	memcpy(cert_tlv + cert_tlv_len, cert_sign, 256); cert_tlv_len += 256;
+	cert_tlv[cert_tlv_len++] = 0x5F;
+	cert_tlv[cert_tlv_len++] = 0x37;
+	cert_tlv[cert_tlv_len++] = 0x82;
+	cert_tlv[cert_tlv_len++] = 0x01;
+	cert_tlv[cert_tlv_len++] = 0x00;
+	memcpy(cert_tlv + cert_tlv_len,
+	cert_sign, 256); cert_tlv_len += 256;
 
-	cert_tlv[cert_tlv_len++] = 0x5F; cert_tlv[cert_tlv_len++] = 0x38;
+	cert_tlv[cert_tlv_len++] = 0x5F;
+	cert_tlv[cert_tlv_len++] = 0x38;
 	cert_tlv[cert_tlv_len++] = (u8)rem_len;
-	memcpy(cert_tlv + cert_tlv_len, end_cert + 222, rem_len); cert_tlv_len += rem_len;
+	memcpy(cert_tlv + cert_tlv_len,
+	end_cert + 222, rem_len);
+	cert_tlv_len += rem_len;
 
-	cert_tlv[cert_tlv_len++] = 0x42; cert_tlv[cert_tlv_len++] = 0x08;
-	memcpy(cert_tlv + cert_tlv_len, priv->ca_car, 8); cert_tlv_len += 8;
+	cert_tlv[cert_tlv_len++] = 0x42;
+	cert_tlv[cert_tlv_len++] = 0x08;
+	memcpy(cert_tlv + cert_tlv_len, priv->ca_car, 8);
+	cert_tlv_len += 8;
 
 	/* 2. MSE SET CRT DST + PSO:VERIFY CERTIFICATE */
 	{
-		u8 dst[] = { 0x80, 0x01, 0x41, 0x83, 0x01, 0x84 };
+		u8 dst[] = {0x80, 0x01, 0x41, 0x83, 0x01, 0x84};
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_4_SHORT, 0x22, 0x81, 0xB6);
-		apdu.data = dst; apdu.datalen = sizeof(dst); apdu.lc = sizeof(dst);
-		apdu.resp = dummy; apdu.resplen = sizeof(dummy); apdu.le = 0;
+		apdu.data = dst;
+		apdu.datalen = sizeof(dst);
+		apdu.lc = sizeof(dst);
+		apdu.resp = dummy;
+		apdu.resplen = sizeof(dummy);
+		apdu.le = 0;
 		if (sc_transmit_apdu(card, &apdu) != SC_SUCCESS || apdu.sw1 != 0x90)
 			goto out;
 
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x2A, 0x00, 0xAE);
-		apdu.data = cert_tlv; apdu.datalen = cert_tlv_len; apdu.lc = cert_tlv_len;
+		apdu.data = cert_tlv;
+		apdu.datalen = cert_tlv_len;
+		apdu.lc = cert_tlv_len;
 		apdu.flags |= SC_APDU_FLAGS_CHAINING;
 		if (sc_transmit_apdu(card, &apdu) != SC_SUCCESS || apdu.sw1 != 0x90)
 			goto out;
@@ -880,10 +928,12 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 
 	/* 3. MSE SET AT (CHR) + GET CHALLENGE */
 	{
-		u8 set_chr[14] = { 0x83, 0x0C };
+		u8 set_chr[14] = {0x83, 0x0C};
 		memcpy(set_chr + 2, chr, 12);
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x22, 0x81, 0xA4);
-		apdu.data = set_chr; apdu.datalen = sizeof(set_chr); apdu.lc = sizeof(set_chr);
+		apdu.data = set_chr;
+		apdu.datalen = sizeof(set_chr);
+		apdu.lc = sizeof(set_chr);
 		if (sc_transmit_apdu(card, &apdu) != SC_SUCCESS || apdu.sw1 != 0x90)
 			goto out;
 
@@ -901,15 +951,15 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 		goto out;
 	}
 	if (EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL) != 1 ||
-	    EVP_DigestUpdate(mdctx, prnd, sizeof(prnd)) != 1 ||
-	    EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256) != 1 ||
-	    EVP_DigestUpdate(mdctx, sn_ifd, 8) != 1 ||
-	    EVP_DigestUpdate(mdctx, rnd_icc, 8) != 1 ||
-	    EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256) != 1 ||
-	    EVP_DigestUpdate(mdctx, priv->dh_g, 256) != 1 ||
-	    EVP_DigestUpdate(mdctx, priv->dh_p, 256) != 1 ||
-	    EVP_DigestUpdate(mdctx, priv->dh_q, 32) != 1 ||
-	    EVP_DigestFinal_ex(mdctx, digest, NULL) != 1)
+			EVP_DigestUpdate(mdctx, prnd, sizeof(prnd)) != 1 ||
+			EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256) != 1 ||
+			EVP_DigestUpdate(mdctx, sn_ifd, 8) != 1 ||
+			EVP_DigestUpdate(mdctx, rnd_icc, 8) != 1 ||
+			EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256) != 1 ||
+			EVP_DigestUpdate(mdctx, priv->dh_g, 256) != 1 ||
+			EVP_DigestUpdate(mdctx, priv->dh_p, 256) != 1 ||
+			EVP_DigestUpdate(mdctx, priv->dh_q, 32) != 1 ||
+			EVP_DigestFinal_ex(mdctx, digest, NULL) != 1)
 		goto out;
 
 	to_sign[0] = 0x6A;
@@ -918,22 +968,26 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 	to_sign[255] = 0xBC;
 
 	if (cie_rsa_raw(cie_ts_module, 256, cie_ts_privexp, 256,
-			to_sign, 256, sign_resp, 256, 0) != SC_SUCCESS)
+			    to_sign, 256, sign_resp, 256, 0) != SC_SUCCESS)
 		goto out;
 	memcpy(ch_resp, sn_ifd, 8);
 	memcpy(ch_resp + 8, sign_resp, 256);
 
 	sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x82, 0x00, 0x00);
-	apdu.data = ch_resp; apdu.datalen = sizeof(ch_resp); apdu.lc = sizeof(ch_resp);
+	apdu.data = ch_resp;
+	apdu.datalen = sizeof(ch_resp);
+	apdu.lc = sizeof(ch_resp);
 	apdu.flags |= SC_APDU_FLAGS_CHAINING;
 	if (sc_transmit_apdu(card, &apdu) != SC_SUCCESS || apdu.sw1 != 0x90)
 		goto out;
 
 	/* 5. INTERNAL AUTHENTICATE */
 	{
-		u8 mse_ia[] = { 0x84, 0x01, 0x82, 0x80, 0x01, 0x9B };
+		u8 mse_ia[] = {0x84, 0x01, 0x82, 0x80, 0x01, 0x9B};
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x22, 0x41, 0xA4);
-		apdu.data = mse_ia; apdu.datalen = sizeof(mse_ia); apdu.lc = sizeof(mse_ia);
+		apdu.data = mse_ia;
+		apdu.datalen = sizeof(mse_ia);
+		apdu.lc = sizeof(mse_ia);
 		if (sc_transmit_apdu(card, &apdu) != SC_SUCCESS || apdu.sw1 != 0x90)
 			goto out;
 
@@ -945,20 +999,20 @@ static int cie_mutual_auth(sc_card_t *card, struct cie_priv *priv)
 			goto out;
 
 		if (cie_rsa_raw(priv->dapp_mod, 256, priv->dapp_exp, priv->dapp_exp_len,
-				int_resp + 8, 256, int_plain, 256, 1) != SC_SUCCESS ||
-		    int_plain[0] != 0x6A || int_plain[255] != 0xBC)
+				    int_resp + 8, 256, int_plain, 256, 1) != SC_SUCCESS ||
+		    		int_plain[0] != 0x6A || int_plain[255] != 0xBC)
 			goto out;
 
 		if (EVP_DigestInit_ex(mdctx, EVP_sha256(), NULL) != 1 ||
-		    EVP_DigestUpdate(mdctx, int_plain + 1, 222) != 1 ||
-		    EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256) != 1 ||
-		    EVP_DigestUpdate(mdctx, int_resp, 8) != 1 ||
-		    EVP_DigestUpdate(mdctx, rnd_ifd, 8) != 1 ||
-		    EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256) != 1 ||
-		    EVP_DigestUpdate(mdctx, priv->dh_g, 256) != 1 ||
-		    EVP_DigestUpdate(mdctx, priv->dh_p, 256) != 1 ||
-		    EVP_DigestUpdate(mdctx, priv->dh_q, 32) != 1 ||
-		    EVP_DigestFinal_ex(mdctx, calc_hash, NULL) != 1)
+				EVP_DigestUpdate(mdctx, int_plain + 1, 222) != 1 ||
+				EVP_DigestUpdate(mdctx, priv->dh_y_icc, 256) != 1 ||
+				EVP_DigestUpdate(mdctx, int_resp, 8) != 1 ||
+				EVP_DigestUpdate(mdctx, rnd_ifd, 8) != 1 ||
+				EVP_DigestUpdate(mdctx, priv->dh_y_ifd, 256) != 1 ||
+				EVP_DigestUpdate(mdctx, priv->dh_g, 256) != 1 ||
+				EVP_DigestUpdate(mdctx, priv->dh_p, 256) != 1 ||
+				EVP_DigestUpdate(mdctx, priv->dh_q, 32) != 1 ||
+				EVP_DigestFinal_ex(mdctx, calc_hash, NULL) != 1)
 			goto out;
 
 		if (CRYPTO_memcmp(calc_hash, int_plain + 223, 32) != 0)
@@ -979,13 +1033,15 @@ out:
 	return r;
 }
 
-static int cie_sm_active(sc_card_t *card)
+static int
+cie_sm_active(sc_card_t *card)
 {
 	return card->sm_ctx.sm_mode == SM_MODE_TRANSMIT &&
 	       card->sm_ctx.info.cmd_data != NULL;
 }
 
-static void cie_session_stop(sc_card_t *card)
+static void
+cie_session_stop(sc_card_t *card)
 {
 	struct cie_priv *priv = CIE_DATA(card);
 
@@ -997,7 +1053,8 @@ static void cie_session_stop(sc_card_t *card)
 	}
 }
 
-static int cie_handshake(sc_card_t *card)
+static int
+cie_handshake(sc_card_t *card)
 {
 	struct cie_priv *priv = CIE_DATA(card);
 	int r;
@@ -1024,7 +1081,8 @@ static int cie_handshake(sc_card_t *card)
 	return SC_SUCCESS;
 }
 
-static int cie_ensure_sm(sc_card_t *card)
+static int
+cie_ensure_sm(sc_card_t *card)
 {
 	struct cie_priv *priv = CIE_DATA(card);
 	int r;
@@ -1040,7 +1098,8 @@ static int cie_ensure_sm(sc_card_t *card)
 	return cie_handshake(card);
 }
 
-static int cie_reader_lock_obtained(sc_card_t *card, int was_reset)
+static int
+cie_reader_lock_obtained(sc_card_t *card, int was_reset)
 {
 	if (was_reset && CIE_DATA(card)) {
 		cie_session_stop(card);
@@ -1049,7 +1108,8 @@ static int cie_reader_lock_obtained(sc_card_t *card, int was_reset)
 	return SC_SUCCESS;
 }
 
-static int cie_logout(sc_card_t *card)
+static int
+cie_logout(sc_card_t *card)
 {
 	int r;
 
@@ -1060,8 +1120,9 @@ static int cie_logout(sc_card_t *card)
 	return cie_handshake(card);
 }
 
-static int cie_select_file(sc_card_t *card, const struct sc_path *path,
-			   struct sc_file **file_out)
+static int
+cie_select_file(sc_card_t *card, const struct sc_path *path,
+		struct sc_file **file_out)
 {
 	unsigned int fid;
 	int r;
@@ -1075,7 +1136,7 @@ static int cie_select_file(sc_card_t *card, const struct sc_path *path,
 
 	/* 3F00 is virtual in PKCS#15 emulation; real EFs are selected under DF_CIE */
 	if (fid != 0x3F00) {
-		u8 f[2] = { (u8)(fid >> 8), (u8)fid };
+		u8 f[2] = {(u8)(fid >> 8), (u8)fid};
 		u8 fci[256];
 		sc_apdu_t apdu;
 
@@ -1103,18 +1164,20 @@ static int cie_select_file(sc_card_t *card, const struct sc_path *path,
 	return SC_SUCCESS;
 }
 
-static int cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
-			   size_t count, unsigned long *flags)
+static int
+cie_read_binary(sc_card_t *card, unsigned int idx, u8 *buf,
+		size_t count, unsigned long *flags)
 {
 	return sc_get_iso7816_driver()->ops->read_binary(
 		card, idx, buf, MIN(count, (size_t)CIE_MAX_READ_SIZE), flags);
 }
 
-static void cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *data)
+static void
+cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *data)
 {
 	u8 id = ref & 0x7F;
-	u8 req[] = { 0x4D, 0x08, 0x70, 0x06, 0xBF, 0x81, id, 0x02, IASECC_DOCP_TAG, 0x80 };
-	u8 resp[256] = { 0 };
+	u8 req[] = {0x4D, 0x08, 0x70, 0x06, 0xBF, 0x81, id, 0x02, IASECC_DOCP_TAG, 0x80};
+	u8 resp[256] = {0};
 	sc_apdu_t apdu;
 	const u8 *p, *val;
 	size_t plen = 0, vallen = 0;
@@ -1123,14 +1186,19 @@ static void cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *da
 	data->pin1.max_tries = (ref == CIE_PUK_REF) ? 10 : 3;
 	data->pin1.tries_left = -1;
 	data->pin1.logged_in = (ref == CIE_PIN_REF && !active)
-		? SC_PIN_STATE_LOGGED_OUT : SC_PIN_STATE_UNKNOWN;
+						? SC_PIN_STATE_LOGGED_OUT
+						: SC_PIN_STATE_UNKNOWN;
 
 	if (!active)
 		return;
 
 	sc_format_apdu(card, &apdu, SC_APDU_CASE_4_SHORT, 0xCB, 0x3F, 0xFF);
-	apdu.data = req; apdu.datalen = sizeof(req); apdu.lc = sizeof(req);
-	apdu.resp = resp; apdu.resplen = sizeof(resp); apdu.le = 256;
+	apdu.data = req;
+	apdu.datalen = sizeof(req);
+	apdu.lc = sizeof(req);
+	apdu.resp = resp;
+	apdu.resplen = sizeof(resp);
+	apdu.le = 256;
 
 	if (sc_transmit_apdu(card, &apdu) == SC_SUCCESS && apdu.sw1 == 0x90) {
 		p = resp;
@@ -1159,7 +1227,8 @@ static void cie_pin_get_info(sc_card_t *card, u8 ref, struct sc_pin_cmd_data *da
 	}
 }
 
-static int cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
+static int
+cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 {
 	u8 ref = (u8)data->pin_reference;
 	sc_apdu_t apdu;
@@ -1176,7 +1245,7 @@ static int cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 	}
 
 	if (data->pin1.len != 8 ||
-	    (data->cmd != SC_PIN_CMD_VERIFY && data->pin2.len != 8))
+			(data->cmd != SC_PIN_CMD_VERIFY && data->pin2.len != 8))
 		return SC_ERROR_INVALID_PIN_LENGTH;
 
 	r = cie_ensure_sm(card);
@@ -1187,7 +1256,9 @@ static int cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 
 	if (data->cmd == SC_PIN_CMD_UNBLOCK) {
 		sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x20, 0x00, CIE_PUK_REF);
-		apdu.data = data->pin1.data; apdu.datalen = 8; apdu.lc = 8;
+		apdu.data = data->pin1.data;
+		apdu.datalen = 8;
+		apdu.lc = 8;
 		r = sc_transmit_apdu(card, &apdu);
 		LOG_TEST_RET(card->ctx, r, "VERIFY PUK failed");
 		LOG_TEST_RET(card->ctx, sc_check_sw(card, apdu.sw1, apdu.sw2), "VERIFY PUK SW error");
@@ -1207,13 +1278,14 @@ static int cie_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data)
 	return SC_ERROR_NOT_SUPPORTED;
 }
 
-static int cie_set_security_env(sc_card_t *card, const sc_security_env_t *env, int se_num)
+static int
+cie_set_security_env(sc_card_t *card, const sc_security_env_t *env, int se_num)
 {
 	struct cie_priv *priv = CIE_DATA(card);
 
 	(void)se_num;
 	if (env->operation != SC_SEC_OPERATION_SIGN &&
-	    env->operation != SC_SEC_OPERATION_AUTHENTICATE)
+			env->operation != SC_SEC_OPERATION_AUTHENTICATE)
 		return SC_ERROR_NOT_SUPPORTED;
 	if (env->key_ref_len != 1 || env->key_ref[0] != CIE_SIGN_KEY_REF)
 		return SC_ERROR_NOT_SUPPORTED;
@@ -1223,11 +1295,12 @@ static int cie_set_security_env(sc_card_t *card, const sc_security_env_t *env, i
 	return SC_SUCCESS;
 }
 
-static int cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen,
-				 u8 *out, size_t outlen)
+static int
+cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen,
+		u8 *out, size_t outlen)
 {
 	struct cie_priv *priv = CIE_DATA(card);
-	const u8 mse_sign[] = { 0x80, 0x01, 0x02, 0x84, 0x01, CIE_SIGN_KEY_REF };
+	const u8 mse_sign[] = {0x80, 0x01, 0x02, 0x84, 0x01, CIE_SIGN_KEY_REF};
 	u8 encoded[512];
 	unsigned long flags, hash;
 	sc_apdu_t apdu;
@@ -1254,7 +1327,9 @@ static int cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen
 		return SC_ERROR_INVALID_ARGUMENTS;
 
 	sc_format_apdu(card, &apdu, SC_APDU_CASE_3_SHORT, 0x22, 0x41, 0xA4);
-	apdu.data = mse_sign; apdu.datalen = sizeof(mse_sign); apdu.lc = sizeof(mse_sign);
+	apdu.data = mse_sign;
+	apdu.datalen = sizeof(mse_sign);
+	apdu.lc = sizeof(mse_sign);
 	r = sc_transmit_apdu(card, &apdu);
 	LOG_TEST_RET(card->ctx, r, "MSE SET SIGN failed");
 	LOG_TEST_RET(card->ctx, sc_check_sw(card, apdu.sw1, apdu.sw2), "MSE SET SIGN SW error");
@@ -1268,7 +1343,8 @@ static int cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen
 	return (apdu.resplen == 256) ? 256 : SC_ERROR_INVALID_DATA;
 }
 
-static int cie_finish(sc_card_t *card)
+static int
+cie_finish(sc_card_t *card)
 {
 	struct cie_priv *priv = CIE_DATA(card);
 
@@ -1281,10 +1357,11 @@ static int cie_finish(sc_card_t *card)
 	return SC_SUCCESS;
 }
 
-int iasecc_cie_init(sc_card_t *card)
+int
+iasecc_cie_init(sc_card_t *card)
 {
-	static const char * const family_names[] = {
-		"unknown", "Gemalto", "NXP", "STMicroelectronics", "ITJ4"
+	static const char *const family_names[] = {
+			"unknown", "Gemalto", "NXP", "STMicroelectronics", "ITJ4"
 	};
 	struct cie_priv *priv = calloc(1, sizeof(*priv));
 	unsigned long flags;
@@ -1325,7 +1402,8 @@ int iasecc_cie_init(sc_card_t *card)
 	return r;
 }
 
-static int cie_card_ctl(sc_card_t *card, unsigned long cmd, void *ptr)
+static int
+cie_card_ctl(sc_card_t *card, unsigned long cmd, void *ptr)
 {
 	switch (cmd) {
 	case SC_CARDCTL_GET_SERIALNR:
@@ -1337,7 +1415,8 @@ static int cie_card_ctl(sc_card_t *card, unsigned long cmd, void *ptr)
 	return SC_ERROR_NOT_SUPPORTED;
 }
 
-void iasecc_cie_bind_ops(sc_card_t *card)
+void
+iasecc_cie_bind_ops(sc_card_t *card)
 {
 	*card->ops = *sc_get_iso7816_driver()->ops;
 
@@ -1364,19 +1443,22 @@ void iasecc_cie_bind_ops(sc_card_t *card)
 
 #else
 
-int iasecc_cie_match_card(sc_card_t *card)
+int
+iasecc_cie_match_card(sc_card_t *card)
 {
 	(void)card;
 	return 0;
 }
 
-int iasecc_cie_init(sc_card_t *card)
+int
+iasecc_cie_init(sc_card_t *card)
 {
 	sc_log(card->ctx, "CIE 3.0 support requires OpenSSL and SM");
 	return SC_ERROR_NOT_SUPPORTED;
 }
 
-void iasecc_cie_bind_ops(sc_card_t *card)
+void
+iasecc_cie_bind_ops(sc_card_t *card)
 {
 	(void)card;
 }
