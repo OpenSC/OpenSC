@@ -644,7 +644,7 @@ cie_read_dapp_keys(sc_card_t *card, struct cie_priv *priv)
 static int
 cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 {
-	u8 zz_buf[256];
+	u8 zz_buf[256] = {0};
 	BIGNUM *p = NULL, *q = NULL, *g = NULL, *x = NULL, *y = NULL, *bn_icc = NULL, *zz = NULL;
 	BN_CTX *bn_ctx = NULL;
 	sc_apdu_t apdu;
@@ -652,7 +652,7 @@ cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 	const u8 get_y[] = {0x4D, 0x04, 0xA6, 0x02, 0x91, 0x00};
 	struct cie_sm_priv *sm_priv = NULL;
 	struct iso_sm_ctx *sctx = NULL;
-	u8 kdf_in[260], digest[SHA256_DIGEST_LENGTH];
+	u8 kdf_in[260] = {0}, digest[SHA256_DIGEST_LENGTH] = {0};
 	int r = SC_ERROR_INTERNAL;
 
 	bn_ctx = BN_CTX_new();
@@ -769,9 +769,6 @@ cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 
 	sm_priv->ssc[7] = 1;
 
-	sc_mem_clear(zz_buf, sizeof(zz_buf));
-	sc_mem_clear(kdf_in, sizeof(kdf_in));
-
 	sctx->priv_data = sm_priv;
 	sctx->padding_indicator = SM_ISO_PADDING;
 	sctx->block_length = 8;
@@ -791,6 +788,9 @@ cie_establish_dh_sm(sc_card_t *card, struct cie_priv *priv)
 	card->max_send_size = CIE_SM_SEND_SIZE;
 
 done:
+	sc_mem_clear(zz_buf, sizeof(zz_buf));
+	sc_mem_clear(kdf_in, sizeof(kdf_in));
+	sc_mem_clear(digest, sizeof(digest));
 	BN_clear_free(p);
 	BN_clear_free(q);
 	BN_clear_free(g);
