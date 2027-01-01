@@ -986,8 +986,11 @@ construct_data_tlv(struct sc_card *card, struct sc_apdu *apdu, unsigned char *ap
 
 	exdata = (epass2003_exdata *)card->drv_data;
 
-	/* we encrypt the pad buffer and then write it to the apdu_buf at offset block_size + tlv_more */
-	if (apdu->lc >= sizeof(pad) - block_size - 5)
+	/* we encrypt the pad buffer and then write it to the apdu_buf at offset block_size + tlv_more.
+	 * The apdu_buf of the same size holds, in addition to the data:
+	 * header block (block_size) + data TLV header (5) + data padding (up to block_size) +
+	 * Le TLV (4) + MAC padding (up to block_size) */
+	if (apdu->lc + 3 * block_size + 9 > sizeof(pad))
 		LOG_TEST_RET(card->ctx, SC_ERROR_INVALID_DATA,
 				"ePass2003 secure messaging APDU data too large");
 
@@ -1089,7 +1092,7 @@ construct_mac_tlv(struct sc_card *card, unsigned char *apdu_buf, size_t data_tlv
 			mac_len = data_tlv_len + le_tlv_len + 1 + block_size;
 		}
 		memset((apdu_buf + block_size + data_tlv_len + le_tlv_len + 1),
-		       0, (mac_len - (data_tlv_len + le_tlv_len + 1)));
+				0, (mac_len - block_size - (data_tlv_len + le_tlv_len + 1)));
 	}
 
 	/* increase icv */
@@ -1699,9 +1702,8 @@ epass2003_sm_get_wrapped_apdu(struct sc_card *card,
 
 	rv = epass2003_sm_wrap_apdu(card, plain, apdu);
 	if (rv) {
-		rv = epass2003_sm_free_wrapped_apdu(card, NULL, &apdu);
-		if (rv < 0)
-			goto err;
+		/* apdu is released below */
+		goto err;
 	}
 
 	*sm_apdu = apdu;
