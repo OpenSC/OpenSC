@@ -92,8 +92,8 @@ get_object_from_session(CK_SESSION_HANDLE hSession, CK_OBJECT_HANDLE hObject,
 }
 
 /* Terminate the active operations of all sessions that use the given key */
-static void
-cancel_key_operations(struct sc_pkcs11_object *key)
+void
+sc_pkcs11_cancel_key_operations(struct sc_pkcs11_object *key)
 {
 	static const int types[] = {
 			SC_PKCS11_OPERATION_SIGN,
@@ -235,7 +235,7 @@ C_DestroyObject(CK_SESSION_HANDLE hSession,	/* the session's handle */
 		rv = CKR_FUNCTION_NOT_SUPPORTED;
 	} else {
 		/* active operations keep a pointer to the key object */
-		cancel_key_operations(object);
+		sc_pkcs11_cancel_key_operations(object);
 		rv = object->ops->destroy_object(session, object);
 	}
 

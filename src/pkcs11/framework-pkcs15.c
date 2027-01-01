@@ -3648,6 +3648,8 @@ pkcs15_any_destroy(struct sc_pkcs11_session *session, void *object)
 				sc_log(context, "Found related p15 object %p", ao_pubkey->p15_object);
 				/* Unlink related public key FW object if it has no corresponding PKCS#15 object
 				 * and was created from certificate. */
+				/* active operations keep a pointer to the key object */
+				sc_pkcs11_cancel_key_operations((struct sc_pkcs11_object *)ao_pubkey);
 				--ao_pubkey->refcount;
 				list_delete(&session->slot->objects, ao_pubkey);
 				/* Delete public key object in pkcs15 */

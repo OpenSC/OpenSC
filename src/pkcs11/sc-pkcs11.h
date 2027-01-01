@@ -511,6 +511,7 @@ sc_pkcs11_operation_t *sc_pkcs11_new_operation(sc_pkcs11_session_t *,
 				sc_pkcs11_mechanism_type_t *);
 void sc_pkcs11_release_operation(sc_pkcs11_operation_t **);
 int sc_pkcs11_operation_uses_key(sc_pkcs11_operation_t *, struct sc_pkcs11_object *);
+void sc_pkcs11_cancel_key_operations(struct sc_pkcs11_object *);
 CK_RV sc_pkcs11_register_generic_mechanisms(struct sc_pkcs11_card *);
 #ifdef ENABLE_OPENSSL
 void sc_pkcs11_register_openssl_mechanisms(struct sc_pkcs11_card *);
