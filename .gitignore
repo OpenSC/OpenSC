@@ -142,6 +142,7 @@ src/tests/unittests/pkcs11-params
 src/tests/unittests/pkcs11-verify
 src/tests/unittests/pkcs15filter
 src/tests/unittests/pkcs15-tlv-record
+src/tests/unittests/pkcs15-tokeninfo
 src/tests/unittests/parse_pkcs11_uri
 src/tests/unittests/simpletlv
 src/tests/unittests/strip_pkcs1_2_padding
