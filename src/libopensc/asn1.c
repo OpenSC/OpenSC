@@ -1946,8 +1946,8 @@ static int asn1_encode_entry(sc_context_t *ctx, const struct sc_asn1_entry *entr
 			buflen = 0;
 			/* If the integer is supposed to be unsigned, insert
 			 * a padding byte if the MSB is one */
-			if ((entry->flags & SC_ASN1_UNSIGNED)
-					&& (((u8 *) parm)[0] & 0x80)) {
+			if ((entry->flags & SC_ASN1_UNSIGNED) && *len > 0 &&
+					(((u8 *)parm)[0] & 0x80)) {
 				buf[buflen++] = 0x00;
 			}
 			memcpy(buf + buflen, parm, *len);
