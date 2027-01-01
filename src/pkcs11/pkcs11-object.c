@@ -86,6 +86,17 @@ get_object_from_session(CK_SESSION_HANDLE hSession, CK_OBJECT_HANDLE hObject,
 	*object = list_seek(&sess->slot->objects, &hObject);
 	if (!*object)
 		return CKR_OBJECT_HANDLE_INVALID;
+
+	/* Handles of private objects are not valid when not logged in */
+	if (sess->slot->login_user == -1 && (sess->slot->token_info.flags & CKF_LOGIN_REQUIRED)) {
+		CK_BBOOL is_private = CK_TRUE;
+		CK_ATTRIBUTE private_attribute = {CKA_PRIVATE, &is_private, sizeof(is_private)};
+
+		if ((*object)->ops->get_attribute(sess, *object, &private_attribute) != CKR_OK || is_private) {
+			*object = NULL;
+			return CKR_OBJECT_HANDLE_INVALID;
+		}
+	}
 	*session = sess;
 	return CKR_OK;
 }
