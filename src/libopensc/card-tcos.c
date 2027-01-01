@@ -98,6 +98,10 @@ static int tcos_init(sc_card_t *card)
 	flags = SC_ALGORITHM_RSA_RAW;
 	flags |= SC_ALGORITHM_RSA_PAD_PKCS1;
 	flags |= SC_ALGORITHM_RSA_HASH_NONE;
+	if (card->type == SC_CARD_TYPE_TCOS_V3) {
+		/* The card returns the padded block, the shared code removes the padding */
+		flags &= ~SC_ALGORITHM_RSA_PAD_PKCS1_TYPE_02;
+	}
 
 	_sc_card_add_rsa_alg(card, 512, flags, 0);
 	_sc_card_add_rsa_alg(card, 768, flags, 0);
@@ -654,6 +658,12 @@ static int tcos_decipher(sc_card_t *card, const u8 * crgram, size_t crgram_len, 
 	r = sc_transmit_apdu(card, &apdu);
 	LOG_TEST_RET(ctx, r, "APDU transmit failed");
 
+	if (apdu.sw1 == 0x90 && apdu.sw2 == 0x00) {
+		size_t len = (apdu.resplen > outlen) ? outlen : apdu.resplen;
+
+		memcpy(out, apdu.resp, len);
+		SC_FUNC_RETURN(ctx, SC_LOG_DEBUG_VERBOSE, (int)len);
+	}
 	SC_FUNC_RETURN(ctx, SC_LOG_DEBUG_VERBOSE, sc_check_sw(card, apdu.sw1, apdu.sw2));
 }
 
