@@ -425,6 +425,35 @@ CK_RV C_LoginUser(CK_SESSION_HANDLE hSession,	/* the session's handle */
 	return CKR_FUNCTION_NOT_SUPPORTED;
 }
 
+/* The handles of private objects stay invalid after C_Logout, also when a
+ * user logs in again: give these objects a new handle. Handles made from the
+ * address of an object are even, the new ones are odd. */
+static void
+renew_private_object_handles(struct sc_pkcs11_session *session)
+{
+	struct sc_pkcs11_slot *slot = session->slot;
+	unsigned int i;
+
+	for (i = 0; i < list_size(&slot->objects); i++) {
+		struct sc_pkcs11_object *object = list_get_at(&slot->objects, i);
+		CK_BBOOL is_private = CK_TRUE;
+		CK_ATTRIBUTE private_attribute = {CKA_PRIVATE, &is_private, sizeof(is_private)};
+		CK_OBJECT_HANDLE handle;
+
+		if (!object) {
+			continue;
+		}
+		if (object->ops->get_attribute(session, object, &private_attribute) == CKR_OK && !is_private) {
+			continue;
+		}
+		handle = object->handle | 1;
+		while (handle == object->handle || list_seek(&slot->objects, &handle) != NULL) {
+			handle += 2;
+		}
+		object->handle = handle;
+	}
+}
+
 CK_RV C_Logout(CK_SESSION_HANDLE hSession)
 {				/* the session's handle */
 	CK_RV rv;
@@ -459,6 +488,9 @@ CK_RV C_Logout(CK_SESSION_HANDLE hSession)
 				goto out;
 			}
 			rv = slot->p11card->framework->logout(slot);
+		}
+		if (rv == CKR_OK) {
+			renew_private_object_handles(session);
 		}
 	} else
 		rv = CKR_USER_NOT_LOGGED_IN;
