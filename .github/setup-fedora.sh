@@ -2,7 +2,7 @@
 
 set -ex -o xtrace
 
-FREEHSM_VERSION="${FREEHSM_VERSION:-v2.11.0}"
+FREEHSM_VERSION="${FREEHSM_VERSION:-v2.12.0}"
 
 # Generic dependencies
 DEPS="make /usr/bin/xsltproc docbook-style-xsl autoconf automake libtool bash-completion vim-common softhsm openssl diffutils openpace openpace-devel gawk nss-softokn nss-tools"

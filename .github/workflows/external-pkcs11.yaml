@@ -17,7 +17,7 @@ permissions:
   contents: read  #  to fetch code (actions/checkout)
 
 env:
-  FREEHSM_VERSION: v2.11.0
+  FREEHSM_VERSION: v2.12.0
   BASE_DEPS: |
     build-essential docbook-xsl xsltproc gengetopt help2man pcscd check
     pcsc-tools libtool make autoconf autoconf-archive automake pkg-config
