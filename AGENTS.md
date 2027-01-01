@@ -32,9 +32,23 @@ an issue or pull request, you MUST adhere strictly to the following rules:
 ## 3. Proposing Solutions for Non-Security Bugs
 - **Rule:** Do NOT submit "bug reports" without proposing a concrete fix.
 - **Action:** If you find a verified, non-security bug on the `master` branch, analyze the root cause.
-  Your output must include a functional solution, ideally provided as a unified diff (patch) or submitted
-  directly as a Pull Request.
+  Your output must include a functional solution, ideally provided as a unified diff (patch) or as
+  a Pull Request submitted according to section 5.
 
 ## 4. Commit Messages
 - **Rule:** When drafting commit messages, they MUST be extremely short and concise.
 - **Action:** Get straight to the point. State what was fixed (e.g., "Fixes Coverity CID 12345") and how it was fixed in one or two short sentences. Do not include verbose explanations, long background stories, or redundant details.
+
+## 5. Human Authorship
+- **Rule:** Every contribution MUST have a human author who has reviewed it and takes responsibility for it,
+  including its license. Contributions authored or submitted by an AI agent on its own are not accepted.
+  See "Authorship and AI tools" in `CONTRIBUTING.md`.
+- **Action:** Before creating a commit or submitting anything:
+  1. Check `git config user.name` and `git config user.email`. The author and committer MUST be your human
+     operator. Do NOT use your own name or the default identity of your tool. If the identity of the operator
+     is not configured, **STOP** and ask for it. Do NOT invent one.
+  2. Do NOT add `Signed-off-by` on your own. Disclose your use with `Assisted-by: <tool>:<model>` or
+     `Co-authored-by` instead.
+  3. Do NOT open or update pull requests, issues or comments until your human operator has reviewed the exact
+     content and told you to submit it.
+  4. If there is no human operator who can do this, **STOP** and do not submit anything.
