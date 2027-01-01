@@ -89,22 +89,21 @@ static int sc_pkcs15emu_esteid2018_init(sc_pkcs15_card_t *p15card) {
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Reading EF.CDF file failed");
 		ptr = buf;
 		r = sc_pkcs15_decode_cdf_entry(p15card, &obj, &ptr, &buflen);
+		free(buf);
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Decoding EF.CDF file failed");
 
 		cert_info = (struct sc_pkcs15_cert_info *)obj.data;
-		if (cert_info && cert_info->path.len > 0) {
+		if (cert_info && cert_info->path.len > 0)
 			cert_slot = cert_info->path.value[cert_info->path.len - 1] - 1;
-			if (cert_slot != 0 && cert_slot != 1) {
-				/* unknown slot, see `cert_paths` below */
-				r = SC_ERROR_UNKNOWN_DATA_RECEIVED;
-				LOG_TEST_GOTO_ERR(card->ctx, r, "Unknown certificate path");
-			}
+		sc_pkcs15_free_cert_info(cert_info);
+		if (cert_slot != 0 && cert_slot != 1) {
+			/* unknown slot, see `cert_paths` below */
+			r = SC_ERROR_UNKNOWN_DATA_RECEIVED;
+			LOG_TEST_GOTO_ERR(card->ctx, r, "Unknown certificate path");
 		}
 
-		sc_pkcs15_free_cert_info(cert_info);
 		sc_file_free(p15card->file_app);
 		p15card->file_app = NULL;
-		free(buf);
 	}
 
 	/* add certificates */
@@ -183,7 +182,7 @@ static int sc_pkcs15emu_esteid2018_init(sc_pkcs15_card_t *p15card) {
 								.stored_length = 12,
 								.max_length = 12,
 								.pad_char = 0xFF}},
-				.tries_left = 3,
+				.tries_left = -1,
 				.max_tries = 3
 		      };
 		struct sc_pkcs15_object pin_obj = {
@@ -200,18 +199,6 @@ static int sc_pkcs15emu_esteid2018_init(sc_pkcs15_card_t *p15card) {
 
 		r = sc_pkcs15emu_add_pin_obj(p15card, &pin_obj, &pin_info);
 		LOG_TEST_GOTO_ERR(card->ctx, r, "Could not add pin object");
-	}
-
-	// trigger PIN counter refresh via pin_cmd
-	struct sc_pkcs15_object *objs[3];
-	r = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_AUTH, objs, 3);
-	if (r != 3) {
-		sc_log(card->ctx, "Can not get auth objects");
-		goto err;
-	}
-	for (i = 0; i < r; i++) {
-		r = sc_pkcs15_get_pin_info(p15card, objs[i]);
-		LOG_TEST_GOTO_ERR(card->ctx, r, "Could not get pin object");
 	}
 
 	/* add private keys */
@@ -250,7 +237,7 @@ static int sc_pkcs15emu_esteid2018_init(sc_pkcs15_card_t *p15card) {
 	return SC_SUCCESS;
 err:
 	sc_pkcs15_card_clear(p15card);
-	LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
+	LOG_FUNC_RETURN(card->ctx, r);
 }
 
 int sc_pkcs15emu_esteid2018_init_ex(sc_pkcs15_card_t *p15card, struct sc_aid *aid) {

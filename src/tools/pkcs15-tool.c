@@ -1923,6 +1923,7 @@ static int change_pin(void)
 	if (pinfo->auth_type != SC_PKCS15_PIN_AUTH_TYPE_PIN)
 		return 1;
 
+	sc_pkcs15_get_pin_info(p15card, pin_obj);
 	if (pinfo->tries_left != -1) {
 		if (pinfo->tries_left != pinfo->max_tries) {
 			if (pinfo->tries_left == 0) {
