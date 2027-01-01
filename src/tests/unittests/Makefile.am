@@ -18,11 +18,11 @@ endif
 noinst_PROGRAMS = asn1 simpletlv cachedir pkcs15filter openpgp-tool hextobin \
 	decode_ecdsa_signature check_macro_reference_loop strip_pkcs1_2_padding \
 	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record \
-	pkcs15-read-pubkey
+	pkcs15-read-pubkey entersafe-mscp
 TESTS = asn1 simpletlv cachedir pkcs15filter openpgp-tool hextobin \
 	decode_ecdsa_signature check_macro_reference_loop strip_pkcs1_2_padding \
 	base64 parse_pkcs11_uri scconf pkcs11-params pkcs15-tlv-record \
-	pkcs15-read-pubkey
+	pkcs15-read-pubkey entersafe-mscp
 
 noinst_HEADERS = torture.h
 
@@ -49,6 +49,7 @@ check_macro_reference_loop_SOURCES = check_macro_reference_loop.c
 strip_pkcs1_2_padding_SOURCES = strip_pkcs1_2_padding.c
 base64_SOURCES = base64.c
 parse_pkcs11_uri_SOURCES = parse_pkcs11_uri.c
+entersafe_mscp_SOURCES = entersafe-mscp.c
 pkcs15_tlv_record_SOURCES = pkcs15-tlv-record.c
 scconf_SOURCES = scconf.c
 pkcs11_params_SOURCES = pkcs11-params.c
