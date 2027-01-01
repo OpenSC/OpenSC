@@ -237,6 +237,8 @@ static int setcos_construct_fci_44(sc_card_t *card, const sc_file_t *file, u8 *o
 					bLen = 1;
 				else {
 					/* Setcos V4.4 */
+					if (file->record_length == 0)
+						LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
 					bLen = 5;
 					buf[1] = 0x41;				/* fixed */
 					buf[2] = file->record_length >> 8;	/* 2 byte record length  */
@@ -768,7 +770,7 @@ static void parse_sec_attr_44(sc_file_t *file, const u8 *buf, size_t len)
 	const int*	p_idx;
 
 	/* Check all sub-AC definitions within the total AC */
-	while (len > 1 && (size_t)iOffset < len) {	/* minimum length = 2 */
+	while (len > 1) { /* remaining length, minimum length = 2 */
 		size_t iACLen   = buf[iOffset] & 0x0F;
 		if (iACLen >= len)
 			break;
