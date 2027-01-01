@@ -1048,7 +1048,7 @@ static int entersafe_write_small_rsa_key(sc_card_t *card, u8 key_id, struct sc_p
 	u8 sbuff[SC_MAX_APDU_BUFFER_SIZE];
 	int r = SC_ERROR_INTERNAL;
 	u8 *p = sbuff;
-	size_t buflen = sizeof(sbuff);
+	size_t buflen = sizeof(sbuff) - 2; /* EC and ver bytes */
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
@@ -1072,6 +1072,7 @@ static int entersafe_write_small_rsa_key(sc_card_t *card, u8 key_id, struct sc_p
 	}
 
 	p = sbuff;
+	buflen = sizeof(sbuff) - 2;
 	{ /* write pukey */
 		*p++ = 0x00;			/* EC */
 		*p++ = 0x00;			/* ver */
