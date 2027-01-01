@@ -3556,15 +3556,19 @@ pkcs15_skey_destroy(struct sc_pkcs11_session *session, void *object)
 	if (!fw_data->p15_card)
 		return sc_to_cryptoki_error(SC_ERROR_INVALID_CARD, "C_GenerateKeyPair");
 
+	/* TODO assuming this is a session only object. */
+	rv = sc_lock(p11card->card);
+	if (rv < 0) {
+		return sc_to_cryptoki_error(rv, "C_DestroyObject");
+	}
+
 	if (p15obj->session_object) {
 		struct sc_pkcs15_skey_info *skey_info = ((struct pkcs15_skey_object *)any_obj)->info;
 		sc_pkcs15_free_skey_info(skey_info);
 		free(p15obj);
+		any_obj->p15_object = NULL;
+		((struct pkcs15_skey_object *)any_obj)->info = NULL;
 	}
-	/* TODO assuming this is a session only object. */
-	rv = sc_lock(p11card->card);
-	if (rv < 0)
-		return sc_to_cryptoki_error(rv, "C_DestroyObject");
 
 	/* Oppose to pkcs15_add_object */
 	--any_obj->refcount; /* correct refcount */
@@ -3620,15 +3624,22 @@ pkcs15_any_destroy(struct sc_pkcs11_session *session, void *object)
 	rv = sc_pkcs15init_finalize_profile(p11card->card, profile, aid);
 	if (rv) {
 		sc_log(context, "Cannot finalize profile: %i", rv);
+		sc_pkcs15init_unbind(profile);
+		sc_unlock(p11card->card);
 		return sc_to_cryptoki_error(rv, "C_DestroyObject");
 	}
 
-	if (any_obj->related_pubkey)   {
+	/* Delete object in smartcard (if corresponding PKCS#15 object exists) */
+	if (obj->base.p15_object) {
+		rv = sc_pkcs15init_delete_object(fw_data->p15_card, profile, obj->base.p15_object);
+	}
+
+	if (rv >= 0 && any_obj->related_pubkey) {
 		struct pkcs15_any_object *ao_pubkey = (struct pkcs15_any_object *)any_obj->related_pubkey;
 		struct pkcs15_pubkey_object *pubkey = any_obj->related_pubkey;
 
 		/* Check if key is not removed in between */
-		if (list_locate(&session->slot->objects, ao_pubkey) > 0) {
+		if (list_locate(&session->slot->objects, ao_pubkey) >= 0) {
 			sc_log(context, "Found related pubkey %p", any_obj->related_pubkey);
 
 			/* Delete reference to related certificate of the public key PKCS#11 object */
@@ -3637,6 +3648,8 @@ pkcs15_any_destroy(struct sc_pkcs11_session *session, void *object)
 				sc_log(context, "Found related p15 object %p", ao_pubkey->p15_object);
 				/* Unlink related public key FW object if it has no corresponding PKCS#15 object
 				 * and was created from certificate. */
+				/* active operations keep a pointer to the key object */
+				sc_pkcs11_cancel_key_operations((struct sc_pkcs11_object *)ao_pubkey);
 				--ao_pubkey->refcount;
 				list_delete(&session->slot->objects, ao_pubkey);
 				/* Delete public key object in pkcs15 */
@@ -3650,9 +3663,6 @@ pkcs15_any_destroy(struct sc_pkcs11_session *session, void *object)
 		}
 	}
 
-	/* Delete object in smartcard (if corresponding PKCS#15 object exists) */
-	if (obj->base.p15_object)
-		rv = sc_pkcs15init_delete_object(fw_data->p15_card, profile, obj->base.p15_object);
 	if (rv >= 0) {
 		/* Oppose to pkcs15_add_object */
 		--any_obj->refcount; /* correct refcount */
@@ -5408,7 +5418,7 @@ pkcs15_skey_release(void *object)
 	struct sc_pkcs15_object *p15obj = skey->skey_p15obj;
 
 	if (__pkcs15_release_object((struct pkcs15_any_object *)skey) == 0) {
-		if (p15obj->session_object) {
+		if (p15obj && p15obj->session_object) {
 			sc_pkcs15_free_skey_info(skey_info);
 			free(p15obj);
 		}
