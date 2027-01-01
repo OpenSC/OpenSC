@@ -92,6 +92,11 @@ chipdocit_LDFLAGS = -static
 endif
 endif
 endif
+
+noinst_PROGRAMS += setcos
+TESTS += setcos
+setcos_SOURCES = setcos.c
+setcos_LDFLAGS = -static
 endif
 
 endif

@@ -125,6 +125,7 @@ src/tests/p15dump
 src/tests/pintest
 src/tests/pkcs11_uri_dump
 src/tests/prngtest
+src/tests/unittests/setcos
 src/tests/p11test/p11test
 
 tests/*.log

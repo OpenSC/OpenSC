@@ -29,6 +29,8 @@ LIBS = $(TOPDIR)\src\libopensc\opensc_a.lib \
 EXTRA_LIBS = $(CMOCKA_LIB) $(OPENPACE_LIB) $(OPENSSL_LIB) $(ZLIB_LIB) \
 	gdi32.lib Shell32.lib user32.lib advapi32.lib ws2_32.lib shlwapi.lib
 
+TARGETS = $(TARGETS) setcos.exe
+
 all: $(TARGETS)
 
 $(TARGETS): $(LIBS)
