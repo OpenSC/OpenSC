@@ -363,16 +363,16 @@ cie_get_response(sc_card_t *card, size_t *count, u8 *buf)
 }
 
 static enum cie_chip_family
-cie_detect_family(const sc_card_t *card, int *generic_atr)
+cie_detect_family(const sc_card_t *card, int *strict_aid)
 {
 	static const struct {
 		const u8 *pat;
 		size_t len;
-		int exact;
+		int strict;
 		enum cie_chip_family fam;
 	} patterns[] = {
 			{(const u8 *)"\x80\x31\x80\x65\x49\x54\x4E\x58\x50",		     9,	0, CIE_CHIP_NXP    },
-			{(const u8 *)"\x80\x73\xC0\x21\xC0",				     5,	0, CIE_CHIP_NXP    },
+			{(const u8 *)"\x80\x73\xC0\x21\xC0",				     5,	1, CIE_CHIP_NXP    },
 			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x04\x00\x11",	     11, 0, CIE_CHIP_GEMALTO},
 			{(const u8 *)"\x80\x01\x80\x31\x80\x65\xB0\x85\x03\x00\xEF",	     11, 0, CIE_CHIP_GEMALTO},
 			{(const u8 *)"\x80\x01\x80\x66\x47\x50\x00\xB8\x00\x94\x82\x90\x00\xC5", 14, 0, CIE_CHIP_STM    },
@@ -382,17 +382,17 @@ cie_detect_family(const sc_card_t *card, int *generic_atr)
 	     };
 	size_t i, j;
 
-	if (generic_atr)
-		*generic_atr = 0;
+	if (strict_aid)
+		*strict_aid = 0;
 
 	for (i = 0; i < sizeof(patterns) / sizeof(patterns[0]); i++) {
 		size_t plen = patterns[i].len;
-		if (card->atr.len < plen || (patterns[i].exact && card->atr.len != plen))
+		if (card->atr.len < plen)
 			continue;
 		for (j = 0; j + plen <= card->atr.len; j++) {
 			if (memcmp(card->atr.value + j, patterns[i].pat, plen) == 0) {
-				if (generic_atr)
-					*generic_atr = patterns[i].exact;
+				if (strict_aid)
+					*strict_aid = patterns[i].strict;
 				return patterns[i].fam;
 			}
 		}
@@ -443,15 +443,15 @@ cie_select_df(sc_card_t *card, enum cie_chip_family family, int strict_aid)
 int
 iasecc_cie_match_card(sc_card_t *card)
 {
-	int generic_atr = 0;
-	enum cie_chip_family family = cie_detect_family(card, &generic_atr);
+	int strict_aid = 0;
+	enum cie_chip_family family = cie_detect_family(card, &strict_aid);
 	sc_apdu_t apdu;
 	u8 nis[16];
 
 	if (family == CIE_CHIP_UNKNOWN)
 		return 0;
 
-	if (cie_select_df(card, family, generic_atr) != SC_SUCCESS)
+	if (cie_select_df(card, family, strict_aid) != SC_SUCCESS)
 		return 0;
 
 	/* Verify EF.ID_Servizi (1001, SFI 01) readable in plain to avoid false positives */
