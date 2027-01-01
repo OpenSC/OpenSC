@@ -1381,6 +1381,8 @@ cie_compute_signature(sc_card_t *card, const u8 *data, size_t datalen,
 			cie_pin_get_info(card, CIE_PIN_REF, &pin_info);
 			if (pin_info.pin1.tries_left > 1)
 				return SC_ERROR_SECURITY_STATUS_NOT_SATISFIED;
+			if (r == SC_ERROR_SECURITY_STATUS_NOT_SATISFIED)
+				r = SC_ERROR_NOT_ALLOWED;
 		}
 	}
 	LOG_TEST_RET(card->ctx, r, "MSE SET SIGN failed");
