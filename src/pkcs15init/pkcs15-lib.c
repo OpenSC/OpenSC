@@ -459,14 +459,14 @@ void
 sc_pkcs15init_set_p15card(struct sc_profile *profile, struct sc_pkcs15_card *p15card)
 {
 	struct sc_context *ctx = p15card->card->ctx;
-	struct sc_pkcs15_object *p15objects[10];
+	struct sc_pkcs15_object *p15objects[32];
 	int i, r, nn_objs;
 
 	LOG_FUNC_CALLED(ctx);
 
 	/* Prepare pin-domain instantiation:
 	 * for every present local User PIN, add to the profile EF list the named PIN path. */
-	nn_objs = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_AUTH_PIN, p15objects, 10);
+	nn_objs = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_AUTH_PIN, p15objects, ARRAY_SIZE(p15objects));
 	for (i = 0; i < nn_objs; i++) {
 		struct sc_pkcs15_auth_info *auth_info = (struct sc_pkcs15_auth_info *) p15objects[i]->data;
 		struct sc_pkcs15_pin_attributes *pin_attrs = &auth_info->attrs.pin;
@@ -961,6 +961,8 @@ sc_pkcs15init_add_app(struct sc_card *card, struct sc_profile *profile,
 		r = sc_pkcs15init_update_dir(p15card, profile, app);
 		if (r >= 0) {
 			r = sc_pkcs15init_update_tokeninfo(p15card, profile);
+			if (r > 0)
+				r = SC_SUCCESS;
 		} else {
 			/* FIXED: what to do if sc_pkcs15init_update_dir failed? */
 			/* sc_pkcs15init_update_dir may add app to card->app[] */
@@ -2364,6 +2366,7 @@ sc_pkcs15init_store_data_object(struct sc_pkcs15_card *p15card,
 		return SC_ERROR_OUT_OF_MEMORY;
 
 	data_object_info = (struct sc_pkcs15_data_info *) object->data;
+	data_object_info->id = args->id;
 	if (args->app_label != NULL)
 		strlcpy(data_object_info->app_label, args->app_label, sizeof(data_object_info->app_label));
 	else if (label != NULL)
@@ -2492,6 +2495,12 @@ sc_pkcs15init_store_data(struct sc_pkcs15_card *p15card, struct sc_profile *prof
 
 	r = sc_profile_get_file_by_path(profile, path, &file);
 	LOG_TEST_RET(ctx, r, "Failed to get file by path");
+
+	/* without a template for the object, the path is the one of the application DF */
+	if (file->type == SC_FILE_TYPE_DF) {
+		sc_file_free(file);
+		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "Profile doesn't define a file for the object");
+	}
 
 	if (file->path.count == 0) {
 		file->path.index = 0;
@@ -3200,17 +3209,12 @@ select_object_path(struct sc_pkcs15_card *p15card, struct sc_profile *profile,
 			r = get_object_path_from_object(objs[ii], &obj_path);
 			LOG_TEST_RET(ctx, r, "Failed to get object path from pkcs15 object");
 
-			if (obj_path.len != file->path.len)
-				break;
-
-			if (!memcmp(obj_path.value, file->path.value, obj_path.len))
+			if (obj_path.len == file->path.len &&
+					!memcmp(obj_path.value, file->path.value, obj_path.len))
 				break;
 		}
 
 		if (ii==nn_objs)
-			break;
-
-		if (obj_path.len != file->path.len)
 			break;
 
 		sc_file_free(file);
@@ -4388,6 +4392,8 @@ sc_pkcs15init_fixup_acls(struct sc_pkcs15_card *p15card, struct sc_file *file,
 		acl = sc_file_get_acl_entry(file, op);
 		for (num = 0; num < SC_MAX_OP_ACS && acl; num++, acl = acl->next)
 			acls[num] = *acl;
+		if (acl)
+			LOG_TEST_RET(ctx, SC_ERROR_INVALID_ARGUMENTS, "Too many ACL entries");
 
 		sc_file_clear_acl_entries(file, op);
 		for (ii = 0; ii < num; ii++) {
@@ -4759,7 +4765,11 @@ sc_pkcs15init_write_info(struct sc_pkcs15_card *p15card,
 	file->path.type = SC_PATH_TYPE_PATH;
 	memcpy(file->path.value, df->path.value, df->path.len);
 	file->path.len = df->path.len;
-	sc_append_file_id(&file->path, OPENSC_INFO_FILEID);
+	r = sc_append_file_id(&file->path, OPENSC_INFO_FILEID);
+	if (r < 0) {
+		sc_file_free(file);
+		return r;
+	}
 	file->type = SC_FILE_TYPE_WORKING_EF;
 	file->ef_structure = SC_FILE_EF_TRANSPARENT;
 	file->id = OPENSC_INFO_FILEID;
