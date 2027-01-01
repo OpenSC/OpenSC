@@ -22,6 +22,11 @@
 
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "asn1.h"
 #include "common/compat_strlcat.h"
@@ -46,10 +51,13 @@ struct lteid_drv_data {
 	unsigned char can_from_cache;
 };
 
-void
+static int
 lteid_get_can_cache_path(sc_card_t *card, char *buf, size_t buf_len)
 {
-	sc_get_cache_dir(card->ctx, buf, buf_len);
+	int r = sc_get_cache_dir(card->ctx, buf, buf_len);
+	if (r != SC_SUCCESS) {
+		return r;
+	}
 
 #ifdef _WIN32
 	strlcat(buf, "\\", buf_len);
@@ -58,6 +66,30 @@ lteid_get_can_cache_path(sc_card_t *card, char *buf, size_t buf_len)
 #endif
 
 	strlcat(buf, "lteid_can", buf_len);
+	return SC_SUCCESS;
+}
+
+static FILE *
+lteid_create_can_cache(const char *path)
+{
+#ifdef _WIN32
+	/* the profile directory ACL already restricts access to the user */
+	return fopen(path, "w");
+#else
+	FILE *f;
+	int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+
+	if (fd < 0) {
+		return NULL;
+	}
+	/* O_CREAT does not change the mode of an existing file */
+	(void)fchmod(fd, S_IRUSR | S_IWUSR);
+	f = fdopen(fd, "w");
+	if (f == NULL) {
+		close(fd);
+	}
+	return f;
+#endif
 }
 
 static int
@@ -71,7 +103,9 @@ lteid_get_cached_can(sc_card_t *card, unsigned char *can)
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	lteid_get_can_cache_path(card, path, sizeof(path));
+	if (lteid_get_can_cache_path(card, path, sizeof(path)) != SC_SUCCESS) {
+		LOG_FUNC_RETURN(card->ctx, 0);
+	}
 
 	fd = fopen(path, "r");
 
@@ -90,32 +124,39 @@ lteid_get_cached_can(sc_card_t *card, unsigned char *can)
 }
 
 static int
-lteid_cache_can(sc_card_t *card, const char *can)
+lteid_cache_can(sc_card_t *card, const unsigned char *can, size_t can_len)
 {
 	int rv;
 	char path[PATH_MAX];
 	FILE *fd;
+	size_t written;
 
-	if (!can)
+	if (!can || can_len != LTEID_CAN_LENGTH)
 		return SC_ERROR_INVALID_ARGUMENTS;
 
-	lteid_get_can_cache_path(card, path, sizeof(path));
+	rv = lteid_get_can_cache_path(card, path, sizeof(path));
+	if (rv != SC_SUCCESS) {
+		return rv;
+	}
 
-	fd = fopen(path, "w");
+	fd = lteid_create_can_cache(path);
 
 	if (!fd && errno == ENOENT) {
 		if ((rv = sc_make_cache_dir(card->ctx)) < 0)
 			return rv;
 
-		fd = fopen(path, "w");
+		fd = lteid_create_can_cache(path);
 	}
 
 	if (!fd) {
 		return SC_ERROR_INTERNAL;
 	}
 
-	fwrite(can, 1, 6, fd);
-	fclose(fd);
+	written = fwrite(can, 1, LTEID_CAN_LENGTH, fd);
+	/* buffered data is written when the file is closed */
+	if (fclose(fd) != 0 || written != LTEID_CAN_LENGTH) {
+		return SC_ERROR_INTERNAL;
+	}
 
 	return SC_SUCCESS;
 }
@@ -127,7 +168,9 @@ lteid_clear_cached_can(sc_card_t *card)
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	lteid_get_can_cache_path(card, path, sizeof(path));
+	if (lteid_get_can_cache_path(card, path, sizeof(path)) != SC_SUCCESS) {
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
+	}
 
 	if (unlink(path) != 0 && errno != ENOENT) {
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
@@ -241,7 +284,7 @@ lteid_perform_pace(struct sc_card *card, const int ref, const unsigned char *pin
 
 	// If caller provided CAN is valid - cache it.
 	if (ref == SC_PACE_PIN_ID_CAN && pin) {
-		lteid_cache_can(card, (const char *)pin);
+		lteid_cache_can(card, pin, pinlen);
 	}
 
 	// Track PACE status
