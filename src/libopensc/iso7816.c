@@ -163,12 +163,13 @@ iso7816_read_binary(struct sc_card *card, unsigned int idx, u8 *buf, size_t coun
 	LOG_FUNC_RETURN(ctx, (int)apdu.resplen);
 }
 
-
+// clang-format off
 const struct sc_asn1_entry c_asn1_do_data[] = {
 	{ "Offset Data Object", SC_ASN1_OCTET_STRING, SC_ASN1_APP|0x14, SC_ASN1_OPTIONAL, NULL, NULL },
-	{ "Discretionary Data Object", SC_ASN1_OCTET_STRING, SC_ASN1_APP|0x13, SC_ASN1_ALLOC|SC_ASN1_UNSIGNED|SC_ASN1_OPTIONAL, NULL, NULL },
+	{ "Discretionary Data Object", SC_ASN1_OCTET_STRING, SC_ASN1_APP|0x13, SC_ASN1_ALLOC|SC_ASN1_OPTIONAL, NULL, NULL },
 	{ NULL, 0, 0, 0, NULL, NULL }
 };
+// clang-format on
 
 int encode_do_data(struct sc_context *ctx,
 		unsigned int idx, const unsigned char *data, size_t data_len,
@@ -186,7 +187,7 @@ int encode_do_data(struct sc_context *ctx,
 	sc_format_asn1_entry(asn1_do_data + 0, offset_buffer, &offset_buffer_len, 1);
 
 	if (data && data_len) {
-		sc_format_asn1_entry(asn1_do_data + 1, (void *) &data, &data_len, 1);
+		sc_format_asn1_entry(asn1_do_data + 1, (void *)data, &data_len, 1);
 	} else {
 		sc_format_asn1_entry(asn1_do_data + 1, NULL, NULL, 0);
 	}

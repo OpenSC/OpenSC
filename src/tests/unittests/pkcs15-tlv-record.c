@@ -333,6 +333,21 @@ complete_long_record_and_following_record(void **state)
 	free(out);
 }
 static void
+keep_leading_zero_of_continuation(void **state)
+{
+	int r;
+	u8 *out = NULL;
+	size_t len = 0;
+	set_long_record();
+	records[0][256] = 0;
+	iso_record_calls = 0;
+	r = read_fixture_with_transport(&out, &len, mock_record_transmit);
+	assert_int_equal(r, SC_SUCCESS);
+	assert_int_equal(len, 600 + sizeof(pin));
+	assert_memory_equal(out, records[0] + 4, 600);
+	free(out);
+}
+static void
 reject_truncated_long_record(void **state)
 {
 	int r;
@@ -626,6 +641,54 @@ iso_update_record_offset_number_boundary(void **state)
 	check_iso_record_write_boundary(256, 1);
 }
 
+static size_t updated;
+
+static int
+mock_record_update_transmit(sc_reader_t *reader, sc_apdu_t *apdu)
+{
+	const u8 *data = apdu->data;
+	size_t n = apdu->datalen;
+
+	assert_int_equal(apdu->ins, updated ? 0xdd : 0xdc);
+	assert_int_equal(apdu->p1, 1);
+	assert_int_equal(apdu->p2, 4);
+	if (updated) {
+		/* DO54 with the offset, then DO53 with the data */
+		const u8 header[] = {0x54, 0x02, (u8)(updated >> 8), (u8)updated, 0x53, (u8)(n - 6)};
+
+		assert_true(n > sizeof(header));
+		assert_memory_equal(data, header, sizeof(header));
+		data += sizeof(header);
+		n -= sizeof(header);
+	}
+	assert_memory_equal(data, records[0] + updated, n);
+	updated += n;
+	apdu->sw1 = 0x90;
+	apdu->sw2 = 0;
+	return SC_SUCCESS;
+}
+
+static void
+iso_update_record_with_offset(void **state)
+{
+	sc_context_t ctx = {0};
+	struct sc_reader_operations reader_ops = {.transmit = mock_record_update_transmit};
+	sc_reader_t reader = {.ops = &reader_ops};
+	sc_card_t card = {.ctx = &ctx, .reader = &reader, .max_send_size = 255};
+
+	card.ops = sc_get_iso7816_driver()->ops;
+	set_long_record();
+	/* The second command starts with this byte. It must not be padded. */
+	records[0][255] = 0x80;
+	updated = 0;
+	assert_int_equal(sc_update_record(&card, 1, 0, records[0], 300, SC_RECORD_BY_REC_NR), 300);
+	assert_int_equal(updated, 300);
+	/* The caller can also set the offset */
+	updated = 255;
+	assert_int_equal(sc_update_record(&card, 1, 255, records[0] + 255, 8, SC_RECORD_BY_REC_NR), 8);
+	assert_int_equal(updated, 263);
+}
+
 static void
 propagate_read_error(void **state)
 {
@@ -666,6 +729,7 @@ main(void)
 			cmocka_unit_test(reject_incomplete_record),
 			cmocka_unit_test(reject_partial_header),
 			cmocka_unit_test(complete_long_record_and_following_record),
+			cmocka_unit_test(keep_leading_zero_of_continuation),
 			cmocka_unit_test(reject_truncated_long_record),
 			cmocka_unit_test(propagate_continuation_error),
 			cmocka_unit_test(complete_maximum_record_file),
@@ -676,6 +740,7 @@ main(void)
 			cmocka_unit_test(iso_write_record_number_boundary),
 			cmocka_unit_test(iso_update_record_number_boundary),
 			cmocka_unit_test(iso_update_record_offset_number_boundary),
+			cmocka_unit_test(iso_update_record_with_offset),
 			cmocka_unit_test(propagate_read_error),
 			cmocka_unit_test(propagate_invalid_record_arguments)};
 	return cmocka_run_group_tests(tests, NULL, NULL);
