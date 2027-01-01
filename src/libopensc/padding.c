@@ -285,8 +285,9 @@ static EVP_MD *hash_flag2md(sc_context_t *ctx, unsigned long hash);
 /* check/remove OAEP - RFC 8017 padding */
 int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigned long flags, uint8_t *param, size_t paramlen)
 {
-	size_t i,j;
-	size_t mdlen, dblen;
+	size_t i;
+	size_t dblen;
+	unsigned int good, found_one = 0, bad = 0, one_index = 0;
 	u8 seed[EVP_MAX_MD_SIZE];
 	EVP_MD *mgf1_md = NULL, *hash_md = NULL;
 	u8 db[512];		/* up to RSA 4096 */
@@ -323,40 +324,40 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	if (!mgf1_md)
 		return SC_ERROR_NOT_SUPPORTED;
 
-	mdlen = EVP_MD_size(mgf1_md);
-
-	if (len < 2 * mdlen + 2) {
+	/* the seed and lHash have the length of the OAEP hash, not of the MGF1 hash */
+	if (len < 2 * (size_t)hash_len + 2) {
 		sc_evp_md_free(mgf1_md);
 		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
 	}
 
-	if (*data != 0) {
-		sc_evp_md_free(mgf1_md);
-		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
-	}
+	/* the first byte is checked together with the rest of the padding
+	 * to not reveal which of the checks failed */
+	good = constant_time_is_zero(*data);
 
-	dblen = len - 1 - mdlen;
+	dblen = len - 1 - hash_len;
 	if (dblen > sizeof(db)) {
 		sc_evp_md_free(mgf1_md);
 		LOG_FUNC_RETURN(ctx, SC_ERROR_INTERNAL);
 	}
 
-	if (mgf1(seed, mdlen, data + mdlen + 1, dblen, mgf1_md)) {
+	if (mgf1(seed, hash_len, data + hash_len + 1, dblen, mgf1_md)) {
 		sc_log_openssl(ctx);
 		sc_evp_md_free(mgf1_md);
 		LOG_FUNC_RETURN(ctx, SC_ERROR_INTERNAL);
 	}
-	for (i = 0; i < mdlen; i++)
+	for (i = 0; i < hash_len; i++)
 		seed[i] ^= data[i + 1];
 
-	if (mgf1(db, dblen, seed, mdlen, mgf1_md)) {
+	if (mgf1(db, dblen, seed, hash_len, mgf1_md)) {
 		sc_log_openssl(ctx);
 		sc_evp_md_free(mgf1_md);
+		sc_mem_clear(seed, sizeof(seed));
 		LOG_FUNC_RETURN(ctx, SC_ERROR_INTERNAL);
 	}
+	sc_mem_clear(seed, sizeof(seed));
 	sc_evp_md_free(mgf1_md);
 	for (i = 0; i < dblen; i++) {
-		db[i] ^= data[i + mdlen + 1];
+		db[i] ^= data[i + hash_len + 1];
 		/* clear lHash' if same as lHash */
 		if (i < hash_len)
 			db[i] ^= label[i];
@@ -365,18 +366,28 @@ int sc_pkcs1_strip_oaep_padding(sc_context_t *ctx, u8 *data, size_t len, unsigne
 	 *   00...00 || 01 || plaintext
 	 * check padding but do not leak information about error:
 	 */
-	for (j = 0, i = 0; i < dblen;) {
-		j += db[i++] + 1;
-		if (i > mdlen) {
-			if (j == i + 1) {
-				/* OK correct padding found */
-				len = dblen - i;
-				memcpy(data, db + i, len);
-				LOG_FUNC_RETURN(ctx, (int)len);
-			}
-		}
+	for (i = 0; i < dblen; i++) {
+		unsigned int is_one = constant_time_eq(db[i], 1);
+		unsigned int is_zero = constant_time_is_zero(db[i]);
+
+		/* index of the first 01 byte */
+		one_index = constant_time_select(~found_one & is_one, (unsigned int)i, one_index);
+		found_one |= is_one;
+		/* anything else than 00 before the 01 byte */
+		bad |= ~found_one & ~is_zero;
 	}
-	LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
+	good &= found_one & ~bad;
+	good &= constant_time_ge(one_index, hash_len);
+
+	if (!good) {
+		sc_mem_clear(db, sizeof(db));
+		LOG_FUNC_RETURN(ctx, SC_ERROR_WRONG_PADDING);
+	}
+	/* OK correct padding found */
+	len = dblen - one_index - 1;
+	memcpy(data, db + one_index + 1, len);
+	sc_mem_clear(db, sizeof(db));
+	LOG_FUNC_RETURN(ctx, (int)len);
 }
 #endif
 

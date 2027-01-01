@@ -145,6 +145,7 @@ src/tests/unittests/pkcs15-tlv-record
 src/tests/unittests/parse_pkcs11_uri
 src/tests/unittests/simpletlv
 src/tests/unittests/strip_pkcs1_2_padding
+src/tests/unittests/strip_oaep_padding
 src/tests/unittests/sm
 src/tests/unittests/check_macro_reference_loop
 src/tests/unittests/decode_ecdsa_signature
