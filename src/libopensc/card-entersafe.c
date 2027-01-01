@@ -578,6 +578,11 @@ static int entersafe_select_path(sc_card_t *card,
 	if (pathlen % 2 != 0 || pathlen > 6 || pathlen <= 0)
 		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_ERROR_INVALID_ARGUMENTS);
 
+	/* Let us assume that we already have a pre-selected starting point for the path. */
+	r = entersafe_select_fid(card, path[pathlen - 2], path[pathlen - 1], file_out);
+	if (r >= 0)
+		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, r);
+
 	/* if pathlen == 6 then the first FID must be MF (== 3F00) */
 	if (pathlen == 6 && (path[0] != 0x3f || path[1] != 0x00))
 		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_ERROR_INVALID_ARGUMENTS);
@@ -1365,7 +1370,7 @@ static int entersafe_gen_key(sc_card_t *card, sc_entersafe_gen_key_data *data)
 		}
 	}
 
-	if ((p - rbuf) + len >= plen) {
+	if ((p - rbuf) + len != plen) {
 		SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_VERBOSE, SC_ERROR_INVALID_DATA);
 	}
 
