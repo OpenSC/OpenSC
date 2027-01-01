@@ -52,10 +52,12 @@ scconf_SOURCES = scconf.c
 pkcs11_params_SOURCES = pkcs11-params.c
 
 if ENABLE_STATIC
-noinst_PROGRAMS += idprime
-TESTS += idprime
+noinst_PROGRAMS += idprime piv
+TESTS += idprime piv
 idprime_SOURCES = idprime.c
 idprime_LDFLAGS = -static
+piv_SOURCES = piv.c
+piv_LDFLAGS = -static
 endif
 
 if ENABLE_ZLIB
