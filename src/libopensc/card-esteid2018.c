@@ -22,7 +22,6 @@
 #include "config.h"
 #endif
 
-#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -104,34 +103,32 @@ static int esteid_select_file(struct sc_card *card, const struct sc_path *in_pat
 	if (in_path->type != SC_PATH_TYPE_PATH) {
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
 	}
-	if (in_path->len % 2 != 0) {
+	if (in_path->len < 2 || in_path->len % 2 != 0) {
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
 	}
 
-	for (size_t pathlen = in_path->len; pathlen >= 2; pathlen -= 2, path += 2) {
-		if (pathlen == 2 && memcmp(path, "\x3F\x00", 2) == 0) {
-			sc_format_apdu_ex(&apdu, card->cla, 0xA4, 0x00, 0x0C, path, 0, NULL, 0);
-			SC_TRANSMIT_TEST_RET(card, apdu, "MF select failed");
-		} else if (pathlen == 2 && path[0] == 0xAD) {
-			sc_format_apdu_ex(&apdu, card->cla, 0xA4, 0x01, 0x0C, path, 2, NULL, 0);
-			SC_TRANSMIT_TEST_RET(card, apdu, "DF select failed");
-		} else {
-			sc_format_apdu_ex(&apdu, card->cla, 0xA4, 0x09, 0x04, path, pathlen, resp, resplen);
-			SC_TRANSMIT_TEST_RET(card, apdu, "EF select failed");
+	if (in_path->len == 2 && memcmp(path, "\x3F\x00", 2) == 0) {
+		sc_format_apdu_ex(&apdu, card->cla, 0xA4, 0x00, 0x0C, NULL, 0, NULL, 0);
+		SC_TRANSMIT_TEST_RET(card, apdu, "MF select failed");
+	} else if (in_path->len == 2 && path[0] == 0xAD) {
+		sc_format_apdu_ex(&apdu, card->cla, 0xA4, 0x01, 0x0C, path, 2, NULL, 0);
+		SC_TRANSMIT_TEST_RET(card, apdu, "DF select failed");
+	} else {
+		// P1=09 with a leading 3F00 selects from MF regardless of the current DF
+		sc_format_apdu_ex(&apdu, card->cla, 0xA4, 0x09, 0x04, path, in_path->len, resp, resplen);
+		SC_TRANSMIT_TEST_RET(card, apdu, "Path select failed");
 
-			if (file_out != NULL) {
-				file = sc_file_new();
-				if (file == NULL)
-					LOG_FUNC_RETURN(card->ctx, SC_ERROR_OUT_OF_MEMORY);
-				r = iso_ops->process_fci(card, file, resp, apdu.resplen);
-				if (r != SC_SUCCESS) {
-					sc_file_free(file);
-				} else {
-					*file_out = file;
-				}
-				LOG_TEST_RET(card->ctx, r, "Process fci failed");
+		if (file_out != NULL) {
+			file = sc_file_new();
+			if (file == NULL)
+				LOG_FUNC_RETURN(card->ctx, SC_ERROR_OUT_OF_MEMORY);
+			r = iso_ops->process_fci(card, file, resp, apdu.resplen);
+			if (r != SC_SUCCESS) {
+				sc_file_free(file);
+			} else {
+				*file_out = file;
 			}
-			break;
+			LOG_TEST_RET(card->ctx, r, "Process fci failed");
 		}
 	}
 	LOG_FUNC_RETURN(card->ctx, SC_SUCCESS);
@@ -207,26 +204,37 @@ static int esteid_get_pin_remaining_tries(sc_card_t *card, int pin_reference) {
 	const u8 get_pin_info[] = {0x4D, 0x08, 0x70, 0x06, 0xBF, 0x81, pin_reference & 0x0F, 0x02, 0xA0, 0x80}; // mask out local/global
 	struct sc_apdu apdu;
 	u8 apdu_resp[SC_MAX_APDU_RESP_SIZE];
+	const u8 *tag;
+	size_t taglen;
 	LOG_FUNC_CALLED(card->ctx);
 
 	// We don't get the file information here, so we need to be ugly
-	if (pin_reference == PIN1_REF || pin_reference == PUK_REF) {
+	switch (pin_reference) {
+	case PIN1_REF:
+	case PUK_REF:
 		LOG_TEST_RET(card->ctx, esteid_select_file(card, &MF, NULL), "Cannot select MF");
-	} else if (pin_reference == PIN2_REF) {
+		break;
+	case PIN2_REF:
 		LOG_TEST_RET(card->ctx, esteid_select_file(card, &adf2, NULL), "Cannot select QSCD AID");
-	} else {
+		break;
+	default:
 		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
 	}
 
 	sc_format_apdu_ex(&apdu, 0x00, 0xCB, 0x3F, 0xFF, get_pin_info, sizeof(get_pin_info), apdu_resp, sizeof(apdu_resp));
 	SC_TRANSMIT_TEST_RET(card, apdu, "GET DATA(pin info) failed");
-	if (apdu.resplen < 32) {
-		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INTERNAL);
-	}
 
-	// XXX: sc_asn1_find_tag with the following payload (to get to tag 0x9B):
-	// https://lapo.it/asn1js/#cB6_gQEaoBiaAQObAQOhEIwG8wAAc0MAnAbzAABzQwA
-	return (int)apdu_resp[13];
+	// 70 { BF81xx { A0 { 9A max tries, 9B tries left, A1 { ... } } } }
+	tag = sc_asn1_find_tag(card->ctx, apdu_resp, apdu.resplen, 0x70, &taglen);
+	if (tag != NULL)
+		tag = sc_asn1_find_tag(card->ctx, tag, taglen, 0xBF8100 | (pin_reference & 0x0F), &taglen);
+	if (tag != NULL)
+		tag = sc_asn1_find_tag(card->ctx, tag, taglen, 0xA0, &taglen);
+	if (tag != NULL)
+		tag = sc_asn1_find_tag(card->ctx, tag, taglen, 0x9B, &taglen);
+	if (tag == NULL || taglen != 1)
+		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_DATA);
+	LOG_FUNC_RETURN(card->ctx, tag[0]);
 }
 
 static int esteid_pin_cmd(sc_card_t *card, struct sc_pin_cmd_data *data) {
@@ -278,7 +286,7 @@ static int esteid_init(sc_card_t *card) {
 	card->drv_data = priv;
 	card->max_recv_size = 233; // XXX: empirical, not documented
 	// Workaround for the 2018 v2 card, with reader Alcor Micro AU9540
-	if (card->type == SC_CARD_TYPE_ESTEID_2018_V2_2025) {
+	if (card->type == SC_CARD_TYPE_ESTEID_2018_V2_2025 || card->type == SC_CARD_TYPE_LATEID_2018_V2_2025) {
 		card->max_recv_size = 0xC0;
 	}
 
