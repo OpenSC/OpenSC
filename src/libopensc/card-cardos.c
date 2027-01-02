@@ -472,8 +472,8 @@ static int cardos_check_sw(sc_card_t *card, unsigned int sw1, unsigned int sw2)
 		}
 	}
 
-        sc_log(card->ctx,  "Unknown SWs; SW1=%02X, SW2=%02X\n", sw1, sw2);
-	return SC_ERROR_CARD_CMD_FAILED;
+	/* not CardOS specific, e.g. 63Cx (wrong PIN), 6282 or 6983 */
+	return iso_ops->check_sw(card, sw1, sw2);
 }
 
 static int cardos_list_files(sc_card_t *card, u8 *buf, size_t buflen)

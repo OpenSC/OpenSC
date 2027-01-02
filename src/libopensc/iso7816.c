@@ -258,6 +258,9 @@ iso7816_read_record(struct sc_card *card, unsigned int rec_nr, unsigned int idx,
 	r = sc_transmit_apdu(card, &apdu);
 	LOG_TEST_GOTO_ERR(card->ctx, r, "APDU transmit failed");
 	r = sc_check_sw(card, apdu.sw1, apdu.sw2);
+	/* 6282 with data: record is shorter than Le, the data is valid */
+	if (r == SC_ERROR_FILE_END_REACHED && apdu.resplen > 0)
+		r = SC_SUCCESS;
 	LOG_TEST_GOTO_ERR(card->ctx, r, "Card returned error");
 
 	if (idx == 0) {

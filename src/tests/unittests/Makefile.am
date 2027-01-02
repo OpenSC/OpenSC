@@ -55,10 +55,12 @@ pkcs11_params_SOURCES = pkcs11-params.c
 pkcs15_read_pubkey_SOURCES = pkcs15-read-pubkey.c
 
 if ENABLE_STATIC
-noinst_PROGRAMS += idprime
-TESTS += idprime
+noinst_PROGRAMS += idprime cardos
+TESTS += idprime cardos
 idprime_SOURCES = idprime.c
 idprime_LDFLAGS = -static
+cardos_SOURCES = cardos.c
+cardos_LDFLAGS = -static
 endif
 
 if ENABLE_ZLIB
