@@ -225,6 +225,8 @@ static CK_RV	get_usage_bit(unsigned int usage, CK_ATTRIBUTE_PTR attr);
 static CK_RV	get_gostr3410_params(const u8 *, size_t, CK_ATTRIBUTE_PTR);
 static CK_RV	get_ec_pubkey_point(struct sc_pkcs15_pubkey *, CK_ATTRIBUTE_PTR);
 static CK_RV	get_ec_pubkey_params(struct sc_pkcs15_pubkey *, CK_ATTRIBUTE_PTR);
+static unsigned long oid_to_generic_parameter_set(unsigned long algorithm, const struct sc_object_id *oid);
+static CK_RV	get_generic_parameter_set(unsigned long algorithm, unsigned long parameter_set, CK_ATTRIBUTE_PTR);
 static int	lock_card(struct pkcs15_fw_data *);
 static int	unlock_card(struct pkcs15_fw_data *);
 
@@ -1281,6 +1283,36 @@ _pkcs15_create_typed_objects(struct pkcs15_fw_data *fw_data)
 		return rv;
 
 	rv = pkcs15_create_pkcs11_objects(fw_data, SC_PKCS15_TYPE_PUBKEY_GOSTR3410, "GOSTR3410 public key",
+			__pkcs15_create_pubkey_object);
+	if (rv < 0)
+		return rv;
+
+	rv = pkcs15_create_pkcs11_objects(fw_data, SC_PKCS15_TYPE_PRKEY_ML_DSA, "ML-DSA private key",
+			__pkcs15_create_prkey_object);
+	if (rv < 0)
+		return rv;
+
+	rv = pkcs15_create_pkcs11_objects(fw_data, SC_PKCS15_TYPE_PUBKEY_ML_DSA, "ML-DSA public key",
+			__pkcs15_create_pubkey_object);
+	if (rv < 0)
+		return rv;
+
+	rv = pkcs15_create_pkcs11_objects(fw_data, SC_PKCS15_TYPE_PRKEY_ML_KEM, "ML-KEM private key",
+			__pkcs15_create_prkey_object);
+	if (rv < 0)
+		return rv;
+
+	rv = pkcs15_create_pkcs11_objects(fw_data, SC_PKCS15_TYPE_PUBKEY_ML_KEM, "ML-KEM public key",
+			__pkcs15_create_pubkey_object);
+	if (rv < 0)
+		return rv;
+
+	rv = pkcs15_create_pkcs11_objects(fw_data, SC_PKCS15_TYPE_PRKEY_SLH_DSA, "SLH-DSA private key",
+			__pkcs15_create_prkey_object);
+	if (rv < 0)
+		return rv;
+
+	rv = pkcs15_create_pkcs11_objects(fw_data, SC_PKCS15_TYPE_PUBKEY_SLH_DSA, "SLH-DSA public key",
 			__pkcs15_create_pubkey_object);
 	if (rv < 0)
 		return rv;
@@ -4013,7 +4045,8 @@ struct sc_pkcs11_object_ops pkcs15_cert_ops = {
 	NULL,	/* derive */
 	NULL,	/* can_do */
 	NULL,	/* init_params */
-	NULL	/* wrap_key */
+	NULL,	/* wrap_key */
+	NULL,	/* decapsulate */
 };
 
 /*
@@ -4166,19 +4199,28 @@ pkcs15_prkey_get_attribute(struct sc_pkcs11_session *session,
 		check_attribute_buffer(attr, sizeof(CK_KEY_TYPE));
 		switch (prkey->prv_p15obj->type) {
 			case SC_PKCS15_TYPE_PRKEY_RSA:
-				*(CK_KEY_TYPE*)attr->pValue = CKK_RSA;
+				*(CK_KEY_TYPE *)attr->pValue = CKK_RSA;
 				break;
 			case SC_PKCS15_TYPE_PRKEY_GOSTR3410:
-				*(CK_KEY_TYPE*)attr->pValue = CKK_GOSTR3410;
+				*(CK_KEY_TYPE *)attr->pValue = CKK_GOSTR3410;
 				break;
 			case SC_PKCS15_TYPE_PRKEY_EDDSA:
-				*(CK_KEY_TYPE*)attr->pValue = CKK_EC_EDWARDS;
+				*(CK_KEY_TYPE *)attr->pValue = CKK_EC_EDWARDS;
 				break;
 			case SC_PKCS15_TYPE_PRKEY_XEDDSA:
-				*(CK_KEY_TYPE*)attr->pValue = CKK_EC_MONTGOMERY;
+				*(CK_KEY_TYPE *)attr->pValue = CKK_EC_MONTGOMERY;
 				break;
 			case SC_PKCS15_TYPE_PRKEY_EC:
-				*(CK_KEY_TYPE*)attr->pValue = CKK_EC;
+				*(CK_KEY_TYPE *)attr->pValue = CKK_EC;
+				break;
+			case SC_PKCS15_TYPE_PRKEY_ML_DSA:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_ML_DSA;
+				break;
+			case SC_PKCS15_TYPE_PRKEY_ML_KEM:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_ML_KEM;
+				break;
+			case SC_PKCS15_TYPE_PRKEY_SLH_DSA:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_SLH_DSA;
 				break;
 			default:
 				return CKR_GENERAL_ERROR; /* Internal error*/
@@ -4192,6 +4234,7 @@ pkcs15_prkey_get_attribute(struct sc_pkcs11_session *session,
 		check_attribute_buffer(attr, sizeof(CK_MECHANISM_TYPE));
 		*(CK_MECHANISM_TYPE*)attr->pValue = CK_UNAVAILABLE_INFORMATION;
 		break;
+	case CKA_DECAPSULATE:
 	case CKA_DECRYPT:
 	case CKA_SIGN:
 	case CKA_SIGN_RECOVER:
@@ -4206,24 +4249,23 @@ pkcs15_prkey_get_attribute(struct sc_pkcs11_session *session,
 	case CKA_MODULUS:
 		return get_modulus(key, attr);
 	case CKA_MODULUS_BITS:
-		check_attribute_buffer(attr, sizeof(CK_ULONG));
 		switch (prkey->prv_p15obj->type) {
-			case SC_PKCS15_TYPE_PRKEY_EDDSA:
-			case SC_PKCS15_TYPE_PRKEY_XEDDSA:
-				/* TODO where to get field length ? */
-				*(CK_ULONG *) attr->pValue = 255;
-				return CKR_OK;
-			case SC_PKCS15_TYPE_PRKEY_EC:
-				if (key) {
-					if (key->u.ec.params.field_length > 0)
-						*(CK_ULONG *) attr->pValue = key->u.ec.params.field_length;
-					else
-						*(CK_ULONG *) attr->pValue = (key->u.ec.ecpointQ.len - 1) / 2 *8;
-				}
-				return CKR_OK;
-			default:
-				*(CK_ULONG *) attr->pValue = prkey->prv_info->modulus_length;
-				return CKR_OK;
+		case SC_PKCS15_TYPE_PRKEY_EC:
+			check_attribute_buffer(attr, sizeof(CK_ULONG));
+			if (key) {
+				if (key->u.ec.params.field_length > 0)
+					*(CK_ULONG *)attr->pValue = key->u.ec.params.field_length;
+				else
+					*(CK_ULONG *)attr->pValue = (key->u.ec.ecpointQ.len - 1) / 2 * 8;
+			}
+			return CKR_OK;
+		case SC_PKCS15_TYPE_PRKEY_RSA:
+		case SC_PKCS15_TYPE_PRKEY_GOSTR3410:
+			check_attribute_buffer(attr, sizeof(CK_ULONG));
+			*(CK_ULONG *)attr->pValue = prkey->prv_info->modulus_length;
+			return CKR_OK;
+		default:
+			return CKR_ATTRIBUTE_TYPE_INVALID;
 		}
 	case CKA_PUBLIC_EXPONENT:
 		return get_public_exponent(key, attr);
@@ -4247,6 +4289,20 @@ pkcs15_prkey_get_attribute(struct sc_pkcs11_session *session,
 			return CKR_ATTRIBUTE_TYPE_INVALID;
 	case CKA_EC_PARAMS:
 		return get_ec_pubkey_params(key, attr); /* get from pubkey for now */
+	case CKA_PARAMETER_SET:
+		if (!prkey->prv_p15obj || !prkey->prv_info)
+			return CKR_ATTRIBUTE_TYPE_INVALID;
+		switch (prkey->prv_p15obj->type) {
+		case SC_PKCS15_TYPE_PRKEY_ML_DSA:
+			return get_generic_parameter_set(SC_ALGORITHM_MLDSA, prkey->prv_info->parameter_set, attr);
+		case SC_PKCS15_TYPE_PRKEY_ML_KEM:
+			return get_generic_parameter_set(SC_ALGORITHM_MLKEM, prkey->prv_info->parameter_set, attr);
+		case SC_PKCS15_TYPE_PRKEY_SLH_DSA:
+			return get_generic_parameter_set(SC_ALGORITHM_SLHDSA, prkey->prv_info->parameter_set, attr);
+		default:
+			return CKR_ATTRIBUTE_TYPE_INVALID;
+		}
+
 	default:
 		return CKR_ATTRIBUTE_TYPE_INVALID;
 	}
@@ -4448,6 +4504,10 @@ pkcs15_prkey_sign(struct sc_pkcs11_session *session, void *obj,
 		break;
 	case CKM_ECDSA_SHA512:
 		flags = SC_ALGORITHM_ECDSA_HASH_SHA512;
+		break;
+	case CKM_ML_DSA:
+	case CKM_SLH_DSA:
+		/* no flags needed */
 		break;
 	default:
 		sc_log(context, "DEE - need EC for %lu", pMechanism->mechanism);
@@ -4814,6 +4874,8 @@ static CK_RV
 pkcs15_key_init_params(struct sc_pkcs11_session *session,
 		CK_MECHANISM_PTR pMechanism)
 {
+	CK_SIGN_ADDITIONAL_CONTEXT *add_context;
+
 	switch (pMechanism->mechanism) {
 	case CKM_RSA_PKCS_PSS:
 	case CKM_SHA1_RSA_PKCS_PSS:
@@ -4825,9 +4887,118 @@ pkcs15_key_init_params(struct sc_pkcs11_session *session,
 
 	case CKM_RSA_PKCS_OAEP:
 		return sc_pkcs11_validate_oaep_params(pMechanism);
+	case CKM_ML_DSA:
+	case CKM_SLH_DSA:
+		/* The parameter is optional */
+		if (pMechanism->pParameter == NULL) {
+			if (pMechanism->ulParameterLen == 0)
+				return CKR_OK;
+			return CKR_MECHANISM_PARAM_INVALID;
+		}
+		/* Length check */
+		if (pMechanism->ulParameterLen != sizeof(CK_SIGN_ADDITIONAL_CONTEXT)) {
+			return CKR_MECHANISM_PARAM_INVALID;
+		}
+
+		add_context = (CK_SIGN_ADDITIONAL_CONTEXT *)pMechanism->pParameter;
+		switch (add_context->hedgeVariant) {
+		case CKH_HEDGE_PREFERRED:
+		case CKH_HEDGE_REQUIRED:
+		case CKH_DETERMINISTIC_REQUIRED:
+			/* Known hedge variant */
+			break;
+		default:
+			return CKR_MECHANISM_PARAM_INVALID;
+		}
+
+		/* Context string can not be longer than 255 B */
+		if (add_context->ulContextLen > 255 ||
+				(add_context->pContext == NULL && add_context->ulContextLen > 0)) {
+			return CKR_MECHANISM_PARAM_INVALID;
+		}
+		break;
 	}
 	return CKR_OK;
 }
+
+static CK_RV
+pkcs15_prkey_init_params(struct sc_pkcs11_session *session,
+		CK_MECHANISM_PTR pMechanism)
+{
+	CK_RV rv = pkcs15_key_init_params(session, pMechanism);
+	if (rv != CKR_OK)
+		return rv;
+
+	switch (pMechanism->mechanism) {
+	case CKM_ML_DSA:
+	case CKM_SLH_DSA:
+		if (pMechanism->pParameter != NULL) {
+			CK_SIGN_ADDITIONAL_CONTEXT *add_context = (CK_SIGN_ADDITIONAL_CONTEXT *)pMechanism->pParameter;
+			/* Signing does not yet pass additional context or hedge mode to card drivers */
+			if (add_context->ulContextLen > 0 || add_context->hedgeVariant != CKH_HEDGE_PREFERRED)
+				return CKR_MECHANISM_PARAM_INVALID;
+		}
+		break;
+	}
+	return CKR_OK;
+}
+
+static CK_RV
+pkcs15_prkey_decapsulate(struct sc_pkcs11_session *session, void *obj, CK_MECHANISM_PTR pMechanism,
+		CK_BYTE_PTR pCiphertext, CK_ULONG ulCiphertextLen, CK_BYTE_PTR pData, CK_ULONG_PTR pulDataLen)
+{
+	struct sc_pkcs11_card *p11card = session->slot->p11card;
+	struct pkcs15_fw_data *fw_data = NULL;
+	struct pkcs15_prkey_object *prkey = (struct pkcs15_prkey_object *)obj;
+	int need_unlock = 0;
+	int rv;
+	unsigned long flags = 0;
+
+	sc_log(context, "Initiating decapsulation");
+
+	if (pulDataLen == NULL)
+		return CKR_ARGUMENTS_BAD;
+
+	if (!p11card)
+		return sc_to_cryptoki_error(SC_ERROR_INVALID_CARD, "C_DecapsulateKey");
+	fw_data = (struct pkcs15_fw_data *)p11card->fws_data[session->slot->fw_data_idx];
+	if (!fw_data)
+		return sc_to_cryptoki_error(SC_ERROR_INTERNAL, "C_DecapsulateKey");
+	if (!fw_data->p15_card)
+		return sc_to_cryptoki_error(SC_ERROR_INVALID_CARD, "C_DecapsulateKey");
+
+	/* See which of the alternative keys supports decapsulation */
+	while (prkey && !(prkey->prv_info->usage & SC_PKCS15_PRKEY_USAGE_DECAPSULATE))
+		prkey = prkey->prv_next;
+
+	if (prkey == NULL)
+		return CKR_KEY_FUNCTION_NOT_PERMITTED;
+
+	if (pData != NULL && *pulDataLen > 0) {
+		need_unlock = 1;
+		rv = sc_lock(p11card->card);
+		if (rv < 0)
+			return sc_to_cryptoki_error(rv, "C_DecapsulateKey");
+	}
+
+	size_t len = *pulDataLen;
+	rv = sc_pkcs15_decapsulate(fw_data->p15_card, prkey->prv_p15obj, flags,
+			pCiphertext, ulCiphertextLen, pData, &len);
+	*pulDataLen = len;
+
+	/* this may have been a request for size */
+
+	if (need_unlock)
+		sc_unlock(p11card->card);
+
+	sc_log(context, "Decapsulate complete. Result %d.", rv);
+
+	if (rv < 0)
+		return sc_to_cryptoki_error(rv, "C_DecapsulateKey");
+
+	return CKR_OK;
+}
+
 
 struct sc_pkcs11_object_ops pkcs15_prkey_ops = {
 		pkcs15_prkey_release,
@@ -4842,8 +5013,9 @@ struct sc_pkcs11_object_ops pkcs15_prkey_ops = {
 		NULL, /* encrypt */
 		pkcs15_prkey_derive,
 		pkcs15_prkey_can_do,
-		pkcs15_key_init_params,
-		NULL /* wrap_key */
+		pkcs15_prkey_init_params,
+		NULL, /* wrap_key */
+		pkcs15_prkey_decapsulate,
 };
 
 /*
@@ -4903,6 +5075,11 @@ pkcs15_pubkey_get_attribute(struct sc_pkcs11_session *session, void *object, CK_
 		case CKA_EC_PARAMS:
 		case CKA_EC_POINT:
 			if (pubkey->pub_data == NULL)
+				if (SC_SUCCESS != check_cert_data_read(fw_data, cert))
+					return sc_to_cryptoki_error(SC_ERROR_INTERNAL, "check_cert_data_read");
+			break;
+		case CKA_PARAMETER_SET:
+			if (pubkey->pub_data == NULL && pubkey->pub_info == NULL && cert != NULL)
 				if (SC_SUCCESS != check_cert_data_read(fw_data, cert))
 					return sc_to_cryptoki_error(SC_ERROR_INTERNAL, "check_cert_data_read");
 			break;
@@ -4973,16 +5150,36 @@ pkcs15_pubkey_get_attribute(struct sc_pkcs11_session *session, void *object, CK_
 		check_attribute_buffer(attr, sizeof(CK_KEY_TYPE));
 		/* TODO: -DEE why would we not have a pubkey->pub_data? */
 		/* even if we do not, we should not assume RSA */
-		if (pubkey->pub_data && pubkey->pub_data->algorithm == SC_ALGORITHM_GOSTR3410)
-			*(CK_KEY_TYPE*)attr->pValue = CKK_GOSTR3410;
-		else if (pubkey->pub_data && pubkey->pub_data->algorithm == SC_ALGORITHM_EDDSA)
-			*(CK_KEY_TYPE*)attr->pValue = CKK_EC_EDWARDS;
-		else if (pubkey->pub_data && pubkey->pub_data->algorithm == SC_ALGORITHM_XEDDSA)
-			*(CK_KEY_TYPE*)attr->pValue = CKK_EC_MONTGOMERY;
-		else if (pubkey->pub_data && pubkey->pub_data->algorithm == SC_ALGORITHM_EC)
-			*(CK_KEY_TYPE*)attr->pValue = CKK_EC;
-		else
+		if (pubkey->pub_data) {
+			switch (pubkey->pub_data->algorithm) {
+			case SC_ALGORITHM_GOSTR3410:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_GOSTR3410;
+				break;
+			case SC_ALGORITHM_EDDSA:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_EC_EDWARDS;
+				break;
+			case SC_ALGORITHM_XEDDSA:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_EC_MONTGOMERY;
+				break;
+			case SC_ALGORITHM_EC:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_EC;
+				break;
+			case SC_ALGORITHM_MLDSA:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_ML_DSA;
+				break;
+			case SC_ALGORITHM_MLKEM:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_ML_KEM;
+				break;
+			case SC_ALGORITHM_SLHDSA:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_SLH_DSA;
+				break;
+			default:
+				*(CK_KEY_TYPE *)attr->pValue = CKK_RSA;
+				break;
+			}
+		} else {
 			*(CK_KEY_TYPE*)attr->pValue = CKK_RSA;
+		}
 		break;
 	case CKA_ID:
 		if (pubkey->pub_info) {
@@ -5001,6 +5198,7 @@ pkcs15_pubkey_get_attribute(struct sc_pkcs11_session *session, void *object, CK_
 		check_attribute_buffer(attr, sizeof(CK_MECHANISM_TYPE));
 		*(CK_MECHANISM_TYPE*)attr->pValue = CK_UNAVAILABLE_INFORMATION;
 		break;
+	case CKA_ENCAPSULATE:
 	case CKA_ENCRYPT:
 	case CKA_WRAP:
 	case CKA_VERIFY:
@@ -5009,7 +5207,10 @@ pkcs15_pubkey_get_attribute(struct sc_pkcs11_session *session, void *object, CK_
 		if (pubkey->pub_info)
 			return get_usage_bit(pubkey->pub_info->usage, attr);
 		else
-			return get_usage_bit(SC_PKCS15_PRKEY_USAGE_ENCRYPT |SC_PKCS15_PRKEY_USAGE_VERIFY | SC_PKCS15_PRKEY_USAGE_VERIFYRECOVER, attr);
+			return get_usage_bit(SC_PKCS15_PRKEY_USAGE_ENCRYPT |
+					SC_PKCS15_PRKEY_USAGE_VERIFY |
+					SC_PKCS15_PRKEY_USAGE_VERIFYRECOVER |
+					SC_PKCS15_PRKEY_USAGE_ENCAPSULATE, attr);
 	case CKA_MODULUS:
 		return get_modulus(pubkey->pub_data, attr);
 	case CKA_MODULUS_BITS:
@@ -5024,9 +5225,21 @@ pkcs15_pubkey_get_attribute(struct sc_pkcs11_session *session, void *object, CK_
 	 * CKA_SPKI is defined internally as a CKA_VENDOR_DFINED attribute.
 	 */
 	case CKA_VALUE:
+		/* PKCS#11 3.2 defines CKA_VALUE for ML-DSA/ML-KEM public keys so first check these */
+		if (pubkey->pub_data) {
+			switch (pubkey->pub_data->algorithm) {
+			case SC_ALGORITHM_MLDSA:
+			case SC_ALGORITHM_MLKEM:
+			case SC_ALGORITHM_SLHDSA:
+				check_attribute_buffer(attr, pubkey->pub_data->u.generic.value.len);
+				memcpy(attr->pValue, pubkey->pub_data->u.generic.value.value,
+						pubkey->pub_data->u.generic.value.len);
+				return CKR_OK;
+			}
+		}
+		/* fall through */
 	case CKA_SPKI:
 	case CKA_PUBLIC_KEY_INFO:
-
 		if (attr->type != CKA_SPKI && attr->type != CKA_PUBLIC_KEY_INFO && pubkey->pub_info && pubkey->pub_info->direct.raw.value && pubkey->pub_info->direct.raw.len) {
 			check_attribute_buffer(attr, pubkey->pub_info->direct.raw.len);
 			memcpy(attr->pValue, pubkey->pub_info->direct.raw.value, pubkey->pub_info->direct.raw.len);
@@ -5078,6 +5291,25 @@ pkcs15_pubkey_get_attribute(struct sc_pkcs11_session *session, void *object, CK_
 		return get_ec_pubkey_params(pubkey->pub_data, attr);
 	case CKA_EC_POINT:
 		return get_ec_pubkey_point(pubkey->pub_data, attr);
+	case CKA_PARAMETER_SET:
+		if (pubkey->pub_info && pubkey->pub_p15obj) {
+			switch (pubkey->pub_p15obj->type) {
+			case SC_PKCS15_TYPE_PUBKEY_ML_DSA:
+				return get_generic_parameter_set(SC_ALGORITHM_MLDSA, pubkey->pub_info->parameter_set, attr);
+			case SC_PKCS15_TYPE_PUBKEY_ML_KEM:
+				return get_generic_parameter_set(SC_ALGORITHM_MLKEM, pubkey->pub_info->parameter_set, attr);
+			case SC_PKCS15_TYPE_PUBKEY_SLH_DSA:
+				return get_generic_parameter_set(SC_ALGORITHM_SLHDSA, pubkey->pub_info->parameter_set, attr);
+			default:
+				return CKR_ATTRIBUTE_TYPE_INVALID;
+			}
+		}
+		if (pubkey->pub_data && pubkey->pub_data->alg_id) {
+			unsigned long param_set = oid_to_generic_parameter_set(
+					pubkey->pub_data->algorithm, &pubkey->pub_data->alg_id->oid);
+			return get_generic_parameter_set(pubkey->pub_data->algorithm, param_set, attr);
+		}
+		return CKR_ATTRIBUTE_TYPE_INVALID;
 
 	default:
 		return CKR_ATTRIBUTE_TYPE_INVALID;
@@ -5141,7 +5373,8 @@ struct sc_pkcs11_object_ops pkcs15_pubkey_ops = {
 		NULL,			/* derive */
 		NULL,			/* can_do */
 		pkcs15_key_init_params, /* init_params */
-		NULL			/* wrap_key */
+		NULL,			/* wrap_key */
+		NULL,			/* decapsulate */
 };
 
 /* PKCS#15 Data Object*/
@@ -5323,7 +5556,8 @@ struct sc_pkcs11_object_ops pkcs15_dobj_ops = {
 	NULL,	/* derive */
 	NULL,	/* can_do */
 	NULL,	/* init_params */
-	NULL	/* wrap_key */
+	NULL,	/* wrap_key */
+	NULL,	/* decapsulate */
 };
 
 /* PKCS#15 Data Object*/
@@ -5393,7 +5627,8 @@ struct sc_pkcs11_object_ops pkcs15_profile_ops = {
 	NULL,	/* derive */
 	NULL,	/* can_do */
 	NULL,	/* init_params */
-	NULL	/* wrap_key */
+	NULL,	/* wrap_key */
+	NULL,	/* decapsulate */
 };
 
 
@@ -5876,7 +6111,8 @@ struct sc_pkcs11_object_ops pkcs15_skey_ops = {
 	NULL,	/* derive */
 	NULL,	/* can_do */
 	NULL,	/* init_params */
-	pkcs15_skey_wrap /* wrap_key */
+	pkcs15_skey_wrap,
+	NULL,	/* decapsulate */
 };
 
 /*
@@ -6058,6 +6294,137 @@ get_ec_pubkey_point(struct sc_pkcs15_pubkey *key, CK_ATTRIBUTE_PTR attr)
 	return CKR_ATTRIBUTE_TYPE_INVALID;
 }
 
+static unsigned long
+oid_to_generic_parameter_set(unsigned long algorithm, const struct sc_object_id *oid)
+{
+	static const struct {
+		unsigned long algorithm;
+		struct sc_object_id oid;
+		unsigned long parameter_set;
+	} oid_map[] = {
+		{ SC_ALGORITHM_MLDSA,  {{2, 16, 840, 1, 101, 3, 4, 3, 17, -1}}, SC_ALGORITHM_EXT_MLDSA_44          },
+		{ SC_ALGORITHM_MLDSA,  {{2, 16, 840, 1, 101, 3, 4, 3, 18, -1}}, SC_ALGORITHM_EXT_MLDSA_65          },
+		{ SC_ALGORITHM_MLDSA,  {{2, 16, 840, 1, 101, 3, 4, 3, 19, -1}}, SC_ALGORITHM_EXT_MLDSA_87          },
+		{ SC_ALGORITHM_MLKEM,  {{2, 16, 840, 1, 101, 3, 4, 4,  1, -1}}, SC_ALGORITHM_EXT_MLKEM_512         },
+		{ SC_ALGORITHM_MLKEM,  {{2, 16, 840, 1, 101, 3, 4, 4,  2, -1}}, SC_ALGORITHM_EXT_MLKEM_768         },
+		{ SC_ALGORITHM_MLKEM,  {{2, 16, 840, 1, 101, 3, 4, 4,  3, -1}}, SC_ALGORITHM_EXT_MLKEM_1024        },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 20, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHA2_128S  },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 21, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHA2_128F  },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 22, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHA2_192S  },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 23, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHA2_192F  },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 24, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHA2_256S  },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 25, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHA2_256F  },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 26, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHAKE_128S },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 27, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHAKE_128F },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 28, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHAKE_192S },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 29, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHAKE_192F },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 30, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHAKE_256S },
+		{ SC_ALGORITHM_SLHDSA, {{2, 16, 840, 1, 101, 3, 4, 3, 31, -1}}, SC_ALGORITHM_EXT_SLHDSA_SHAKE_256F },
+	};
+	size_t i;
+
+	if (!oid)
+		return 0;
+
+	for (i = 0; i < sizeof(oid_map) / sizeof(oid_map[0]); i++) {
+		if (oid_map[i].algorithm == algorithm && sc_compare_oid(oid, &oid_map[i].oid))
+			return oid_map[i].parameter_set;
+	}
+	return 0;
+}
+
+static CK_RV
+get_generic_parameter_set(unsigned long algorithm, unsigned long parameter_set, CK_ATTRIBUTE_PTR attr)
+{
+	CK_ULONG ck_param_set;
+
+	if (attr == NULL)
+		return CKR_ATTRIBUTE_TYPE_INVALID;
+
+	switch (algorithm) {
+	case SC_ALGORITHM_MLDSA:
+		switch (parameter_set) {
+		case SC_ALGORITHM_EXT_MLDSA_44:
+			ck_param_set = CKP_ML_DSA_44;
+			break;
+		case SC_ALGORITHM_EXT_MLDSA_65:
+			ck_param_set = CKP_ML_DSA_65;
+			break;
+		case SC_ALGORITHM_EXT_MLDSA_87:
+			ck_param_set = CKP_ML_DSA_87;
+			break;
+		default:
+			return CKR_ATTRIBUTE_TYPE_INVALID;
+		}
+		break;
+
+	case SC_ALGORITHM_MLKEM:
+		switch (parameter_set) {
+		case SC_ALGORITHM_EXT_MLKEM_512:
+			ck_param_set = CKP_ML_KEM_512;
+			break;
+		case SC_ALGORITHM_EXT_MLKEM_768:
+			ck_param_set = CKP_ML_KEM_768;
+			break;
+		case SC_ALGORITHM_EXT_MLKEM_1024:
+			ck_param_set = CKP_ML_KEM_1024;
+			break;
+		default:
+			return CKR_ATTRIBUTE_TYPE_INVALID;
+		}
+		break;
+
+	case SC_ALGORITHM_SLHDSA:
+		switch (parameter_set) {
+		case SC_ALGORITHM_EXT_SLHDSA_SHA2_128S:
+			ck_param_set = CKP_SLH_DSA_SHA2_128S;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHAKE_128S:
+			ck_param_set = CKP_SLH_DSA_SHAKE_128S;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHA2_128F:
+			ck_param_set = CKP_SLH_DSA_SHA2_128F;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHAKE_128F:
+			ck_param_set = CKP_SLH_DSA_SHAKE_128F;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHA2_192S:
+			ck_param_set = CKP_SLH_DSA_SHA2_192S;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHAKE_192S:
+			ck_param_set = CKP_SLH_DSA_SHAKE_192S;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHA2_192F:
+			ck_param_set = CKP_SLH_DSA_SHA2_192F;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHAKE_192F:
+			ck_param_set = CKP_SLH_DSA_SHAKE_192F;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHA2_256S:
+			ck_param_set = CKP_SLH_DSA_SHA2_256S;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHAKE_256S:
+			ck_param_set = CKP_SLH_DSA_SHAKE_256S;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHA2_256F:
+			ck_param_set = CKP_SLH_DSA_SHA2_256F;
+			break;
+		case SC_ALGORITHM_EXT_SLHDSA_SHAKE_256F:
+			ck_param_set = CKP_SLH_DSA_SHAKE_256F;
+			break;
+		default:
+			return CKR_ATTRIBUTE_TYPE_INVALID;
+		}
+		break;
+	default:
+		return CKR_ATTRIBUTE_TYPE_INVALID;
+	}
+
+	check_attribute_buffer(attr, sizeof(CK_ULONG));
+	*(CK_ULONG *)attr->pValue = ck_param_set;
+	return CKR_OK;
+}
+
 static CK_RV
 get_gostr3410_params(const u8 *params, size_t params_len, CK_ATTRIBUTE_PTR attr)
 {
@@ -6100,6 +6467,8 @@ get_usage_bit(unsigned int usage, CK_ATTRIBUTE_PTR attr)
 		{ CKA_VERIFY_RECOVER,	SC_PKCS15_PRKEY_USAGE_VERIFYRECOVER },
 		{ CKA_DERIVE,		SC_PKCS15_PRKEY_USAGE_DERIVE },
 		{ CKA_OPENSC_NON_REPUDIATION, SC_PKCS15_PRKEY_USAGE_NONREPUDIATION },
+		{ CKA_ENCAPSULATE,      SC_PKCS15_PRKEY_USAGE_ENCAPSULATE },
+		{ CKA_DECAPSULATE,      SC_PKCS15_PRKEY_USAGE_DECAPSULATE },
 		{ 0, 0 }
 	};
 	unsigned int mask = 0, j;
@@ -6437,6 +6806,119 @@ static CK_RV register_xeddsa_mechanisms(struct sc_pkcs11_card *p11card, int flag
 	return CKR_OK;
 }
 
+static CK_RV
+register_mldsa_mechanisms(struct sc_pkcs11_card *p11card, unsigned long flags,
+		CK_ULONG min_key_size, CK_ULONG max_key_size)
+{
+	CK_MECHANISM_INFO mech_info;
+	sc_pkcs11_mechanism_type_t *mt;
+	CK_RV rc;
+
+	mech_info.flags = CKF_HW | CKF_SIGN;
+	mech_info.ulMinKeySize = min_key_size;
+	mech_info.ulMaxKeySize = max_key_size;
+
+#if defined(ENABLE_OPENSSL) && defined(EVP_PKEY_ML_DSA_44)
+	mech_info.flags |= CKF_VERIFY;
+#endif
+
+	mt = sc_pkcs11_new_fw_mechanism(CKM_ML_DSA, &mech_info, CKK_ML_DSA, NULL, NULL, NULL);
+	if (!mt)
+		return CKR_HOST_MEMORY;
+	rc = sc_pkcs11_register_mechanism(p11card, mt, NULL);
+	sc_pkcs11_free_mechanism(&mt);
+	if (rc != CKR_OK)
+		return rc;
+
+	// TODO add HASH algorithms
+
+	if (flags & SC_ALGORITHM_ONBOARD_KEY_GEN) {
+		mech_info.flags = CKF_HW | CKF_GENERATE_KEY_PAIR;
+		mt = sc_pkcs11_new_fw_mechanism(CKM_ML_DSA_KEY_PAIR_GEN, &mech_info, CKK_ML_DSA, NULL, NULL, NULL);
+		if (!mt)
+			return CKR_HOST_MEMORY;
+		rc = sc_pkcs11_register_mechanism(p11card, mt, NULL);
+		sc_pkcs11_free_mechanism(&mt);
+		if (rc != CKR_OK)
+			return rc;
+	}
+
+	return CKR_OK;
+}
+
+static CK_RV
+register_mlkem_mechanisms(struct sc_pkcs11_card *p11card, unsigned long flags,
+		CK_ULONG min_key_size, CK_ULONG max_key_size)
+{
+	CK_MECHANISM_INFO mech_info;
+	sc_pkcs11_mechanism_type_t *mt;
+	CK_RV rc;
+
+	mech_info.flags = CKF_HW | CKF_DECAPSULATE;
+	mech_info.ulMinKeySize = min_key_size;
+	mech_info.ulMaxKeySize = max_key_size;
+
+	mt = sc_pkcs11_new_fw_mechanism(CKM_ML_KEM, &mech_info, CKK_ML_KEM, NULL, NULL, NULL);
+	if (!mt)
+		return CKR_HOST_MEMORY;
+	rc = sc_pkcs11_register_mechanism(p11card, mt, NULL);
+	sc_pkcs11_free_mechanism(&mt);
+	if (rc != CKR_OK)
+		return rc;
+
+	if (flags & SC_ALGORITHM_ONBOARD_KEY_GEN) {
+		mech_info.flags = CKF_HW | CKF_GENERATE_KEY_PAIR;
+		mt = sc_pkcs11_new_fw_mechanism(CKM_ML_KEM_KEY_PAIR_GEN, &mech_info, CKK_ML_KEM, NULL, NULL, NULL);
+		if (!mt)
+			return CKR_HOST_MEMORY;
+		rc = sc_pkcs11_register_mechanism(p11card, mt, NULL);
+		sc_pkcs11_free_mechanism(&mt);
+		if (rc != CKR_OK)
+			return rc;
+	}
+
+	return CKR_OK;
+}
+
+static CK_RV
+register_slhdsa_mechanisms(struct sc_pkcs11_card *p11card, unsigned long flags,
+		CK_ULONG min_key_size, CK_ULONG max_key_size)
+{
+	CK_MECHANISM_INFO mech_info;
+	sc_pkcs11_mechanism_type_t *mt;
+	CK_RV rc;
+
+	mech_info.flags = CKF_HW | CKF_SIGN;
+	mech_info.ulMinKeySize = min_key_size;
+	mech_info.ulMaxKeySize = max_key_size;
+
+#if defined(ENABLE_OPENSSL) && defined(EVP_PKEY_SLH_DSA_SHA2_128S)
+	mech_info.flags |= CKF_VERIFY;
+#endif
+	// TODO add HASH algorithms?
+
+	mt = sc_pkcs11_new_fw_mechanism(CKM_SLH_DSA, &mech_info, CKK_SLH_DSA, NULL, NULL, NULL);
+	if (!mt)
+		return CKR_HOST_MEMORY;
+	rc = sc_pkcs11_register_mechanism(p11card, mt, NULL);
+	sc_pkcs11_free_mechanism(&mt);
+	if (rc != CKR_OK)
+		return rc;
+
+	if (flags & SC_ALGORITHM_ONBOARD_KEY_GEN) {
+		mech_info.flags = CKF_HW | CKF_GENERATE_KEY_PAIR;
+		mt = sc_pkcs11_new_fw_mechanism(CKM_SLH_DSA_KEY_PAIR_GEN, &mech_info, CKK_SLH_DSA, NULL, NULL, NULL);
+		if (!mt)
+			return CKR_HOST_MEMORY;
+		rc = sc_pkcs11_register_mechanism(p11card, mt, NULL);
+		sc_pkcs11_free_mechanism(&mt);
+		if (rc != CKR_OK)
+			return rc;
+	}
+
+	return CKR_OK;
+}
+
 static CK_RV sc_pkcs11_register_aes_mechanisms(struct sc_pkcs11_card *p11card, int flags,
 		CK_ULONG min_key_size, CK_ULONG max_key_size)
 {
@@ -6492,13 +6974,18 @@ register_mechanisms(struct sc_pkcs11_card *p11card)
 	sc_card_t *card = p11card->card;
 	sc_algorithm_info_t *alg_info;
 	CK_MECHANISM_INFO mech_info;
-	CK_ULONG ec_min_key_size, ec_max_key_size,
-		aes_min_key_size, aes_max_key_size;
+	CK_ULONG ec_min_key_size = ~0, ec_max_key_size = 0;
+	CK_ULONG aes_min_key_size = ~0, aes_max_key_size = 0;
+	CK_ULONG mldsa_min_key_size = ~0, mldsa_max_key_size = 0;
+	CK_ULONG mlkem_min_key_size = ~0, mlkem_max_key_size = 0;
+	CK_ULONG slhdsa_min_key_size = ~0, slhdsa_max_key_size = 0;
 	unsigned long ec_ext_flags;
+	unsigned long mldsa_flags = 0, mlkem_flags = 0, slhdsa_flags = 0;
 	sc_pkcs11_mechanism_type_t *mt = NULL, *registered_mt = NULL;
 	unsigned int num;
 	int rsa_flags = 0, ec_flags = 0, eddsa_flags = 0, xeddsa_flags = 0;
 	int ec_found = 0, gostr_flags = 0, aes_flags = 0;
+	int mldsa_found = 0, mlkem_found = 0, slhdsa_found = 0;
 	CK_RV rc;
 
 	/* Register generic mechanisms */
@@ -6516,10 +7003,6 @@ register_mechanisms(struct sc_pkcs11_card *p11card)
 
 	mech_info.ulMinKeySize = ~0;
 	mech_info.ulMaxKeySize = 0;
-	ec_min_key_size = ~0;
-	ec_max_key_size = 0;
-	aes_min_key_size = ~0;
-	aes_max_key_size = 0;
 
 	ec_ext_flags = 0;
 
@@ -6530,38 +7013,62 @@ register_mechanisms(struct sc_pkcs11_card *p11card)
 	alg_info = card->algorithms;
 	while (num--) {
 		switch (alg_info->algorithm) {
-			case SC_ALGORITHM_RSA:
-				if (alg_info->key_length < mech_info.ulMinKeySize)
-					mech_info.ulMinKeySize = alg_info->key_length;
-				if (alg_info->key_length > mech_info.ulMaxKeySize)
-					mech_info.ulMaxKeySize = alg_info->key_length;
-				rsa_flags |= alg_info->flags;
-				break;
-			case SC_ALGORITHM_EC:
-				if (alg_info->key_length < ec_min_key_size)
-					ec_min_key_size = alg_info->key_length;
-				if (alg_info->key_length > ec_max_key_size)
-					ec_max_key_size = alg_info->key_length;
-				ec_flags |= alg_info->flags;
-				ec_ext_flags |= alg_info->u._ec.ext_flags;
-				ec_found = 1;
-				break;
-			case SC_ALGORITHM_EDDSA:
-				eddsa_flags |= alg_info->flags;
-				break;
-			case SC_ALGORITHM_XEDDSA:
-				xeddsa_flags |= alg_info->flags;
-				break;
-			case SC_ALGORITHM_GOSTR3410:
-				gostr_flags |= alg_info->flags;
-				break;
-			case SC_ALGORITHM_AES:
-				aes_flags |= alg_info->flags;
-				if (alg_info->key_length < aes_min_key_size)
-					aes_min_key_size = alg_info->key_length;
-				if (alg_info->key_length > aes_max_key_size)
-					aes_max_key_size = alg_info->key_length;
-				break;
+		case SC_ALGORITHM_RSA:
+			if (alg_info->key_length < mech_info.ulMinKeySize)
+				mech_info.ulMinKeySize = alg_info->key_length;
+			if (alg_info->key_length > mech_info.ulMaxKeySize)
+				mech_info.ulMaxKeySize = alg_info->key_length;
+			rsa_flags |= alg_info->flags;
+			break;
+		case SC_ALGORITHM_EC:
+			if (alg_info->key_length < ec_min_key_size)
+				ec_min_key_size = alg_info->key_length;
+			if (alg_info->key_length > ec_max_key_size)
+				ec_max_key_size = alg_info->key_length;
+			ec_flags |= alg_info->flags;
+			ec_ext_flags |= alg_info->u._ec.ext_flags;
+			ec_found = 1;
+			break;
+		case SC_ALGORITHM_EDDSA:
+			eddsa_flags |= alg_info->flags;
+			break;
+		case SC_ALGORITHM_XEDDSA:
+			xeddsa_flags |= alg_info->flags;
+			break;
+		case SC_ALGORITHM_GOSTR3410:
+			gostr_flags |= alg_info->flags;
+			break;
+		case SC_ALGORITHM_AES:
+			aes_flags |= alg_info->flags;
+			if (alg_info->key_length < aes_min_key_size)
+				aes_min_key_size = alg_info->key_length;
+			if (alg_info->key_length > aes_max_key_size)
+				aes_max_key_size = alg_info->key_length;
+			break;
+		case SC_ALGORITHM_MLDSA:
+			mldsa_flags |= alg_info->flags;
+			if (alg_info->key_length < mldsa_min_key_size)
+				mldsa_min_key_size = alg_info->key_length;
+			if (alg_info->key_length > mldsa_max_key_size)
+				mldsa_max_key_size = alg_info->key_length;
+			mldsa_found = 1;
+			break;
+		case SC_ALGORITHM_MLKEM:
+			mlkem_flags |= alg_info->flags;
+			if (alg_info->key_length < mlkem_min_key_size)
+				mlkem_min_key_size = alg_info->key_length;
+			if (alg_info->key_length > mlkem_max_key_size)
+				mlkem_max_key_size = alg_info->key_length;
+			mlkem_found = 1;
+			break;
+		case SC_ALGORITHM_SLHDSA:
+			slhdsa_flags |= alg_info->flags;
+			if (alg_info->key_length < slhdsa_min_key_size)
+				slhdsa_min_key_size = alg_info->key_length;
+			if (alg_info->key_length > slhdsa_max_key_size)
+				slhdsa_max_key_size = alg_info->key_length;
+			slhdsa_found = 1;
+			break;
 		}
 		alg_info++;
 	}
@@ -6585,6 +7092,21 @@ register_mechanisms(struct sc_pkcs11_card *p11card)
 
 	if (xeddsa_flags & (SC_ALGORITHM_XEDDSA_RAW | SC_ALGORITHM_ECDH_CDH_RAW)) {
 		rc = register_xeddsa_mechanisms(p11card, xeddsa_flags, 255, 255);
+		if (rc != CKR_OK)
+			return rc;
+	}
+	if (mldsa_found) {
+		rc = register_mldsa_mechanisms(p11card, mldsa_flags, mldsa_min_key_size, mldsa_max_key_size);
+		if (rc != CKR_OK)
+			return rc;
+	}
+	if (mlkem_found) {
+		rc = register_mlkem_mechanisms(p11card, mlkem_flags, mlkem_min_key_size, mlkem_max_key_size);
+		if (rc != CKR_OK)
+			return rc;
+	}
+	if (slhdsa_found) {
+		rc = register_slhdsa_mechanisms(p11card, slhdsa_flags, slhdsa_min_key_size, slhdsa_max_key_size);
 		if (rc != CKR_OK)
 			return rc;
 	}

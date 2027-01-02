@@ -595,6 +595,14 @@ sc_pkcs15_erase_prkey(struct sc_pkcs15_prkey *key)
 		sc_mem_clear(key->u.ec.ecpointQ.value, key->u.ec.ecpointQ.len);
 		free(key->u.ec.ecpointQ.value);
 		break;
+	case SC_ALGORITHM_MLDSA:
+	case SC_ALGORITHM_MLKEM:
+	case SC_ALGORITHM_SLHDSA:
+		sc_mem_clear(key->u.generic.value.value, key->u.generic.value.len);
+		free(key->u.generic.value.value);
+		sc_mem_clear(key->u.generic.seed.value, key->u.generic.seed.len);
+		free(key->u.generic.seed.value);
+		break;
 	}
 	sc_mem_clear(key, sizeof(*key));
 }
