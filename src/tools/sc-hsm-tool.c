@@ -472,15 +472,29 @@ static int cleanUpShares(secret_share_t *shares, unsigned char n)
 	return 0;
 }
 
-
+#ifndef _WIN32
+/* ANSI control sequences */
+#define ANSI_CSI	      "\033["
+#define ANSI_ERASE_SCREEN     ANSI_CSI "2J"
+#define ANSI_ERASE_SCROLLBACK ANSI_CSI "3J"
+#define ANSI_CURSOR_HOME      ANSI_CSI "H"
+#endif
 
 void clearScreen()
 {
-	if (system( "clear" )) {
-		if (system( "cls" )) {
-			fprintf(stderr, "Clearing the screen failed\n");
-		}
+#ifdef _WIN32
+	/* built-in command of the command interpreter */
+	if (system("cls")) {
+		fprintf(stderr, "Clearing the screen failed\n");
 	}
+#else
+	if (!isatty(fileno(stdout))) {
+		return;
+	}
+	/* do not run a program found through PATH */
+	fputs(ANSI_ERASE_SCREEN ANSI_ERASE_SCROLLBACK ANSI_CURSOR_HOME, stdout);
+	fflush(stdout);
+#endif
 }
 
 
