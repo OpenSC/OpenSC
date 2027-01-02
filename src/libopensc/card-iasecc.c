@@ -50,6 +50,8 @@
 
 #include "iasecc.h"
 
+#include "iasecc-cie.h"
+
 #define IASECC_CARD_DEFAULT_FLAGS ( 0			\
 		| SC_ALGORITHM_ONBOARD_KEY_GEN		\
 		| SC_ALGORITHM_RSA_PAD_ISO9796		\
@@ -78,37 +80,67 @@ static struct sc_card_driver iasecc_drv = {
 };
 
 static const struct sc_atr_table iasecc_known_atrs[] = {
-	{ "3B:7F:96:00:00:00:31:B8:64:40:70:14:10:73:94:01:80:82:90:00",
-	  "FF:FF:FF:FF:FF:FF:FF:FE:FF:FF:00:00:FF:FF:FF:FF:FF:FF:FF:FF",
-		"IAS/ECC Gemalto", SC_CARD_TYPE_IASECC_GEMALTO,  0, NULL },
-        { "3B:DD:00:00:81:31:FE:45:80:F9:A0:00:00:00:77:01:08:00:07:90:00:00",
-	  "FF:FF:00:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:00",
-		"IAS/ECC v1.0.1 Oberthur", SC_CARD_TYPE_IASECC_OBERTHUR,  0, NULL },
-	{ "3B:7D:13:00:00:4D:44:57:2D:49:41:53:2D:43:41:52:44:32", NULL,
-		"IAS/ECC v1.0.1 Sagem MDW-IAS-CARD2", SC_CARD_TYPE_IASECC_SAGEM,  0, NULL },
-	{ "3B:7F:18:00:00:00:31:B8:64:50:23:EC:C1:73:94:01:80:82:90:00", NULL,
-		"IAS/ECC v1.0.1 Sagem ypsID S3", SC_CARD_TYPE_IASECC_SAGEM,  0, NULL },
-	{ "3B:DF:96:00:80:31:FE:45:00:31:B8:64:04:1F:EC:C1:73:94:01:80:82:90:00:EC", NULL,
-		"IAS/ECC Morpho MinInt - Agent Card", SC_CARD_TYPE_IASECC_MI, 0, NULL },
-	{ "3B:DF:18:FF:81:91:FE:1F:C3:00:31:B8:64:0C:01:EC:C1:73:94:01:80:82:90:00:B3", NULL,
-		"IAS/ECC v1.0.1 Amos", SC_CARD_TYPE_IASECC_AMOS, 0, NULL },
-	{ "3B:DC:18:FF:81:91:FE:1F:C3:80:73:C8:21:13:66:02:04:03:55:00:02:34", NULL,
-		"IAS/ECC v1.0.1 Amos", SC_CARD_TYPE_IASECC_AMOS, 0, NULL },
-	{ "3B:DC:18:FF:81:91:FE:1F:C3:80:73:C8:21:13:66:01:0B:03:52:00:05:38", NULL,
-		"IAS/ECC v1.0.1 Amos", SC_CARD_TYPE_IASECC_AMOS, 0, NULL },
-	{
-		.atr     = "3B:AC:00:40:2A:00:12:25:00:64:80:00:03:10:00:90:00",
-		.atrmask = "FF:00:00:00:00:FF:FF:FF:FF:FF:FF:00:00:00:FF:FF:FF",
-		.name = "IAS/ECC CPx",
-		.type = SC_CARD_TYPE_IASECC_CPX,
-	},
-	{
-		.atr     = "2B:8F:80:01:00:31:B8:64:04:B0:EC:C1:73:94:01:80:82:90:00:0E",
-		.atrmask = "FF:FF:FF:FF:FF:FF:FF:FF:00:00:FF:C0:FF:FF:FF:FF:FF:FF:FF:FF",
-		.name = "IAS/ECC CPxCL",
-		.type = SC_CARD_TYPE_IASECC_CPXCL,
-	},
-	{ NULL, NULL, NULL, 0, 0, NULL }
+		{"3B:7F:96:00:00:00:31:B8:64:40:70:14:10:73:94:01:80:82:90:00",
+			"FF:FF:FF:FF:FF:FF:FF:FE:FF:FF:00:00:FF:FF:FF:FF:FF:FF:FF:FF",
+			"IAS/ECC Gemalto", SC_CARD_TYPE_IASECC_GEMALTO, 0, NULL},
+		{"3B:DD:00:00:81:31:FE:45:80:F9:A0:00:00:00:77:01:08:00:07:90:00:00",
+			"FF:FF:00:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:FF:00",
+			"IAS/ECC v1.0.1 Oberthur", SC_CARD_TYPE_IASECC_OBERTHUR, 0, NULL},
+		{"3B:7D:13:00:00:4D:44:57:2D:49:41:53:2D:43:41:52:44:32", NULL,
+			"IAS/ECC v1.0.1 Sagem MDW-IAS-CARD2", SC_CARD_TYPE_IASECC_SAGEM, 0, NULL},
+		{"3B:7F:18:00:00:00:31:B8:64:50:23:EC:C1:73:94:01:80:82:90:00", NULL,
+			"IAS/ECC v1.0.1 Sagem ypsID S3", SC_CARD_TYPE_IASECC_SAGEM, 0, NULL},
+		{"3B:DF:96:00:80:31:FE:45:00:31:B8:64:04:1F:EC:C1:73:94:01:80:82:90:00:EC", NULL,
+			"IAS/ECC Morpho MinInt - Agent Card", SC_CARD_TYPE_IASECC_MI, 0, NULL},
+		{"3B:DF:18:FF:81:91:FE:1F:C3:00:31:B8:64:0C:01:EC:C1:73:94:01:80:82:90:00:B3", NULL,
+			"IAS/ECC v1.0.1 Amos", SC_CARD_TYPE_IASECC_AMOS, 0, NULL},
+		{"3B:DC:18:FF:81:91:FE:1F:C3:80:73:C8:21:13:66:02:04:03:55:00:02:34", NULL,
+			"IAS/ECC v1.0.1 Amos", SC_CARD_TYPE_IASECC_AMOS, 0, NULL},
+		{"3B:DC:18:FF:81:91:FE:1F:C3:80:73:C8:21:13:66:01:0B:03:52:00:05:38", NULL,
+			"IAS/ECC v1.0.1 Amos", SC_CARD_TYPE_IASECC_AMOS, 0, NULL},
+		{
+			.atr = "3B:AC:00:40:2A:00:12:25:00:64:80:00:03:10:00:90:00",
+			.atrmask = "FF:00:00:00:00:FF:FF:FF:FF:FF:FF:00:00:00:FF:FF:FF",
+			.name = "IAS/ECC CPx",
+			.type = SC_CARD_TYPE_IASECC_CPX,
+		 },
+		{
+			.atr = "2B:8F:80:01:00:31:B8:64:04:B0:EC:C1:73:94:01:80:82:90:00:0E",
+			.atrmask = "FF:FF:FF:FF:FF:FF:FF:FF:00:00:FF:C0:FF:FF:FF:FF:FF:FF:FF:FF",
+			.name = "IAS/ECC CPxCL",
+			.type = SC_CARD_TYPE_IASECC_CPXCL,
+		 },
+		/* Italian CIE 3.0 ATRs grouped by chip family and historical byte prefix */
+		/* Gemalto (e.g. ...85:04:00:11 and ...85:03:00:EF) */
+		{"3b:8f:80:01:80:31:80:65:b0:00:00:00:00:00:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00:00",
+			"Italian CIE 3.0 (Gemalto)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* NXP ("ITNXP") and JCOP4-based cards ("ITJ4": Actalis, Bit4id, etc.) */
+		{"3b:8f:80:01:80:31:80:65:49:54:00:00:00:00:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00",
+			"Italian CIE 3.0 (NXP/ITJ4)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* Same NXP/ITJ4 historical bytes with 14 historical bytes (T0 = 0x8E) */
+		{"3b:8e:80:01:80:31:80:65:49:54:00:00:00:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00",
+			"Italian CIE 3.0 (NXP/ITJ4)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* STMicroelectronics (STM, STM2, and short 5-byte STM3 ATR) */
+		{"3b:8f:80:01:80:66:47:50:00:b8:00:00:00:00:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00",
+			"Italian CIE 3.0 (STM)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		{"3b:8d:80:01:80:66:47:50:00:b8:00:7f:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00",
+			"Italian CIE 3.0 (STM2)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		{"3b:80:80:01:01",
+			"ff:ff:ff:ff:ff",
+			"Italian CIE 3.0 (STM3)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* NXP contactless / NFC ATRs (18-byte and 20-byte variants) */
+		{"3b:8d:80:01:80:73:c0:21:c0:00:00:00:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00",
+			"Italian CIE 3.0 (NXP Contactless)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		{"3b:8f:80:01:80:73:c0:21:c0:00:00:00:00:00:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00:00",
+			"Italian CIE 3.0 (NXP Contactless)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		{NULL, NULL, NULL, 0, 0, NULL}
 };
 
 static struct sc_aid OberthurIASECC_AID = {
@@ -361,6 +393,8 @@ iasecc_match_card(struct sc_card *card)
 		sc_log(ctx, "card not matched");
 		return 0;
 	}
+	if (card->type == SC_CARD_TYPE_IASECC_CIE)
+		return iasecc_cie_match_card(card);
 
 	sc_log(ctx, "'%s' card matched", iasecc_known_atrs[i].name);
 	return 1;
@@ -630,6 +664,12 @@ iasecc_init(struct sc_card *card)
 	void *old_drv_data = card->drv_data;
 
 	LOG_FUNC_CALLED(ctx);
+
+	if (card->type == SC_CARD_TYPE_IASECC_CIE) {
+		iasecc_cie_bind_ops(card);
+		return iasecc_cie_init(card);
+	}
+
 	private_data = (struct iasecc_private_data *) calloc(1, sizeof(struct iasecc_private_data));
 	if (private_data == NULL)
 		LOG_FUNC_RETURN(ctx, SC_ERROR_OUT_OF_MEMORY);

@@ -10,7 +10,7 @@ noinst_HEADERS = cards.h ctbcs.h internal.h muscle.h muscle-filesystem.h \
 	opensc.h pkcs15.h gp.h \
 	cardctl.h asn1.h log.h simpletlv.h \
 	errors.h types.h compression.h itacns.h bit4id-cert-dict.h iso7816.h \
-	authentic.h iasecc.h iasecc-sdo.h sm.h card-sc-hsm.h \
+	authentic.h iasecc.h iasecc-cie.h iasecc-sdo.h sm.h card-sc-hsm.h \
 	cwa14890.h cwa-dnie.h card-gids.h aux-data.h \
 	jpki.h sc-ossl-compat.h card-npa.h card-openpgp.h \
 	card-eoi.h card-dtrust.h card-srbeid.h card-cedulauy-cache.h card-cedulauy.h ccid-types.h reader-tr03119.h \
@@ -46,7 +46,7 @@ libopensc_la_SOURCES_BASE = \
 	card-muscle.c card-asepcos.c card-gemsafeV1.c card-rutoken.c \
 	card-rtecp.c card-myeid.c \
 	card-itacns.c card-authentic.c \
-	card-iasecc.c iasecc-sdo.c iasecc-sm.c card-sc-hsm.c \
+	card-iasecc.c iasecc-cie.c iasecc-sdo.c iasecc-sm.c card-sc-hsm.c \
 	card-dnie.c cwa14890.c cwa-dnie.c \
 	card-isoApplet.c card-masktech.c card-gids.c card-jpki.c \
 	card-npa.c card-esteid2018.c card-esteid2025.c card-idprime.c \
@@ -58,7 +58,7 @@ libopensc_la_SOURCES_BASE = \
 	pkcs15-cac.c pkcs15-esinit.c pkcs15-pteid.c pkcs15-esteid2025.c \
 	pkcs15-oberthur.c pkcs15-itacns.c pkcs15-gemsafeV1.c pkcs15-sc-hsm.c \
 	pkcs15-coolkey.c pkcs15-din-66291.c pkcs15-idprime.c pkcs15-nqApplet.c \
-	pkcs15-dnie.c pkcs15-gids.c pkcs15-iasecc.c pkcs15-cedulauy.c pkcs15-jpki.c pkcs15-esteid2018.c \
+	pkcs15-dnie.c pkcs15-gids.c pkcs15-iasecc.c pkcs15-cie.c pkcs15-cedulauy.c pkcs15-jpki.c pkcs15-esteid2018.c \
 	pkcs15-starcos-esign.c pkcs15-skeid.c pkcs15-eoi.c pkcs15-chipdocit.c pkcs15-dtrust.c pkcs15-lteid.c \
 	pkcs15-srbeid.c compression.c sm.c aux-data.c
 
@@ -128,7 +128,7 @@ TIDY_FILES = \
 	card-muscle.c card-asepcos.c card-gemsafeV1.c card-rutoken.c \
 	card-rtecp.c card-myeid.c \
 	card-itacns.c card-authentic.c \
-	card-iasecc.c iasecc-sdo.c iasecc-sm.c card-sc-hsm.c \
+	card-iasecc.c iasecc-cie.c iasecc-sdo.c iasecc-sm.c card-sc-hsm.c \
 	cwa14890.c cwa-dnie.c \
 	card-isoApplet.c card-masktech.c card-jpki.c \
 	card-npa.c card-esteid2018.c card-idprime.c \
@@ -142,7 +142,7 @@ TIDY_FILES = \
 	pkcs15-coolkey.c pkcs15-din-66291.c pkcs15-idprime.c pkcs15-nqApplet.c \
 	pkcs15-dnie.c pkcs15-gids.c pkcs15-iasecc.c pkcs15-cedulauy.c pkcs15-jpki.c pkcs15-esteid2018.c \
 	pkcs15-starcos-esign.c pkcs15-skeid.c pkcs15-dtrust.c pkcs15-lteid.c \
-	pkcs15-srbeid.c compression.c sm.c aux-data.c \
+	pkcs15-srbeid.c pkcs15-cie.c compression.c sm.c aux-data.c \
 	#$(SOURCES)
 
 check-local:
