@@ -432,10 +432,12 @@ static void
 renew_private_object_handles(struct sc_pkcs11_session *session)
 {
 	struct sc_pkcs11_slot *slot = session->slot;
-	unsigned int i;
 
-	for (i = 0; i < list_size(&slot->objects); i++) {
-		struct sc_pkcs11_object *object = list_get_at(&slot->objects, i);
+	if (!list_iterator_start(&slot->objects)) {
+		return;
+	}
+	while (list_iterator_hasnext(&slot->objects)) {
+		struct sc_pkcs11_object *object = list_iterator_next(&slot->objects);
 		CK_BBOOL is_private = CK_TRUE;
 		CK_ATTRIBUTE private_attribute = {CKA_PRIVATE, &is_private, sizeof(is_private)};
 		CK_OBJECT_HANDLE handle;
@@ -452,6 +454,7 @@ renew_private_object_handles(struct sc_pkcs11_session *session)
 		}
 		object->handle = handle;
 	}
+	list_iterator_stop(&slot->objects);
 }
 
 CK_RV C_Logout(CK_SESSION_HANDLE hSession)
