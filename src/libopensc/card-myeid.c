@@ -1722,6 +1722,9 @@ static int myeid_loadkey(sc_card_t *card, unsigned mode, u8 *value, size_t value
 		 value[0] != 0x00)
 	{
 		/* RSA components needing leading zero byte */
+		if (value_len > sizeof(sbuf) - 1) {
+			LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
+		}
 		sbuf[0] = 0x0;
 		memcpy(&sbuf[1], value, value_len);
 		value = sbuf;
