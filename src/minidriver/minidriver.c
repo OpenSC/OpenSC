@@ -3137,8 +3137,20 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 
 	tc.pszWindowTitle = wchar_from_char_str(md_get_ui_str(pCardData,
 			MD_PINPAD_DLG_TITLE));
-	tc.pszMainInstruction = wchar_from_char_str(md_get_ui_str(pCardData,
-			MD_PINPAD_DLG_MAIN));
+	if (pv->wszPinContext) {
+		/* show the application's information as main instruction; the copy
+		 * is released with the other strings of the dialog */
+		size_t size = (wcslen(pv->wszPinContext) + 1) * sizeof(WCHAR);
+		WCHAR *instruction = (WCHAR *)LocalAlloc(0, size);
+
+		if (instruction) {
+			memcpy(instruction, pv->wszPinContext, size);
+		}
+		tc.pszMainInstruction = instruction;
+	} else {
+		tc.pszMainInstruction = wchar_from_char_str(md_get_ui_str(pCardData,
+				MD_PINPAD_DLG_MAIN));
+	}
 	tc.pszExpandedControlText = wchar_from_char_str(md_get_ui_str(pCardData,
 			MD_PINPAD_DLG_CONTROL_EXPANDED));
 	tc.pszCollapsedControlText = wchar_from_char_str(md_get_ui_str(pCardData,
@@ -3161,12 +3173,6 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 			tc.pszContent = wchar_from_char_str(md_get_ui_str(pCardData,
 					MD_PINPAD_DLG_CONTENT_USER));
 			break;
-	}
-
-	if (pv->wszPinContext) {
-		/* overwrite the main instruction with the application's information if
-		 * possible */
-		tc.pszMainInstruction = pv->wszPinContext;
 	}
 
 	tc.dwFlags = TDF_POSITION_RELATIVE_TO_WINDOW;
@@ -3222,10 +3228,11 @@ md_dialog_perform_pin_operation(PCARD_DATA pCardData, int operation, struct sc_p
 	}
 
 	LocalFree((WCHAR *) tc.pszWindowTitle);
-	LocalFree((WCHAR *) tc.pszMainInstruction);
+	LocalFree((WCHAR *)tc.pszMainInstruction);
 	LocalFree((WCHAR *) tc.pszExpandedControlText);
 	LocalFree((WCHAR *) tc.pszCollapsedControlText);
 	LocalFree((WCHAR *) tc.pszExpandedInformation);
+	LocalFree((WCHAR *)tc.pszVerificationText);
 	LocalFree((WCHAR *) tc.pszContent);
 
 	SecureZeroMemory(parameter, sizeof(parameter));
@@ -3331,6 +3338,7 @@ DWORD WINAPI CardDeleteContext(__inout PCARD_DATA  pCardData)
 
 	logprintf(pCardData, 1, "**********************************************************************\n");
 
+	LocalFree(vs->wszPinContext);
 	pCardData->pfnCspFree(pCardData->pvVendorSpecific);
 	pCardData->pvVendorSpecific = NULL;
 
@@ -6774,8 +6782,24 @@ DWORD WINAPI CardSetProperty(__in   PCARD_DATA pCardData,
 	}
 
 	if (wcscmp(CP_PIN_CONTEXT_STRING, wszProperty) == 0) {
-		vs->wszPinContext = (PWSTR) pbData;
-		logprintf(pCardData, 3, "Saved PIN context string: %S\n", (PWSTR) pbData);
+		LPWSTR context = NULL;
+
+		if (pbData) {
+			/* the string may not be terminated within cbDataLen */
+			size_t len = wcsnlen((PWSTR)pbData, cbDataLen / sizeof(WCHAR));
+			context = (LPWSTR)LocalAlloc(LPTR, (len + 1) * sizeof(WCHAR));
+			if (!context) {
+				MD_FUNC_RETURN(pCardData, 1, SCARD_E_NO_MEMORY);
+			}
+			if (wcsncpy_s(context, len + 1, (PCWSTR)pbData, len) != 0) {
+				LocalFree(context);
+				MD_FUNC_RETURN(pCardData, 1, SCARD_E_INVALID_PARAMETER);
+			}
+		}
+		/* keep a copy, the buffer belongs to the caller */
+		LocalFree(vs->wszPinContext);
+		vs->wszPinContext = context;
+		logprintf(pCardData, 3, "Saved PIN context string: %S\n", context ? context : L"");
 		MD_FUNC_RETURN(pCardData, 1, SCARD_S_SUCCESS);
 	}
 	logprintf(pCardData, 3, "INVALID PARAMETER\n");
