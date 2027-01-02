@@ -99,6 +99,38 @@ out:
 	return rv;
 }
 
+/* The handles of private objects stay invalid after a logout, also when a
+ * user logs in again: give these objects a new handle. Handles made from the
+ * address of an object are even, the new ones are odd. */
+static void
+renew_private_object_handles(struct sc_pkcs11_session *session)
+{
+	struct sc_pkcs11_slot *slot = session->slot;
+
+	if (!list_iterator_start(&slot->objects)) {
+		return;
+	}
+	while (list_iterator_hasnext(&slot->objects)) {
+		struct sc_pkcs11_object *object = list_iterator_next(&slot->objects);
+		CK_BBOOL is_private = CK_TRUE;
+		CK_ATTRIBUTE private_attribute = {CKA_PRIVATE, &is_private, sizeof(is_private)};
+		CK_OBJECT_HANDLE handle;
+
+		if (!object) {
+			continue;
+		}
+		if (object->ops->get_attribute(session, object, &private_attribute) == CKR_OK && !is_private) {
+			continue;
+		}
+		handle = object->handle | 1;
+		while (handle == object->handle || list_seek(&slot->objects, &handle) != NULL) {
+			handle += 2;
+		}
+		object->handle = handle;
+	}
+	list_iterator_stop(&slot->objects);
+}
+
 /* Internal version of C_CloseSession that gets called with
  * the global lock held */
 static CK_RV sc_pkcs11_close_session(CK_SESSION_HANDLE hSession)
@@ -125,6 +157,7 @@ static CK_RV sc_pkcs11_close_session(CK_SESSION_HANDLE hSession)
 				return CKR_TOKEN_NOT_RECOGNIZED;
 			slot->p11card->framework->logout(slot);
 		}
+		renew_private_object_handles(session);
 	}
 	for (size_t i = 0; i < SC_PKCS11_OPERATION_MAX; i++)
 		sc_pkcs11_release_operation(&session->operation[i]);
@@ -423,38 +456,6 @@ CK_RV C_LoginUser(CK_SESSION_HANDLE hSession,	/* the session's handle */
 		  CK_ULONG ulUsernameLen) /*the length of the user's name */
 {
 	return CKR_FUNCTION_NOT_SUPPORTED;
-}
-
-/* The handles of private objects stay invalid after C_Logout, also when a
- * user logs in again: give these objects a new handle. Handles made from the
- * address of an object are even, the new ones are odd. */
-static void
-renew_private_object_handles(struct sc_pkcs11_session *session)
-{
-	struct sc_pkcs11_slot *slot = session->slot;
-
-	if (!list_iterator_start(&slot->objects)) {
-		return;
-	}
-	while (list_iterator_hasnext(&slot->objects)) {
-		struct sc_pkcs11_object *object = list_iterator_next(&slot->objects);
-		CK_BBOOL is_private = CK_TRUE;
-		CK_ATTRIBUTE private_attribute = {CKA_PRIVATE, &is_private, sizeof(is_private)};
-		CK_OBJECT_HANDLE handle;
-
-		if (!object) {
-			continue;
-		}
-		if (object->ops->get_attribute(session, object, &private_attribute) == CKR_OK && !is_private) {
-			continue;
-		}
-		handle = object->handle | 1;
-		while (handle == object->handle || list_seek(&slot->objects, &handle) != NULL) {
-			handle += 2;
-		}
-		object->handle = handle;
-	}
-	list_iterator_stop(&slot->objects);
 }
 
 CK_RV C_Logout(CK_SESSION_HANDLE hSession)
