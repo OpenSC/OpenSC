@@ -594,6 +594,10 @@ static int escape_buf_to_verify_result(sc_context_t *ctx,
 	if (datablock->bStatus != CCID_BSTATUS_OK_ACTIVE)
 		return SC_ERROR_TRANSMIT_FAILED;
 
+	if (htole32(datablock->dwLength) > rdr_to_pc_datablock_len - sizeof *datablock) {
+		return SC_ERROR_UNKNOWN_DATA_RECEIVED;
+	}
+
 	return sc_apdu_set_resp(ctx, apdu,
 			rdr_to_pc_datablock + sizeof *datablock,
 			htole32(datablock->dwLength));
@@ -637,7 +641,7 @@ static int escape_perform_verify(struct sc_reader *reader,
 		goto err;
 	}
 
-	if (apdu.sw1 != 0x90 && apdu.sw2 != 0x00) {
+	if (apdu.sw1 != 0x90 || apdu.sw2 != 0x00) {
 		sc_log(reader->ctx,
 				"Error decoding PC_to_RDR_Secure");
 		r = SC_ERROR_NOT_SUPPORTED;
@@ -696,7 +700,7 @@ static int escape_perform_pace(struct sc_reader *reader,
 		goto err;
 	}
 
-	if (apdu.sw1 != 0x90 && apdu.sw2 != 0x00) {
+	if (apdu.sw1 != 0x90 || apdu.sw2 != 0x00) {
 		sc_log(reader->ctx,
 				"Error decoding EstablishPACEChannel");
 		r = SC_ERROR_NOT_SUPPORTED;
