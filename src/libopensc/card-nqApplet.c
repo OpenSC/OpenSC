@@ -372,7 +372,7 @@ static int nqapplet_compute_signature(struct sc_card *card, const u8 *data, size
 
 static int nqapplet_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 {
-	const int nqapplet_error_count = sizeof(nqapplet_errors) / sizeof(struct sc_card_error);
+	const int nqapplet_error_count = ARRAY_SIZE(nqapplet_errors);
 	int i;
 
 	LOG_FUNC_CALLED(card->ctx);

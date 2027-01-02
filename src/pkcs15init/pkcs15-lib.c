@@ -63,6 +63,7 @@
 #include "libopensc/asn1.h"
 #include "libopensc/log.h"
 #include "libopensc/aux-data.h"
+#include "libopensc/internal.h"
 #include "profile.h"
 #include "pkcs15-init.h"
 #include "pkcs11/pkcs11.h"
@@ -3149,7 +3150,7 @@ select_object_path(struct sc_pkcs15_card *p15card, struct sc_profile *profile,
 	const char *name;
 
 	LOG_FUNC_CALLED(ctx);
-	r = sc_pkcs15_get_objects(p15card, obj->type & SC_PKCS15_TYPE_CLASS_MASK, objs, sizeof(objs)/sizeof(objs[0]));
+	r = sc_pkcs15_get_objects(p15card, obj->type & SC_PKCS15_TYPE_CLASS_MASK, objs, ARRAY_SIZE(objs));
 	LOG_TEST_RET(ctx, r, "Get PKCS#15 objects error");
 	nn_objs = r;
 

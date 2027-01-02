@@ -136,6 +136,7 @@ src/tests/unittests/base64
 src/tests/unittests/cachedir
 src/tests/unittests/chipdocit
 src/tests/unittests/compression
+src/tests/unittests/idprime
 src/tests/unittests/openpgp-tool
 src/tests/unittests/pkcs11-params
 src/tests/unittests/pkcs11-verify
@@ -149,6 +150,7 @@ src/tests/unittests/check_macro_reference_loop
 src/tests/unittests/decode_ecdsa_signature
 src/tests/unittests/hextobin
 src/tests/unittests/scconf
+src/tests/unittests/pkcs15-read-pubkey
 
 
 src/tests/fuzzing/fuzz_asn1_print

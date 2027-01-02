@@ -13,7 +13,8 @@ make check \
 	test-pkcs11-tool-sign-verify.sh
 	test-pkcs11-tool-sym-crypt-test.sh
 	test-pkcs11-tool-test.sh
-	test-pkcs11-tool-unwrap-wrap-test.sh'
+	test-pkcs11-tool-unwrap-wrap-test.sh
+	test-pkcs11-tool-uri-encoding.sh'
 RV=$?
 popd
 if [ $RV -ne 0 ]; then

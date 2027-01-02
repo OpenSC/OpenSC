@@ -28,10 +28,6 @@
 #include "sc-pkcs11.h"
 #include "libopensc/internal.h"
 
-#ifndef ARRAY_SIZE
-#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-#endif
-
 /* MGF1 types supported for RSA-PSS and RSA-OAEP */
 static int
 sc_pkcs11_supported_mgf1(CK_RSA_PKCS_MGF_TYPE mgf)

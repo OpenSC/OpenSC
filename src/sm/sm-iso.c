@@ -536,7 +536,12 @@ static int sm_decrypt(const struct iso_sm_ctx *ctx, sc_card_t *card,
 		r = SC_ERROR_UNKNOWN_DATA_RECEIVED;
 		goto err;
 	}
-
+	if (sm_rapdu[0].flags & SC_ASN1_PRESENT && sm_rapdu[1].flags & SC_ASN1_PRESENT) {
+		sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
+				"Cryptogram (0x85) and padded cryptogram (0x87) are mutually exclusive");
+		r = SC_ERROR_UNKNOWN_DATA_RECEIVED;
+		goto err;
+	}
 
 	if (sm_rapdu[3].flags & SC_ASN1_PRESENT) {
 		/* copy from sm_apdu to my_sm_apdu, but leave mac at default */
@@ -563,7 +568,8 @@ static int sm_decrypt(const struct iso_sm_ctx *ctx, sc_card_t *card,
 
 
 	if (sm_rapdu[1].flags & SC_ASN1_PRESENT) {
-		if (ctx->padding_indicator != fdata[0]) {
+		if (fdata_len < 1 || ctx->padding_indicator != fdata[0]) {
+			sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE, "Invalid padding indicator");
 			r = SC_ERROR_UNKNOWN_DATA_RECEIVED;
 			goto err;
 		}

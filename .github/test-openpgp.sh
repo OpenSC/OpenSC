@@ -27,7 +27,7 @@ echo "com.licel.jcardsim.vsmartcard.host=localhost" >> openpgp_jcardsim.cfg;
 echo "com.licel.jcardsim.vsmartcard.port=35963" >> openpgp_jcardsim.cfg;
 
 # prepare pcscd
-PCSCD_DEBUG="-d -a"
+PCSCD_ARGS="$PCSCD_ARGS -d -a"
 . .github/restart-pcscd.sh
 sleep 5
 

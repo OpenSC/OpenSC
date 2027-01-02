@@ -8,6 +8,7 @@ on:
       - '**.h'
       - '**.sh'
       - .github/workflows/linux.yml
+      - .github/actions/**
       - '**.am'
       - doc/**
       - configure.ac
@@ -18,13 +19,6 @@ permissions:
 
 
 env:
-  BASE_DEPS: |
-    build-essential docbook-xsl xsltproc gengetopt help2man pcscd check
-    pcsc-tools libtool make autoconf autoconf-archive automake pkg-config
-    git xxd openssl valgrind socat gawk
-    libglib2.0-dev libnss3-dev gnutls-bin libusb-dev libudev-dev flex
-    libnss3-tools
-    libpcsclite-dev libcmocka-dev libssl-dev zlib1g-dev libreadline-dev softhsm2
   JAVA_DEPS: |
     ant openjdk-8-jdk maven cmake
   JCARDSIM: https://github.com/Jakuje/jcardsim.git
@@ -76,12 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
-      - run: .github/setup-linux.sh
+      - uses: ./.github/actions/setup-linux
       - run: .github/build.sh no-shared valgrind
 
   build-no-readers:
@@ -95,24 +84,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
-      - run: .github/setup-linux.sh
+      - uses: ./.github/actions/setup-linux
       - run: .github/build.sh no-openssl valgrind
 
   build-ix86:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+      - uses: ./.github/actions/setup-linux
         with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-24.04-amd64-base
-          execute_install_scripts: true
-      - run: .github/setup-linux.sh ix86
+          args: ix86
       - run: .github/build.sh ix86
 
   build-mingw:
@@ -147,11 +128,6 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [build]
     steps:
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-24.04-amd64-base
-          execute_install_scripts: true
       - name: Download build tree
         uses: actions/download-artifact@v8
         with:
@@ -160,7 +136,9 @@ jobs:
       - &extract_build
         name: Extract build tree
         run: tar -xf "$RUNNER_TEMP/build-tree.tar"
-      - run: .github/setup-linux.sh clang-tidy
+      - uses: ./.github/actions/setup-linux
+        with:
+          args: clang-tidy
       - run: .github/build.sh clang-tidy
 
   test-java:
@@ -198,6 +176,23 @@ jobs:
       - run: .github/setup-linux.sh ${{ matrix.target }} debug
       - run: .github/test-${{ matrix.target }}.sh ${{ matrix.ver }}
 
+  test-jcardengine:
+    name: test-${{ matrix.target }}-jcardengine-${{ matrix.dist }}-${{ matrix.build }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dist: ['24.04']
+        arch: [amd64]
+        build: [valgrind]
+        target: [gidsapplet]
+    runs-on: ubuntu-${{ matrix.dist }}
+    needs: [build]
+    steps:
+      - *download_build
+      - *extract_build
+      - run: .github/setup-linux.sh jcardengine debug
+      - run: .github/test-${{ matrix.target }}.sh jcardengine
+
   test:
     name: test-${{ matrix.target }}-${{ matrix.dist }}
     strategy:
@@ -224,11 +219,6 @@ jobs:
       LIBRESSL_VERSION: 4.2.1
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
       - name: Restore LibreSSL build
         uses: actions/cache/restore@v6
         id: libressl-cache
@@ -236,7 +226,9 @@ jobs:
           path: |
             libressl-${{ env.LIBRESSL_VERSION }}/
           key: libressl-${{ env.LIBRESSL_VERSION }}
-      - run: .github/setup-linux.sh libressl
+      - uses: ./.github/actions/setup-linux
+        with:
+          args: libressl
       - run: .github/build.sh dist libressl valgrind
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -271,17 +263,14 @@ jobs:
         target: [cac, oseid]
     needs: [build-libressl]
     steps:
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
       - name: Download build tree
         uses: actions/download-artifact@v8
         with:
           name: build-tree-libressl
           path: ${{ runner.temp }}
       - *extract_build
-      - run: .github/setup-linux.sh ${{ matrix.target }} libressl
+      - uses: ./.github/actions/setup-linux
+        with:
+          args: ${{ matrix.target }} libressl
       - run: .github/test-${{ matrix.target }}.sh
       - run: .github/test-${{ matrix.target }}.sh valgrind

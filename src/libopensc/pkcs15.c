@@ -664,7 +664,7 @@ sc_pkcs15_encode_odf(struct sc_context *ctx, struct sc_pkcs15_card *p15card,
 	struct sc_asn1_entry *asn1_paths = NULL;
 	struct sc_asn1_entry *asn1_odf = NULL;
 	int df_count = 0, r, c = 0;
-	const int nr_indexes = sizeof(odf_indexes)/sizeof(odf_indexes[0]);
+	const int nr_indexes = ARRAY_SIZE(odf_indexes);
 	struct sc_pkcs15_df *df;
 
 	df = p15card->df_list;
@@ -1313,7 +1313,7 @@ const char *pkcs15_get_default_use_file_cache(struct sc_card *card)
 
 	if (NULL == card || NULL == card->driver || NULL == card->driver->short_name)
 		return "no";
-	for (size_t i = 0; i < (sizeof card_drivers_with_file_cache / sizeof *card_drivers_with_file_cache); i++) {
+	for (size_t i = 0; i < ARRAY_SIZE(card_drivers_with_file_cache); i++) {
 		if (0 == strcmp(card->driver->short_name, card_drivers_with_file_cache[i]))
 			return "public";
 	}
@@ -2566,7 +2566,12 @@ sc_pkcs15_read_file(struct sc_pkcs15_card *p15card, const struct sc_path *in_pat
 		/* Handle the case where the ASN.1 Path object specified
 		 * index and length values */
 
-		if (file->ef_structure == SC_FILE_EF_LINEAR_VARIABLE) {
+		if (file->ef_structure == SC_FILE_EF_LINEAR_VARIABLE_TLV && in_path->count < 0) {
+			/* The size and the length of one record are only allocation hints. */
+			len = MIN(MAX_FILE_SIZE, MAX(file->size, file->record_length));
+			if (!len)
+				len = 1024;
+		} else if (file->ef_structure == SC_FILE_EF_LINEAR_VARIABLE) {
 
 			// in_path->index: record_no
 			// in_path->count: ignored!
@@ -2641,10 +2646,26 @@ sc_pkcs15_read_file(struct sc_pkcs15_card *p15card, const struct sc_path *in_pat
 				value = record;
 				r = sc_simpletlv_read_tag(&value, record_bytes, &tag, &record_len,
 						SC_SIMPLETLV_BIG_ENDIAN);
-				if ((r != SC_SUCCESS && r != SC_ERROR_TLV_END_OF_CONTENTS) ||
-						record_len > len - value_bytes_read) {
+				if (r != SC_SUCCESS && r != SC_ERROR_TLV_END_OF_CONTENTS) {
 					r = SC_ERROR_INVALID_TLV_OBJECT;
 					goto fail_unlock;
+				}
+				if (record_len > len - value_bytes_read) {
+					unsigned char *tmp;
+					size_t capacity;
+
+					if (in_path->count >= 0 || record_len > MAX_FILE_SIZE - value_bytes_read) {
+						r = SC_ERROR_INVALID_TLV_OBJECT;
+						goto fail_unlock;
+					}
+					capacity = MAX(value_bytes_read + record_len, MIN(2 * len, MAX_FILE_SIZE));
+					tmp = realloc(data, capacity);
+					if (tmp == NULL) {
+						r = SC_ERROR_OUT_OF_MEMORY;
+						goto fail_unlock;
+					}
+					data = tmp;
+					len = capacity;
 				}
 				copied = MIN(record_len, record_bytes - (size_t)(value - record));
 				memcpy(data + value_bytes_read, value, copied);

@@ -25,6 +25,7 @@
 
 #ifdef ENABLE_PCSC	/* empty file without pcsc */
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -108,7 +109,6 @@ void APDU_LOG(u8 *rbuf, uint16_t rsize)
 #endif
 
 #define MAX_PCSC_EVENT_LISTENERS
-#define ARRAY_SIZE(x) (sizeof(x) / sizeof(x[0]))
 
 struct pcsc_global_private_data {
 	int cardmod;
@@ -713,10 +713,9 @@ static int pcsc_disconnect(sc_reader_t * reader)
 	if (!priv->gpriv->cardmod && !(reader->ctx->flags & SC_CTX_FLAG_TERMINATE)) {
 		LONG rv = priv->gpriv->SCardDisconnect(priv->pcsc_card, priv->gpriv->disconnect_action);
 		PCSC_TRACE(reader, "SCardDisconnect returned", rv);
-		if (rv == SCARD_S_SUCCESS) {
-			// Card was successfully disconnected, reset the card handle
-			priv->pcsc_card = 0;
-		}
+		/* The handle is unusable afterwards even if disconnecting failed,
+		 * e.g. with SCARD_E_INVALID_HANDLE after the reader was reattached. */
+		priv->pcsc_card = 0;
 	}
 	reader->flags &= SC_READER_REMOVED;
 	return SC_SUCCESS;
@@ -1854,6 +1853,14 @@ static int pcsc_wait_for_event(sc_context_t *ctx, unsigned int event_mask, sc_re
 						*event |= SC_EVENT_CARD_REMOVED;
 					}
 
+					/* Requires pcsc-lite 1.6.5+ to function properly */
+					if ((prev_state & SCARD_STATE_PRESENT) && (state & SCARD_STATE_PRESENT)
+							&& (state & 0xFFFF0000) != (prev_state & 0xFFFF0000)) {
+						sc_log(ctx, "card swapped event");
+						*event |= SC_EVENT_CARD_REMOVED;
+						*event |= SC_EVENT_CARD_INSERTED;
+					}
+
 					if ((state & SCARD_STATE_UNKNOWN) && !(prev_state & SCARD_STATE_UNKNOWN)) {
 						sc_log(ctx, "reader detached event");
 						*event |= SC_EVENT_READER_DETACHED;
@@ -2412,15 +2419,24 @@ static int transform_pace_input(struct sc_establish_pace_channel_input *pace_inp
 	u8 *p = sbuf;
 	uint16_t lengthInputData, lengthCertificateDescription;
 	uint8_t lengthCHAT, lengthPIN;
+	size_t total;
 
 	if (!pace_input || !sbuf || !scount)
 		return SC_ERROR_INVALID_ARGUMENTS;
 
-	lengthInputData = 5 + pace_input->pin_length + pace_input->chat_length
-		+ pace_input->certificate_description_length;
+	/* each length is sent in a field of one or two bytes */
+	if (pace_input->pin_length > UINT8_MAX || pace_input->chat_length > UINT8_MAX ||
+			pace_input->certificate_description_length > UINT16_MAX) {
+		return SC_ERROR_INVALID_ARGUMENTS;
+	}
 
-	if ((unsigned)(lengthInputData + 3) > *scount)
+	total = 5 + pace_input->pin_length + pace_input->chat_length +
+		pace_input->certificate_description_length;
+
+	if (total > UINT16_MAX || total + 3 > *scount) {
 		return SC_ERROR_OUT_OF_MEMORY;
+	}
+	lengthInputData = (uint16_t)total;
 
 	/* idxFunction */
 	*(p++) = PACE_FUNCTION_EstablishPACEChannel;

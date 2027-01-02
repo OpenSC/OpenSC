@@ -259,7 +259,7 @@ iasecc_crt_parse(struct sc_card *card, unsigned char *data, size_t data_len, str
 			crt.usage = *(data + offs + 2);
 		}
 		else if (*(data + offs) == IASECC_CRT_TAG_REFERENCE)   {
-			int nn_refs = sizeof(crt.refs) / sizeof(crt.refs[0]);
+			int nn_refs = ARRAY_SIZE(crt.refs);
 
 			for (ii=0; ii<nn_refs && crt.refs[ii]; ii++)
 				;

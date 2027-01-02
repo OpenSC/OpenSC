@@ -1,0 +1,40 @@
+name: Setup Linux
+description: Run setup-linux.sh with the downloaded packages kept in the GitHub cache
+
+inputs:
+  args:
+    description: Arguments for setup-linux.sh
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare the cache key
+      id: key
+      shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+      run: |
+        . /etc/os-release
+        echo "prefix=apt-$VERSION_ID-$(dpkg --print-architecture)-${ARGS// /-}-" >> "$GITHUB_OUTPUT"
+        # A saved cache can not be updated, so start a new one every week.
+        echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+    - name: Restore apt packages
+      id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/apt-archives/*.deb
+        key: ${{ steps.key.outputs.prefix }}${{ steps.key.outputs.week }}-${{ hashFiles('.github/setup-linux.sh') }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+    - name: Install packages
+      shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+      run: APT_ARCHIVES="$HOME/apt-archives" .github/setup-linux.sh $ARGS
+    # Pull requests can read the caches from master, but not the other way round.
+    - name: Save apt packages
+      if: github.ref == 'refs/heads/master' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/apt-archives/*.deb
+        key: ${{ steps.cache.outputs.cache-primary-key }}

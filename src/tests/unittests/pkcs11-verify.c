@@ -449,7 +449,7 @@ test_verify_rsa_pkcs_evp(void **state)
 	unsigned char bad_msg[] = "RSA PKCS#1 v1.5 tampered message";
 	size_t i;
 
-	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(cases); i++) {
 		unsigned char *sig = NULL;
 		size_t sig_len = 0;
 		CK_MECHANISM mech = {cases[i].mech, NULL, 0};
@@ -751,7 +751,7 @@ test_verify_ecdsa(void **state)
 	size_t i;
 
 	/* Combined CKM_ECDSA_SHA* with both md != NULL (EVP) and md == NULL (on-card hash) */
-	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(cases); i++) {
 		sc_pkcs11_operation_t md_op;
 
 		r = sign_digest_evp(keys->ec_pkey, cases[i].alg,

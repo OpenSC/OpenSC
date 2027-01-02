@@ -49,7 +49,7 @@ _dtrust_parse_df(struct sc_pkcs15_card *p15card, struct sc_pkcs15_df *df)
 	if (df->type != SC_PKCS15_PRKDF)
 		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 
-	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_PRKEY, pkobjs, sizeof(pkobjs) / sizeof(pkobjs[0]));
+	rv = sc_pkcs15_get_objects(p15card, SC_PKCS15_TYPE_PRKEY, pkobjs, ARRAY_SIZE(pkobjs));
 	LOG_TEST_RET(ctx, rv, "Cannot get PRKEY objects list");
 
 	count = rv;
@@ -108,7 +108,7 @@ sc_pkcs15emu_dtrust_init(struct sc_pkcs15_card *p15card, struct sc_aid *aid)
 
 	memset(&sk, 0, sizeof(sk));
 	sk.class_mask = SC_PKCS15_SEARCH_CLASS_AUTH;
-	len = sc_pkcs15_search_objects(p15card, &sk, (struct sc_pkcs15_object **)&objs, sizeof(objs) / sizeof(struct sc_pkcs15_object *));
+	len = sc_pkcs15_search_objects(p15card, &sk, (struct sc_pkcs15_object **)&objs, ARRAY_SIZE(objs));
 	for (i = 0; i < len; i++) {
 		if (!strcmp(objs[i]->label, "CAN")) {
 			/* Mark "Card CAN" as NOT a PIN object, so that it doesn't get it's own PKCS#11 slot */

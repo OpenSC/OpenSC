@@ -29,7 +29,7 @@ torture_asn1_read_tag_eoc(void **state)
 	const u8 inputs[] = {0x00, 0xff};
 	size_t i;
 
-	for (i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+	for (i = 0; i < ARRAY_SIZE(inputs); i++) {
 		const u8 *p = &inputs[i];
 		unsigned int cla = 0xdeadbeefU;
 		unsigned int tag = 0xdeadbeefU;

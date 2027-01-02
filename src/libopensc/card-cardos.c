@@ -460,7 +460,7 @@ static const struct sc_card_error cardos_errors[] = {
 
 static int cardos_check_sw(sc_card_t *card, unsigned int sw1, unsigned int sw2)
 {
-	const int err_count = sizeof(cardos_errors)/sizeof(cardos_errors[0]);
+	const int err_count = ARRAY_SIZE(cardos_errors);
 	int i;
 
 	for (i = 0; i < err_count; i++) {

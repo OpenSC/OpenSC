@@ -41,7 +41,8 @@ dist_noinst_SCRIPTS = common.sh \
                       test-pkcs11-tool-import.sh \
                       test-pkcs11-tool-uri-with-slot-id.sh \
                       test-pkcs11-tool-kem.sh \
-                      test-pkcs11-tool-attributes.sh
+                      test-pkcs11-tool-attributes.sh \
+                      test-pkcs11-tool-uri-encoding.sh
 
 .NOTPARALLEL:
 TESTS = \
@@ -51,7 +52,8 @@ TESTS = \
         test-pkcs11-tool-allowed-mechanisms.sh \
         test-pkcs11-tool-sym-crypt-test.sh \
         test-pkcs11-tool-kem.sh \
-        test-pkcs11-tool-attributes.sh
+        test-pkcs11-tool-attributes.sh \
+        test-pkcs11-tool-uri-encoding.sh
 if ENABLE_OPENSSL
 TESTS += \
         test-pkcs11-tool-test.sh \
