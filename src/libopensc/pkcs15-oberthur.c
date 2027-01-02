@@ -340,8 +340,14 @@ sc_oberthur_read_file(struct sc_pkcs15_card *p15card, const char *in_path,
 		}
 		else    {
 			rv = sc_pkcs15_verify_pin(p15card, pin_obj, pin_obj->content.value, pin_obj->content.len);
-			if (!rv)
+			if (!rv) {
+				free(*out);
+				*out = NULL;
 				rv = sc_oberthur_read_file(p15card, in_path, out, out_len, 0);
+				if (rv >= 0) {
+					sz = *out_len;
+				}
+			}
 		}
 	}
 
@@ -351,9 +357,9 @@ sc_oberthur_read_file(struct sc_pkcs15_card *p15card, const char *in_path,
 		free(*out);
 		*out = NULL;
 		*out_len = 0;
+	} else {
+		*out_len = sz;
 	}
-
-	*out_len = sz;
 
 	LOG_FUNC_RETURN(ctx, rv);
 }
