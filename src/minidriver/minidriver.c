@@ -3583,6 +3583,12 @@ DWORD WINAPI CardGetContainerInfo(__in PCARD_DATA pCardData, __in BYTE bContaine
 	if (!pContainerInfo || !lock(pCardData))
 		MD_FUNC_RETURN(pCardData, 1, SCARD_E_INVALID_PARAMETER);
 
+	/* nothing is returned yet: the keys are released in case of error */
+	pContainerInfo->pbSigPublicKey = NULL;
+	pContainerInfo->cbSigPublicKey = 0;
+	pContainerInfo->pbKeyExPublicKey = NULL;
+	pContainerInfo->cbKeyExPublicKey = 0;
+
 	ret = check_card_reader_status(pCardData, "CardGetContainerInfo");
 	if (ret != SCARD_S_SUCCESS)
 		goto err;
@@ -3706,8 +3712,13 @@ DWORD WINAPI CardGetContainerInfo(__in PCARD_DATA pCardData, __in BYTE bContaine
 		logprintf(pCardData, 7, "Encoding RSA public key");
 		if (pubkey_der.len && pubkey_der.value)   {
 			sz = 0; /* get size */
-			CryptDecodeObject(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, RSA_CSP_PUBLICKEYBLOB,
-					pubkey_der.value, (DWORD) pubkey_der.len, 0, NULL, &sz);
+			if (!CryptDecodeObject(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, RSA_CSP_PUBLICKEYBLOB,
+					    pubkey_der.value, (DWORD)pubkey_der.len, 0, NULL, &sz) ||
+					sz < sizeof(PUBRSAKEYSTRUCT_BASE)) {
+				logprintf(pCardData, 3, "Unable to decode the RSA public key\n");
+				ret = SCARD_F_INTERNAL_ERROR;
+				goto err;
+			}
 
 			if (cont->size_sign)   {
 				PUBRSAKEYSTRUCT_BASE *publicKey = (PUBRSAKEYSTRUCT_BASE *)pCardData->pfnCspAlloc(sz);
@@ -3716,8 +3727,13 @@ DWORD WINAPI CardGetContainerInfo(__in PCARD_DATA pCardData, __in BYTE bContaine
 					goto err;
 				}
 
-				CryptDecodeObject(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, RSA_CSP_PUBLICKEYBLOB,
-						pubkey_der.value, (DWORD) pubkey_der.len, 0, publicKey, &sz);
+				if (!CryptDecodeObject(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, RSA_CSP_PUBLICKEYBLOB,
+						    pubkey_der.value, (DWORD)pubkey_der.len, 0, publicKey, &sz) ||
+						sz < sizeof(PUBRSAKEYSTRUCT_BASE)) {
+					pCardData->pfnCspFree(publicKey);
+					ret = SCARD_F_INTERNAL_ERROR;
+					goto err;
+				}
 
 				publicKey->publickeystruc.aiKeyAlg = CALG_RSA_SIGN;
 				pContainerInfo->cbSigPublicKey = sz;
@@ -3735,8 +3751,13 @@ DWORD WINAPI CardGetContainerInfo(__in PCARD_DATA pCardData, __in BYTE bContaine
 					goto err;
 				}
 
-				CryptDecodeObject(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, RSA_CSP_PUBLICKEYBLOB,
-						pubkey_der.value, (DWORD) pubkey_der.len, 0, publicKey, &sz);
+				if (!CryptDecodeObject(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, RSA_CSP_PUBLICKEYBLOB,
+						    pubkey_der.value, (DWORD)pubkey_der.len, 0, publicKey, &sz) ||
+						sz < sizeof(PUBRSAKEYSTRUCT_BASE)) {
+					pCardData->pfnCspFree(publicKey);
+					ret = SCARD_F_INTERNAL_ERROR;
+					goto err;
+				}
 
 				publicKey->publickeystruc.aiKeyAlg = CALG_RSA_KEYX;
 				pContainerInfo->cbKeyExPublicKey = sz;
@@ -3848,6 +3869,19 @@ DWORD WINAPI CardGetContainerInfo(__in PCARD_DATA pCardData, __in BYTE bContaine
 		  (unsigned long)pContainerInfo->cbKeyExPublicKey);
 
 err:
+	if (ret != SCARD_S_SUCCESS) {
+		/* a key may already be returned when the failure happened */
+		if (pContainerInfo->pbSigPublicKey) {
+			pCardData->pfnCspFree(pContainerInfo->pbSigPublicKey);
+		}
+		if (pContainerInfo->pbKeyExPublicKey) {
+			pCardData->pfnCspFree(pContainerInfo->pbKeyExPublicKey);
+		}
+		pContainerInfo->pbSigPublicKey = NULL;
+		pContainerInfo->cbSigPublicKey = 0;
+		pContainerInfo->pbKeyExPublicKey = NULL;
+		pContainerInfo->cbKeyExPublicKey = 0;
+	}
 	free(pubkey_der.value);
 	unlock(pCardData);
 
