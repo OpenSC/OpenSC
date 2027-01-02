@@ -64,6 +64,20 @@ myeid_delete_object(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 }
 
 /*
+ * PIN references are encoded in one nibble, where 0 means 'NONE'.
+ */
+static int
+myeid_check_acl_pin_reference(struct sc_context *ctx, const struct sc_file *file, unsigned int op)
+{
+	const struct sc_acl_entry *entry = sc_file_get_acl_entry(file, op);
+
+	if (entry && entry->method == SC_AC_CHV && (entry->key_ref < 1 || entry->key_ref > MYEID_MAX_PINS))
+		LOG_TEST_RET(ctx, SC_ERROR_INCONSISTENT_PROFILE, "Invalid PIN reference in ACL");
+
+	return SC_SUCCESS;
+}
+
+/*
  * Get 'Initialize Applet' data
  * using the ACLs defined in card profile.
  */
@@ -89,6 +103,10 @@ myeid_get_init_applet_data(struct sc_profile *profile, struct sc_pkcs15_card *p1
 		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "Cannot duplicate MF file");
 
 	r = sc_pkcs15init_fixup_file(profile, p15card, tmp_file);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_CREATE);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_DELETE);
 	if (r < 0)
 		sc_file_free(tmp_file);
 	LOG_TEST_RET(ctx, r, "MF fixup failed");
@@ -120,6 +138,10 @@ myeid_get_init_applet_data(struct sc_profile *profile, struct sc_pkcs15_card *p1
 	if (tmp_file == NULL)
 		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "Cannot duplicate Application DF file");
 	r = sc_pkcs15init_fixup_file(profile, p15card, tmp_file);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_CREATE);
+	if (r >= 0)
+		r = myeid_check_acl_pin_reference(ctx, tmp_file, SC_AC_OP_DELETE);
 	if (r < 0)
 		sc_file_free(tmp_file);
 	LOG_TEST_RET(ctx, r, "Application DF fixup failed");
@@ -197,10 +219,14 @@ myeid_init_card(sc_profile_t *profile,
 
 	p15card->tokeninfo->flags = SC_PKCS15_TOKEN_PRN_GENERATION | SC_PKCS15_TOKEN_EID_COMPLIANT;
 
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes128_ecb);
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes128_cbc);
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes256_ecb);
-	_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER|SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes256_cbc);
+	if (sc_card_find_alg(p15card->card, SC_ALGORITHM_AES, 128, NULL) != NULL) {
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes128_ecb);
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes128_cbc);
+	}
+	if (sc_card_find_alg(p15card->card, SC_ALGORITHM_AES, 256, NULL) != NULL) {
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_ECB, &id_aes256_ecb);
+		_add_supported_algo(profile, p15card, NULL, SC_PKCS15_ALGO_OP_DECIPHER | SC_PKCS15_ALGO_OP_ENCIPHER, CKM_AES_CBC, &id_aes256_cbc);
+	}
 
 	memset(&serialnr, 0, sizeof(serialnr));
 	r = sc_card_ctl(p15card->card, SC_CARDCTL_GET_SERIALNR, &serialnr);
@@ -295,7 +321,9 @@ myeid_select_pin_reference(sc_profile_t *profile, sc_pkcs15_card_t *p15card,
 
 	}
 
-	if (auth_info->attrs.pin.reference <= 0 || auth_info->attrs.pin.reference > MYEID_MAX_PINS)
+	if (auth_info->attrs.pin.reference > MYEID_MAX_PINS)
+		LOG_FUNC_RETURN(p15card->card->ctx, SC_ERROR_TOO_MANY_OBJECTS);
+	if (auth_info->attrs.pin.reference <= 0)
 		auth_info->attrs.pin.reference = 1;
 
 	LOG_FUNC_RETURN(p15card->card->ctx, SC_SUCCESS);
@@ -329,7 +357,7 @@ myeid_create_pin(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 
 	if (auth_info->auth_type != SC_PKCS15_PIN_AUTH_TYPE_PIN)
 		return SC_ERROR_OBJECT_NOT_VALID;
-	if (auth_info->attrs.pin.reference >= MYEID_MAX_PINS)
+	if (auth_info->attrs.pin.reference > MYEID_MAX_PINS)
 		return SC_ERROR_INVALID_ARGUMENTS;
 	if (pin == NULL || puk == NULL || pin_len < 4 || pin_len > 8 || puk_len < 4 || puk_len > 8)
 		return SC_ERROR_INVALID_PIN_LENGTH;
@@ -444,7 +472,7 @@ myeid_new_file(sc_profile_t *profile, sc_card_t *card,
 	file->id += num;
 	p = &file->path;
 	*p = profile->df_info->file->path;
-	if (p->len >= SC_MAX_PATH_SIZE - 2) {
+	if (p->len > SC_MAX_PATH_SIZE - 2) {
 		sc_log(card->ctx, "Wrong path length");
 		sc_file_free(file);
 		return SC_ERROR_INTERNAL;
@@ -672,7 +700,7 @@ myeid_create_key(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 
 		pin_reference = pkcs15_auth_info->attrs.pin.reference;
 
-		if (pin_reference >= 1 && pin_reference < MYEID_MAX_PINS) {
+		if (pin_reference >= 1 && pin_reference <= MYEID_MAX_PINS) {
 			sec_attrs[0] = (pin_reference << 4 | (pin_reference & 0x0F));
 			sec_attrs[1] = (pin_reference << 4 | (pin_reference & 0x0F));
 			sc_file_set_sec_attr(file, sec_attrs, sizeof(sec_attrs));
@@ -790,6 +818,7 @@ myeid_store_key(struct sc_profile *profile, struct sc_pkcs15_card *p15card,
 			args.key_type = SC_CARDCTL_MYEID_KEY_AES;
 			break;
 		case SC_ALGORITHM_DES:
+		case SC_ALGORITHM_3DES:
 			args.key_type = SC_CARDCTL_MYEID_KEY_DES;
 			break;
 		}
