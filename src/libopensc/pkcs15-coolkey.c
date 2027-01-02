@@ -327,9 +327,9 @@ static struct coolkey_attr_flags flag_table[] = {
 	{ CKA_MODIFIABLE,       SC_PKCS15_CO_FLAG_MODIFIABLE    }
 };
 
-static int usage_table_size = sizeof(usage_table)/sizeof(usage_table[0]);
-static int access_table_size = sizeof(access_table)/sizeof(access_table[0]);
-static int flag_table_size = sizeof(flag_table)/sizeof(flag_table[0]);
+static int usage_table_size = ARRAY_SIZE(usage_table);
+static int access_table_size = ARRAY_SIZE(access_table);
+static int flag_table_size = ARRAY_SIZE(flag_table);
 
 static int
 coolkey_set_bool_flags(sc_card_t *card, sc_cardctl_coolkey_object_t *obj, unsigned int *flags_ptr, struct coolkey_attr_flags *table, int table_size)

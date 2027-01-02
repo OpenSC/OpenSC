@@ -7,6 +7,7 @@ on:
       - '**.h'
       - '**.sh'
       - .github/workflows/external-pkcs11.yaml
+      - .github/actions/**
       - '**.am'
       - doc/**
       - configure.ac
@@ -54,7 +55,7 @@ jobs:
     env:
       SOURCE_PATH: ./
       BUILD_PATH: ./
-      FREEHSM_VERSION: v2.8.0
+      FREEHSM_VERSION: v2.11.0
     steps:
       - name: Install dependencies
         run: |
@@ -79,13 +80,10 @@ jobs:
       BUILD_PATH: ./
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-20-base
-          execute_install_scripts: true
       - name: Setup Ubuntu
-        run: .github/setup-linux.sh softokn
+        uses: ./.github/actions/setup-linux
+        with:
+          args: softokn
       - name: Build OpenSC
         run: .github/build.sh
       - name: Test NSS Softokn
@@ -100,13 +98,8 @@ jobs:
       BUILD_PATH: ./
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-20-base
-          execute_install_scripts: true
       - name: Setup Ubuntu
-        run: .github/setup-linux.sh
+        uses: ./.github/actions/setup-linux
       - name: Build OpenSC
         run: .github/build.sh
       - name: Test SoftHSM

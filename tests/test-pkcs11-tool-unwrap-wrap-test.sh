@@ -114,6 +114,34 @@ compare_keys $? aes_extracted.key aes.key
 test_unwrapped_aes_encryption $AES_256_KEY $ID_AES_UNWRAPPED_1
 
 echo "-------------------------------------------------------"
+echo " RSA-PKCS Unwrap AES key with --public and --private"
+echo "-------------------------------------------------------"
+ID_AES_UNWRAPPED_PUBLIC="91"
+ID_AES_UNWRAPPED_PRIVATE="92"
+
+if [ "${TOKENTYPE}" != "softokn" ]; then
+	$PKCS11_TOOL "${PRIV_ARGS[@]}" --unwrap -m RSA-PKCS --id $ID_RSA_WRAP -i openssl_wrapped.data --key-type AES: \
+		--application-id $ID_AES_UNWRAPPED_PUBLIC --application-label "unwrap-aes-public" --public 2>/dev/null
+	assert $? "RSA-PKCS unwrap of an AES key with --public failed"
+	# Read back without a login
+	$PKCS11_TOOL "${PUB_ARGS[@]}" --type secrkey --id $ID_AES_UNWRAPPED_PUBLIC --read-attribute CKA_PRIVATE > attrs.out
+	assert $? "Failed to read CKA_PRIVATE of the AES key unwrapped with --public without a login"
+	grep -qx "CKA_PRIVATE: false" attrs.out
+	assert $? "The AES key unwrapped with --public is not public"
+else
+	echo "softokn does not show an unwrapped secret key without a login"
+fi
+
+$PKCS11_TOOL "${PRIV_ARGS[@]}" --unwrap -m RSA-PKCS --id $ID_RSA_WRAP -i openssl_wrapped.data --key-type AES: \
+	--application-id $ID_AES_UNWRAPPED_PRIVATE --application-label "unwrap-aes-private" --private 2>/dev/null
+assert $? "RSA-PKCS unwrap of an AES key with --private failed"
+$PKCS11_TOOL "${PRIV_ARGS[@]}" --type secrkey --id $ID_AES_UNWRAPPED_PRIVATE --read-attribute CKA_PRIVATE > attrs.out
+assert $? "Failed to read CKA_PRIVATE of the AES key unwrapped with --private"
+grep -qx "CKA_PRIVATE: true" attrs.out
+assert $? "The AES key unwrapped with --private is not private"
+rm -f attrs.out
+
+echo "-------------------------------------------------------"
 echo " RSA-PKCS Wrap AES key test"
 echo "-------------------------------------------------------"
 
@@ -456,6 +484,13 @@ if [[ "$TOKENTYPE" != "softhsm" ]]; then
         --application-id $ID_RSA_UNWRAPPED --key-type RSA:2048 --sensitive --input-file rsa_wrapped_key.data
     assert $? "Failed to unwrap RSA key with $MECH"
     rm rsa_wrapped_key.data
+
+    # An unwrapped private key is private, as a generated or imported one is
+    $PKCS11_TOOL "${PRIV_ARGS[@]}" --type privkey --id $ID_RSA_UNWRAPPED --read-attribute CKA_PRIVATE > attrs.out
+    assert $? "Failed to read CKA_PRIVATE of the unwrapped RSA key"
+    grep -qx "CKA_PRIVATE: true" attrs.out
+    assert $? "The unwrapped RSA key is not private"
+    rm -f attrs.out
 
     # Test with decryption
     test_unwrapped_rsa_pkcs_decryption $ID_RSA_WRAPPED $ID_RSA_UNWRAPPED

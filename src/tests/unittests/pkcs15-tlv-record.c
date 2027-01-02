@@ -14,10 +14,11 @@ static const u8 pin[] = {
 		0xa1, 0x18, 0x30, 0x16, 0x03, 0x02, 0x02, 0xcc, 0x0a,
 		0x01, 0x01, 0x02, 0x01, 0x04, 0x02, 0x01, 0x08, 0x02,
 		0x01, 0x08, 0x80, 0x01, 0x01, 0x04, 0x01, 0xff};
-static u8 records[3][604];
+#define MAX_TEST_VALUE_LENGTH (MAX_FILE_SIZE / 2 + 1)
+static u8 records[3][MAX_TEST_VALUE_LENGTH + 4];
 static size_t record_sizes[3], advertised_size, read_offset;
 static unsigned record_calls, max_records, continuation_calls;
-static int generated_records, read_error, continuation_error;
+static int generated_records, read_error, continuation_error, path_count;
 
 static int
 mock_select_file(sc_card_t *card, const sc_path_t *path, sc_file_t **out)
@@ -88,6 +89,7 @@ reset_records(void)
 	generated_records = 0;
 	read_error = 0;
 	continuation_error = 0;
+	path_count = -1;
 	for (unsigned i = 0; i < max_records; i++) {
 		records[i][0] = (u8)(i + 1);
 		records[i][1] = sizeof(pin);
@@ -133,7 +135,7 @@ read_fixture_with_transport(u8 **out, size_t *len,
 	card.ops = &card_ops;
 	card.ctx = &ctx;
 	p15.card = &card;
-	path.count = -1;
+	path.count = path_count;
 	return sc_pkcs15_read_file(&p15, &path, out, len, 0);
 }
 static int
@@ -142,7 +144,7 @@ read_fixture(u8 **out, size_t *len)
 	return read_fixture_with_transport(out, len, NULL);
 }
 static void
-complete_values_without_counting_headers(void **state)
+check_complete_pin_records(size_t file_size)
 {
 	int r;
 	u8 *out = NULL;
@@ -153,6 +155,7 @@ complete_values_without_counting_headers(void **state)
 	sc_pkcs15_card_t p15 = {0};
 	sc_file_t app = {0};
 	reset_records();
+	advertised_size = file_size;
 	r = read_fixture(&out, &len);
 	assert_int_equal(r, SC_SUCCESS);
 	assert_int_equal(len, 3 * sizeof(pin));
@@ -174,6 +177,22 @@ complete_values_without_counting_headers(void **state)
 	}
 	assert_int_equal(len, 0);
 	free(out);
+}
+static void
+complete_values_without_counting_headers(void **state)
+{
+	check_complete_pin_records(3 * sizeof(pin));
+}
+static void
+complete_values_beyond_reported_size(void **state)
+{
+	check_complete_pin_records(sizeof(pin) + 1);
+}
+
+static void
+complete_values_without_reported_size(void **state)
+{
+	check_complete_pin_records(0);
 }
 static void
 check_padded_records(size_t header_len)
@@ -258,7 +277,7 @@ mock_record_transmit(sc_reader_t *reader, sc_apdu_t *apdu)
 	unsigned step = iso_record_calls++;
 	size_t offset, n, header;
 
-	assert_true(step < sizeof(sequence) / sizeof(sequence[0]));
+	assert_true(step < ARRAY_SIZE(sequence));
 	offset = sequence[step].offset;
 	assert_int_equal(apdu->ins, offset ? 0xb3 : 0xb2);
 	assert_int_equal(apdu->p1, sequence[step].record);
@@ -396,23 +415,66 @@ complete_maximum_record_file_iso(void **state)
 	check_maximum_record_file(mock_maximum_record_transmit);
 }
 static void
-reject_values_exceeding_file_size(void **state)
+honor_explicit_value_count(void **state)
 {
 	int r;
 	u8 *out = NULL;
 	size_t len = 0;
 	reset_records();
-	advertised_size--;
+	path_count = (int)advertised_size;
+	r = read_fixture(&out, &len);
+	assert_int_equal(r, SC_SUCCESS);
+	assert_int_equal(len, 3 * sizeof(pin));
+	free(out);
+	out = NULL;
+	reset_records();
+	path_count = (int)advertised_size - 1;
 	r = read_fixture(&out, &len);
 	assert_int_equal(r, SC_ERROR_INVALID_TLV_OBJECT);
 	assert_null(out);
 	set_long_record();
-	advertised_size = 599;
+	path_count = 599;
 	r = read_fixture(&out, &len);
 	assert_int_equal(r, SC_ERROR_INVALID_TLV_OBJECT);
 	assert_int_equal(record_calls, 1);
 	assert_int_equal(continuation_calls, 0);
 	assert_null(out);
+}
+
+static void
+bound_aggregate_without_explicit_count(void **state)
+{
+	for (unsigned overflow = 0; overflow <= 1; overflow++) {
+		u8 *out = NULL;
+		size_t len = 0;
+		int r;
+
+		reset_records();
+		advertised_size = 0;
+		max_records = 2;
+		for (unsigned i = 0; i < max_records; i++) {
+			size_t value_len = MAX_TEST_VALUE_LENGTH - (i == 1 && !overflow);
+
+			records[i][1] = 0xff;
+			records[i][2] = (u8)(value_len >> 8);
+			records[i][3] = (u8)value_len;
+			memset(records[i] + 4, 0xa5, value_len);
+			record_sizes[i] = value_len + 4;
+		}
+		r = read_fixture(&out, &len);
+		if (overflow) {
+			assert_int_equal(r, SC_ERROR_INVALID_TLV_OBJECT);
+			assert_int_equal(record_calls, 2);
+			assert_null(out);
+		} else {
+			assert_int_equal(r, SC_SUCCESS);
+			assert_int_equal(len, MAX_FILE_SIZE);
+			assert_int_equal(record_calls, 3);
+			for (size_t i = 0; i < len; i++)
+				assert_int_equal(out[i], 0xa5);
+			free(out);
+		}
+	}
 }
 
 static unsigned apdu_calls, expected_record;
@@ -520,11 +582,11 @@ check_iso_record_write_boundary(unsigned int idx, int update)
 	card.max_send_size = 256;
 	expected_ins = update ? (idx ? 0xdd : 0xdc) : 0xd2;
 	apdu_calls = 0;
-	for (j = 0; j < sizeof(flags) / sizeof(flags[0]); j++) {
+	for (j = 0; j < ARRAY_SIZE(flags); j++) {
 		expected_p2 = flags[j] & SC_RECORD_BY_REC_NR ? 4 : 0;
 		/* Offset coverage checks rejection before encoding or transport. */
 		if (idx == 0) {
-			for (i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
+			for (i = 0; i < ARRAY_SIZE(valid); i++) {
 				expected_record = valid[i];
 				if (update)
 					r = iso->update_record(&card, valid[i], idx, &value, 1, flags[j]);
@@ -534,7 +596,7 @@ check_iso_record_write_boundary(unsigned int idx, int update)
 				assert_int_equal(apdu_calls, ++valid_calls);
 			}
 		}
-		for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+		for (i = 0; i < ARRAY_SIZE(invalid); i++) {
 			expected_record = invalid[i];
 			if (update)
 				r = iso->update_record(&card, invalid[i], idx, &value, 1, flags[j]);
@@ -597,6 +659,8 @@ main(void)
 {
 	const struct CMUnitTest tests[] = {
 			cmocka_unit_test(complete_values_without_counting_headers),
+			cmocka_unit_test(complete_values_beyond_reported_size),
+			cmocka_unit_test(complete_values_without_reported_size),
 			cmocka_unit_test(complete_padded_short_records),
 			cmocka_unit_test(complete_padded_extended_records),
 			cmocka_unit_test(reject_incomplete_record),
@@ -606,7 +670,8 @@ main(void)
 			cmocka_unit_test(propagate_continuation_error),
 			cmocka_unit_test(complete_maximum_record_file),
 			cmocka_unit_test(complete_maximum_record_file_iso),
-			cmocka_unit_test(reject_values_exceeding_file_size),
+			cmocka_unit_test(honor_explicit_value_count),
+			cmocka_unit_test(bound_aggregate_without_explicit_count),
 			cmocka_unit_test(iso_record_number_boundary),
 			cmocka_unit_test(iso_write_record_number_boundary),
 			cmocka_unit_test(iso_update_record_number_boundary),

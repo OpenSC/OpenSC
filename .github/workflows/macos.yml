@@ -91,12 +91,3 @@ jobs:
           path: |
             config.log
 
-  push-artifacts:
-    runs-on: macos-latest
-    needs: [build]
-    steps:
-      - uses: actions/checkout@v7
-      - name: Pull build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: opensc-build-macos-15

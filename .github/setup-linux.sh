@@ -49,6 +49,8 @@ elif [ "$1" == "piv" -o "$1" == "isoapplet" -o "$1" == "gidsapplet" -o "$1" == "
 		DEPS="$DEPS cmake"
 	fi
 	DEPS="$DEPS ant openjdk-8-jdk maven"
+elif [ "$1" == "jcardengine" ]; then
+	DEPS="$DEPS openjdk-21-jdk-headless curl"
 elif [ "$1" == "mingw" -o "$1" == "mingw32" ]; then
 	# Note, that this list is somehow magic and adding libwine, libwine:i386 or wine64
 	# will make the following sections break without any useful logs. See GH#2458
@@ -60,7 +62,7 @@ elif [ "$1" == "mingw" -o "$1" == "mingw32" ]; then
 	fi
 	FORCE_INSTALL=1
 elif [ "$1" == "softokn" ]; then
-	DEPS="$DEPS libnss3"
+	DEPS="$DEPS libnss3 libnss3-tools"
 fi
 
 # The Github Ubuntu images since 20211122.1 are broken
@@ -77,9 +79,23 @@ fi
 # make sure we do not get prompts
 export DEBIAN_FRONTEND=noninteractive
 export DEBCONF_NONINTERACTIVE_SEEN=true
+
+# Keep the downloaded packages in a separate directory, which CI can cache.
+# apt still checks the current versions and downloads only what is missing.
+APT_OPTS=""
+if [ -n "$APT_ARCHIVES" ]; then
+	mkdir -p "$APT_ARCHIVES"
+	APT_OPTS="-o Dir::Cache::archives=$APT_ARCHIVES"
+fi
+
 $SUDO apt-get update -qq
 
-$SUDO apt-get install -y -o Dpkg::Options::="--force-overwrite" build-essential $DEPS
+$SUDO apt-get $APT_OPTS install -y -o Dpkg::Options::="--force-overwrite" build-essential $DEPS
+
+if [ -n "$APT_ARCHIVES" ]; then
+	# Drop the old versions, so the cache does not grow
+	$SUDO apt-get $APT_OPTS autoclean -y
+fi
 
 # install libressl if needed
 if [ "$1" == "libressl" -o "$2" == "libressl" ]; then
@@ -92,7 +108,7 @@ if [ "$1" == "libressl" -o "$2" == "libressl" ]; then
 fi
 
 if [ "$1" == "mingw" -o "$1" == "mingw32" ]; then
-	$SUDO apt-get install --allow-downgrades  -y $WINE_DEPS
+	$SUDO apt-get $APT_OPTS install --allow-downgrades  -y $WINE_DEPS
 	if [ ! -f "$(winepath 'C:/Program Files/Inno Setup 5/ISCC.exe')" ]; then
 		/sbin/start-stop-daemon --start --quiet --pidfile /tmp/custom_xvfb_99.pid --make-pidfile --background --exec /usr/bin/Xvfb -- :99 -ac -screen 0 1280x1024x16
 		export DISPLAY=:99.0

@@ -108,7 +108,7 @@ static const struct sc_card_error iso7816_errors[] = {
 static int
 iso7816_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 {
-	const int err_count = sizeof(iso7816_errors)/sizeof(iso7816_errors[0]);
+	const int err_count = ARRAY_SIZE(iso7816_errors);
 	int i;
 
 	/* Handle special cases here */
@@ -176,7 +176,7 @@ int encode_do_data(struct sc_context *ctx,
 {
 	unsigned char offset_buffer[2];
 	size_t offset_buffer_len = sizeof offset_buffer;
-	struct sc_asn1_entry asn1_do_data[sizeof c_asn1_do_data / sizeof *c_asn1_do_data];
+	struct sc_asn1_entry asn1_do_data[ARRAY_SIZE(c_asn1_do_data)];
 	sc_copy_asn1_entry(c_asn1_do_data, asn1_do_data);
 
 	if (idx > 0xFFFF)
@@ -202,7 +202,7 @@ int decode_do_data(struct sc_context *ctx,
 		const unsigned char *encoded_data, size_t encoded_data_len,
 		u8 **out, size_t *outlen)
 {
-	struct sc_asn1_entry asn1_do_data[sizeof c_asn1_do_data / sizeof *c_asn1_do_data];
+	struct sc_asn1_entry asn1_do_data[ARRAY_SIZE(c_asn1_do_data)];
 	sc_copy_asn1_entry(c_asn1_do_data, asn1_do_data);
 
 	sc_format_asn1_entry(asn1_do_data + 0, NULL, NULL, 0);

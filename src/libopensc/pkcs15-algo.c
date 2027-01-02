@@ -66,7 +66,7 @@ asn1_encode_des_params(sc_context_t *ctx, void *params,
 				u8 **buf, size_t *buflen, int depth)
 {
 	struct sc_asn1_entry asn1_des_iv[2];
-	int	ivlen = 8;
+	size_t ivlen = 8;
 
 	sc_copy_asn1_entry(c_asn1_des_iv, asn1_des_iv);
 	sc_format_asn1_entry(asn1_des_iv + 0, params, &ivlen, 1);

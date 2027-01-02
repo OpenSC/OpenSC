@@ -70,13 +70,15 @@ extern "C" {
 
 #define USE_OPENSSL3_LIBCTX
 
-#include <openssl/provider.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
+#include <openssl/provider.h>
+#include <openssl/x509.h>
 
 typedef struct ossl3ctx {
 	OSSL_LIB_CTX *libctx;
 	OSSL_PROVIDER *defprov;
+	OSSL_PROVIDER *baseprov;
 	OSSL_PROVIDER *legacyprov;
 } ossl3ctx_t;
 
@@ -110,9 +112,49 @@ static inline void sc_evp_cipher_free(EVP_CIPHER *cipher)
 	EVP_CIPHER_free(cipher);
 }
 
+static inline EVP_PKEY *
+_sc_d2i_pubkey(ossl3ctx_t *ctx,
+		const unsigned char **pp, long length)
+{
+	return d2i_PUBKEY_ex(NULL, pp, length, ctx->libctx, NULL);
+}
+#define sc_d2i_pubkey(ctx, pp, length) \
+	_sc_d2i_pubkey((ctx)->ossl3ctx, pp, length)
+
+static inline int
+_sc_evp_verify_final(ossl3ctx_t *ctx, EVP_MD_CTX *md_ctx,
+		const unsigned char *sigbuf,
+		unsigned int siglen, EVP_PKEY *pkey)
+{
+	return EVP_VerifyFinal_ex(md_ctx, sigbuf, siglen, pkey, ctx->libctx, NULL);
+}
+#define sc_evp_verify_final(ctx, md_ctx, sigbuf, siglen, pkey) \
+	_sc_evp_verify_final((ctx)->ossl3ctx, md_ctx, sigbuf, siglen, pkey)
+
+static inline int
+_sc_evp_digest_verify_init(ossl3ctx_t *ctx, EVP_MD_CTX *md_ctx,
+		EVP_PKEY_CTX **pctx,
+		const char *mdname, EVP_PKEY *pkey)
+{
+	return EVP_DigestVerifyInit_ex(md_ctx, pctx, mdname, ctx->libctx, NULL, pkey, NULL);
+}
+#define sc_evp_digest_verify_init(ctx, md_ctx, pctx, mdname, pkey) \
+	_sc_evp_digest_verify_init((ctx)->ossl3ctx, md_ctx, pctx, mdname, pkey)
+
+static inline int
+_sc_evp_digest_sign_init(ossl3ctx_t *ctx, EVP_MD_CTX *md_ctx,
+		EVP_PKEY_CTX **pctx,
+		const char *mdname, EVP_PKEY *pkey)
+{
+	return EVP_DigestSignInit_ex(md_ctx, pctx, mdname, ctx->libctx, NULL, pkey, NULL);
+}
+#define sc_evp_digest_sign_init(ctx, md_ctx, pctx, mdname, pkey) \
+	_sc_evp_digest_sign_init((ctx)->ossl3ctx, md_ctx, pctx, mdname, pkey)
+
 #else /* OPENSSL < 3 */
 
 #include <openssl/evp.h>
+#include <openssl/x509.h>
 
 static inline EVP_MD *sc_evp_md(void *unused, const char *algorithm)
 {
@@ -137,6 +179,49 @@ static inline EVP_CIPHER *sc_evp_cipher(void *unused, const char *algorithm)
 static inline void sc_evp_cipher_free(EVP_CIPHER *cipher)
 {
 	return;
+}
+
+static inline EVP_PKEY *
+sc_d2i_pubkey(void *unused,
+		const unsigned char **pp, long length)
+{
+	return d2i_PUBKEY(NULL, pp, length);
+}
+
+static inline int
+sc_evp_verify_final(void *unused, EVP_MD_CTX *md_ctx,
+		const unsigned char *sigbuf,
+		unsigned int siglen, EVP_PKEY *pkey)
+{
+	return EVP_VerifyFinal(md_ctx, sigbuf, siglen, pkey);
+}
+
+static inline int
+sc_evp_digest_verify_init(void *unused, EVP_MD_CTX *md_ctx,
+		EVP_PKEY_CTX **pctx,
+		const char *mdname, EVP_PKEY *pkey)
+{
+	const EVP_MD *md = NULL;
+	if (mdname != NULL) {
+		md = EVP_get_digestbyname(mdname);
+		if (md == NULL)
+			return 0;
+	}
+	return EVP_DigestVerifyInit(md_ctx, pctx, md, NULL, pkey);
+}
+
+static inline int
+sc_evp_digest_sign_init(void *unused, EVP_MD_CTX *md_ctx,
+		EVP_PKEY_CTX **pctx,
+		const char *mdname, EVP_PKEY *pkey)
+{
+	const EVP_MD *md = NULL;
+	if (mdname != NULL) {
+		md = EVP_get_digestbyname(mdname);
+		if (md == NULL)
+			return 0;
+	}
+	return EVP_DigestSignInit(md_ctx, pctx, md, NULL, pkey);
 }
 
 #endif

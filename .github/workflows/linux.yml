@@ -8,6 +8,7 @@ on:
       - '**.h'
       - '**.sh'
       - .github/workflows/linux.yml
+      - .github/actions/**
       - '**.am'
       - doc/**
       - configure.ac
@@ -18,13 +19,6 @@ permissions:
 
 
 env:
-  BASE_DEPS: |
-    build-essential docbook-xsl xsltproc gengetopt help2man pcscd check
-    pcsc-tools libtool make autoconf autoconf-archive automake pkg-config
-    git xxd openssl valgrind socat gawk
-    libglib2.0-dev libnss3-dev gnutls-bin libusb-dev libudev-dev flex
-    libnss3-tools
-    libpcsclite-dev libcmocka-dev libssl-dev zlib1g-dev libreadline-dev softhsm2
   JAVA_DEPS: |
     ant openjdk-8-jdk maven cmake
   JCARDSIM: https://github.com/Jakuje/jcardsim.git
@@ -54,12 +48,16 @@ jobs:
           path: |
             tests/*.log
             src/tests/unittests/*.log
-      - &use_cache
-        uses: actions/cache@v6
-        id: cache-build
+      - name: Pack build tree
+        if: matrix.arch == 'amd64' && (matrix.build != 'dist' || matrix.dist == '24.04') # used by later jobs
+        run: tar --exclude-vcs -cf "$RUNNER_TEMP/build-tree.tar" .
+      - name: Upload build tree
+        if: matrix.arch == 'amd64' && (matrix.build != 'dist' || matrix.dist == '24.04')
+        uses: actions/upload-artifact@v7
         with:
-          path: ./*
-          key: ${{ runner.os }}-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.build }}-${{ github.sha }}
+          name: build-tree-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.build }}
+          path: ${{ runner.temp }}/build-tree.tar
+          retention-days: 1
       - name: Upload build artifacts
         if: matrix.build == 'dist'
         uses: actions/upload-artifact@v7
@@ -72,12 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
-      - run: .github/setup-linux.sh
+      - uses: ./.github/actions/setup-linux
       - run: .github/build.sh no-shared valgrind
 
   build-no-readers:
@@ -91,24 +84,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
-      - run: .github/setup-linux.sh
+      - uses: ./.github/actions/setup-linux
       - run: .github/build.sh no-openssl valgrind
 
   build-ix86:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+      - uses: ./.github/actions/setup-linux
         with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-24.04-amd64-base
-          execute_install_scripts: true
-      - run: .github/setup-linux.sh ix86
+          args: ix86
       - run: .github/build.sh ix86
 
   build-mingw:
@@ -143,17 +128,17 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [build]
     steps:
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+      - name: Download build tree
+        uses: actions/download-artifact@v8
         with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-24.04-amd64-base
-          execute_install_scripts: true
-      - uses: actions/cache@v6
-        id: cache-build
+          name: build-tree-24.04-amd64-valgrind
+          path: ${{ runner.temp }}
+      - &extract_build
+        name: Extract build tree
+        run: tar -xf "$RUNNER_TEMP/build-tree.tar"
+      - uses: ./.github/actions/setup-linux
         with:
-          path: ./*
-          key: ${{ runner.os }}-24.04-amd64-valgrind-${{ github.sha }}
-      - run: .github/setup-linux.sh clang-tidy
+          args: clang-tidy
       - run: .github/build.sh clang-tidy
 
   test-java:
@@ -175,7 +160,13 @@ jobs:
     runs-on: ubuntu-${{ matrix.dist }}
     needs: [build]
     steps:
-      - *use_cache
+      - &download_build
+        name: Download build tree
+        uses: actions/download-artifact@v8
+        with:
+          name: build-tree-${{ matrix.dist }}-${{ matrix.arch }}-${{ matrix.build }}
+          path: ${{ runner.temp }}
+      - *extract_build
       - run: git clone $JCARDSIM
       - uses: actions/setup-java@v6
         with:
@@ -184,6 +175,23 @@ jobs:
           cache: 'maven'
       - run: .github/setup-linux.sh ${{ matrix.target }} debug
       - run: .github/test-${{ matrix.target }}.sh ${{ matrix.ver }}
+
+  test-jcardengine:
+    name: test-${{ matrix.target }}-jcardengine-${{ matrix.dist }}-${{ matrix.build }}
+    strategy:
+      fail-fast: false
+      matrix:
+        dist: ['24.04']
+        arch: [amd64]
+        build: [valgrind]
+        target: [gidsapplet]
+    runs-on: ubuntu-${{ matrix.dist }}
+    needs: [build]
+    steps:
+      - *download_build
+      - *extract_build
+      - run: .github/setup-linux.sh jcardengine debug
+      - run: .github/test-${{ matrix.target }}.sh jcardengine
 
   test:
     name: test-${{ matrix.target }}-${{ matrix.dist }}
@@ -197,7 +205,8 @@ jobs:
     runs-on: ubuntu-${{ matrix.dist }}
     needs: [build]
     steps:
-      - *use_cache
+      - *download_build
+      - *extract_build
       - run: .github/setup-linux.sh ${{ matrix.target }} debug
       - run: .github/test-${{ matrix.target }}.sh
 
@@ -210,11 +219,6 @@ jobs:
       LIBRESSL_VERSION: 4.2.1
     steps:
       - uses: actions/checkout@v7
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
       - name: Restore LibreSSL build
         uses: actions/cache/restore@v6
         id: libressl-cache
@@ -222,7 +226,9 @@ jobs:
           path: |
             libressl-${{ env.LIBRESSL_VERSION }}/
           key: libressl-${{ env.LIBRESSL_VERSION }}
-      - run: .github/setup-linux.sh libressl
+      - uses: ./.github/actions/setup-linux
+        with:
+          args: libressl
       - run: .github/build.sh dist libressl valgrind
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -232,12 +238,14 @@ jobs:
             config.log
             tests/*.log
             src/tests/unittests/*.log
-      - uses: actions/cache@v6
-        id: cache-build
-        if: ${{ success() }}
+      - name: Pack build tree
+        run: tar --exclude-vcs -cf "$RUNNER_TEMP/build-tree.tar" .
+      - name: Upload build tree
+        uses: actions/upload-artifact@v7
         with:
-          path: ./*
-          key: ${{ runner.os }}-libressl-${{ github.sha }}
+          name: build-tree-libressl
+          path: ${{ runner.temp }}/build-tree.tar
+          retention-days: 1
       - if: ${{ steps.libressl-cache.outputs.cache-hit != 'true' }}
         name: Cache LibreSSL build
         uses: actions/cache/save@v6
@@ -255,33 +263,14 @@ jobs:
         target: [cac, oseid]
     needs: [build-libressl]
     steps:
-      - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-        with:
-          packages: ${{ env.BASE_DEPS }}
-          version: apt-latest-base
-          execute_install_scripts: true
-      - uses: actions/cache@v6
-        id: cache-build
-        with:
-          path: ./*
-          key: ${{ runner.os }}-libressl-${{ github.sha }}
-      - run: .github/setup-linux.sh ${{ matrix.target }} libressl
-      - run: .github/test-${{ matrix.target }}.sh
-      - run: .github/test-${{ matrix.target }}.sh valgrind
-
-  ####################
-  ## Push artifacts ##
-  ####################
-  push-artifacts:
-    runs-on: ubuntu-latest
-    needs: [build, build-mingw]
-    steps:
-      - uses: actions/cache@v6
-        id: cache-build
-        with:
-          path: ./*
-          key: ${{ runner.os }}-24.04-amd64-dist-${{ github.sha }}
-      - name: Pull mingw build artifacts
+      - name: Download build tree
         uses: actions/download-artifact@v8
         with:
-          name: opensc-build-mingw
+          name: build-tree-libressl
+          path: ${{ runner.temp }}
+      - *extract_build
+      - uses: ./.github/actions/setup-linux
+        with:
+          args: ${{ matrix.target }} libressl
+      - run: .github/test-${{ matrix.target }}.sh
+      - run: .github/test-${{ matrix.target }}.sh valgrind

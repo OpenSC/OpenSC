@@ -844,6 +844,23 @@ int sc_context_repair(sc_context_t **ctx_out)
 }
 
 #ifdef USE_OPENSSL3_LIBCTX
+static void
+sc_openssl3_deinit(sc_context_t *ctx)
+{
+	if (ctx->ossl3ctx == NULL)
+		return;
+	if (ctx->ossl3ctx->legacyprov)
+		OSSL_PROVIDER_unload(ctx->ossl3ctx->legacyprov);
+	if (ctx->ossl3ctx->baseprov)
+		OSSL_PROVIDER_unload(ctx->ossl3ctx->baseprov);
+	if (ctx->ossl3ctx->defprov)
+		OSSL_PROVIDER_unload(ctx->ossl3ctx->defprov);
+	if (ctx->ossl3ctx->libctx)
+		OSSL_LIB_CTX_free(ctx->ossl3ctx->libctx);
+	free(ctx->ossl3ctx);
+	ctx->ossl3ctx = NULL;
+}
+
 static int sc_openssl3_init(sc_context_t *ctx)
 {
 	ctx->ossl3ctx = calloc(1, sizeof(ossl3ctx_t));
@@ -853,6 +870,7 @@ static int sc_openssl3_init(sc_context_t *ctx)
 
 	ctx->ossl3ctx->libctx = OSSL_LIB_CTX_new();
 	if (ctx->ossl3ctx->libctx == NULL) {
+		sc_openssl3_deinit(ctx);
 		return SC_ERROR_INTERNAL;
 	}
 
@@ -868,44 +886,35 @@ static int sc_openssl3_init(sc_context_t *ctx)
 			 * and base providers so we don't need to explicitly load them here.
 			 */
 			if (!OSSL_LIB_CTX_load_config(ctx->ossl3ctx->libctx, ctx->openssl_config)) {
+				sc_openssl3_deinit(ctx);
 				return SC_ERROR_INTERNAL;
 			}
 		}
 	} else {
-		/* We do not have configuration file specified: load the default
-		 * and legacy providers */
-		const char *defprov_name = "default";
 		if (FIPS_mode()) {
-			defprov_name = "fips";
-		}
-		ctx->ossl3ctx->defprov = OSSL_PROVIDER_load(ctx->ossl3ctx->libctx, defprov_name);
-		if (ctx->ossl3ctx->defprov == NULL) {
-			OSSL_LIB_CTX_free(ctx->ossl3ctx->libctx);
-			free(ctx->ossl3ctx);
-			ctx->ossl3ctx = NULL;
-			return SC_ERROR_INTERNAL;
-		}
-		/* yes, legacy -- smart cards depend on several legacy algorithms */
-		ctx->ossl3ctx->legacyprov = OSSL_PROVIDER_load(ctx->ossl3ctx->libctx, "legacy");
-		if (ctx->ossl3ctx->legacyprov == NULL) {
-			sc_log(ctx, "Failed to load OpenSSL Legacy provider");
+			/* FIPS provider needs the base provider for encoders/decoders */
+			ctx->ossl3ctx->defprov = OSSL_PROVIDER_load(ctx->ossl3ctx->libctx, "fips");
+			ctx->ossl3ctx->baseprov = OSSL_PROVIDER_load(ctx->ossl3ctx->libctx, "base");
+			if (ctx->ossl3ctx->defprov == NULL || ctx->ossl3ctx->baseprov == NULL) {
+				sc_openssl3_deinit(ctx);
+				return SC_ERROR_INTERNAL;
+			}
+		} else {
+			/* We do not have configuration file specified: load the default
+			 * and legacy providers */
+			ctx->ossl3ctx->defprov = OSSL_PROVIDER_load(ctx->ossl3ctx->libctx, "default");
+			if (ctx->ossl3ctx->defprov == NULL) {
+				sc_openssl3_deinit(ctx);
+				return SC_ERROR_INTERNAL;
+			}
+			/* yes, legacy -- smart cards depend on several legacy algorithms */
+			ctx->ossl3ctx->legacyprov = OSSL_PROVIDER_load(ctx->ossl3ctx->libctx, "legacy");
+			if (ctx->ossl3ctx->legacyprov == NULL) {
+				sc_log(ctx, "Failed to load OpenSSL Legacy provider");
+			}
 		}
 	}
 	return SC_SUCCESS;
-}
-
-static void sc_openssl3_deinit(sc_context_t *ctx)
-{
-	if (ctx->ossl3ctx == NULL)
-		return;
-	if (ctx->ossl3ctx->legacyprov)
-		OSSL_PROVIDER_unload(ctx->ossl3ctx->legacyprov);
-	if (ctx->ossl3ctx->defprov)
-		OSSL_PROVIDER_unload(ctx->ossl3ctx->defprov);
-	if (ctx->ossl3ctx->libctx)
-		OSSL_LIB_CTX_free(ctx->ossl3ctx->libctx);
-	free(ctx->ossl3ctx);
-	ctx->ossl3ctx = NULL;
 }
 #endif
 
@@ -996,7 +1005,8 @@ int sc_context_create(sc_context_t **ctx_out, const sc_context_param_t *parm)
 
 #if defined(ENABLE_OPENSSL) && defined(OPENSSL_SECURE_MALLOC_SIZE) && !defined(LIBRESSL_VERSION_NUMBER)
 	if (!CRYPTO_secure_malloc_initialized()) {
-		CRYPTO_secure_malloc_init(OPENSSL_SECURE_MALLOC_SIZE, OPENSSL_SECURE_MALLOC_SIZE/8);
+		CRYPTO_secure_malloc_init(OPENSSL_SECURE_MALLOC_SIZE,
+				OPENSSL_SECURE_MALLOC_SIZE < 32 ? OPENSSL_SECURE_MALLOC_SIZE : 32);
 	}
 #endif
 

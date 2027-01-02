@@ -141,6 +141,14 @@ static void torture_sm_crypt_des_cbc3_multiblock(void **state)
 	assert_int_equal(rv, SC_SUCCESS);
 	assert_memory_equal(out, plain, sizeof(plain));
 	free(out);
+	out = NULL;
+	out_len = 0;
+
+	/* a trailing partial DES block is rejected instead of being read past the end */
+	rv = sm_decrypt_des_cbc3(ctx, key, ciphertext, sizeof(ciphertext) - 1, &out, &out_len);
+	assert_int_equal(rv, SC_ERROR_INVALID_ARGUMENTS);
+	assert_null(out);
+	assert_int_equal(out_len, 0);
 }
 
 static void torture_sm_crypt_des_cbc3_force_pad(void **state)

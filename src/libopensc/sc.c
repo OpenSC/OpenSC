@@ -22,8 +22,10 @@
 #include "config.h"
 #endif
 
-#include <stdio.h>
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef HAVE_SYS_MMAN_H
@@ -272,8 +274,22 @@ int sc_format_oid(struct sc_object_id *oid, const char *in)
 	sc_init_oid(oid);
 
 	p = in;
-	for (ii=0; ii < SC_MAX_OBJECT_ID_OCTETS; ii++)   {
-		oid->value[ii] = (int)strtol(p, &q, 10);
+	/* Each arc is a decimal number, the first one too */
+	if (!isdigit((unsigned char)*p))
+		goto out;
+	/* As in sc_asn1_decode_object_id(), the last element of oid->value stays -1 */
+	for (ii = 0; ii < SC_MAX_OBJECT_ID_OCTETS - 1; ii++) {
+		long value;
+
+		/* An arc with leading zeros is not stored as written */
+		if (p[0] == '0' && isdigit((unsigned char)p[1]))
+			goto out;
+		errno = 0;
+		value = strtol(p, &q, 10);
+		/* An arc is stored as an int, as in sc_asn1_decode_object_id() */
+		if (errno != 0 || value > INT_MAX)
+			goto out;
+		oid->value[ii] = (int)value;
 		if (!*q)
 			break;
 
@@ -282,6 +298,9 @@ int sc_format_oid(struct sc_object_id *oid, const char *in)
 
 		p = q + 1;
 	}
+	/* More arcs than sc_asn1_decode_object_id() takes */
+	if (ii == SC_MAX_OBJECT_ID_OCTETS - 1)
+		goto out;
 
 	if (!sc_valid_oid(oid))
 		goto out;

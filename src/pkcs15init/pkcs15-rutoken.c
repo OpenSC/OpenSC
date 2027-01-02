@@ -28,6 +28,7 @@
 
 #include "libopensc/opensc.h"
 #include "libopensc/cardctl.h"
+#include "libopensc/internal.h"
 #include "libopensc/log.h"
 #include "libopensc/pkcs15.h"
 #include "pkcs15-init.h"
@@ -143,7 +144,7 @@ rutoken_create_pin(sc_profile_t *profile, sc_pkcs15_card_t *p15card,
 	if (auth_info->auth_type != SC_PKCS15_PIN_AUTH_TYPE_PIN)
                 return SC_ERROR_OBJECT_NOT_VALID;
 
-	for (i = 0; i < sizeof(do_pins)/sizeof(do_pins[0]); ++i)
+	for (i = 0; i < ARRAY_SIZE(do_pins); ++i)
 		if (auth_info->attrs.pin.reference == do_pins[i].id)
 		{
 			if (pin_len == sizeof(do_pins[i].pass)
@@ -172,8 +173,7 @@ static int create_pins(sc_card_t *card)
 	size_t i;
 	int r = SC_SUCCESS;
 
-	for (i = 0; i < sizeof(do_pins)/sizeof(do_pins[0]); ++i)
-	{
+	for (i = 0; i < ARRAY_SIZE(do_pins); ++i) {
 		memset(&param_do, 0, sizeof(param_do));
 		param_do.HDR.OTID.byObjectType  = SC_RUTOKEN_TYPE_CHV;
 		param_do.HDR.OTID.byObjectID    = do_pins[i].id;

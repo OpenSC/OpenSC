@@ -30,11 +30,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "libopensc/internal.h"
 #include "libopensc/opensc.h"
 #include "pkcs11/pkcs11.h"
 #include "pkcs11_uri.h"
-
-#define ARRAY_SIZE(x) (sizeof(x)/sizeof(x[0]))
 
 static struct pkcs11_uri_attr path_attr[] = {
 		{"id",		       PKCS11_ID		},

@@ -25,8 +25,7 @@
 #include <stdio.h>
 
 #include "errors.h"
-
-#define DIM(v)		(sizeof(v)/(sizeof((v)[0])))
+#include "internal.h"
 
 const char *sc_strerror(int error)
 {
@@ -158,31 +157,31 @@ const char *sc_strerror(int error)
 
 	if (error_index >= misc_base) {
 		errors = misc_errors;
-		count = DIM(misc_errors);
+		count = ARRAY_SIZE(misc_errors);
 		err_base = misc_base;
 	} else if (error_index >= sm_base) {
 		errors = sm_errors;
-		count = DIM(sm_errors);
+		count = ARRAY_SIZE(sm_errors);
 		err_base = sm_base;
 	} else if (error_index >= p15i_base) {
 		errors = p15i_errors;
-		count = DIM(p15i_errors);
+		count = ARRAY_SIZE(p15i_errors);
 		err_base = p15i_base;
 	} else if (error_index >= int_base) {
 		errors = int_errors;
-		count = DIM(int_errors);
+		count = ARRAY_SIZE(int_errors);
 		err_base = int_base;
 	} else if (error_index >= arg_base) {
 		errors = arg_errors;
-		count = DIM(arg_errors);
+		count = ARRAY_SIZE(arg_errors);
 		err_base = arg_base;
 	} else if (error_index >= card_base) {
 		errors = card_errors;
-		count = DIM(card_errors);
+		count = ARRAY_SIZE(card_errors);
 		err_base = card_base;
 	} else if (error_index >= rdr_base) {
 		errors = rdr_errors;
-		count = DIM(rdr_errors);
+		count = ARRAY_SIZE(rdr_errors);
 		err_base = rdr_base;
 	}
 	error_index -= err_base;

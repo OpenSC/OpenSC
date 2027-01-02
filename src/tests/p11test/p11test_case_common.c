@@ -21,6 +21,7 @@
 
 #include "p11test_case_common.h"
 #include "../../libopensc/sc-ossl-compat.h"
+#include "libopensc/internal.h"
 
 /* Unsigned long can be up to 16 B long. We print also leading "0x" and we need trailing NULL byte */
 #define FLAG_BUFFER_LEN 19
@@ -1288,7 +1289,7 @@ void search_for_all_objects(test_certs_t *objects, token_info_t *info)
 			{ CKA_LABEL, NULL_PTR, 0},
 			{ CKA_CERTIFICATE_TYPE, NULL_PTR, 0},
 	};
-	CK_ULONG attrs_size = sizeof (attrs) / sizeof (CK_ATTRIBUTE);
+	CK_ULONG attrs_size = ARRAY_SIZE(attrs);
 	CK_ATTRIBUTE private_attrs[] = {
 			{ CKA_SIGN, NULL, 0}, // CK_BBOOL
 			{ CKA_DECRYPT, NULL, 0}, // CK_BBOOL
@@ -1302,7 +1303,7 @@ void search_for_all_objects(test_certs_t *objects, token_info_t *info)
 			{ CKA_DECAPSULATE, NULL, 0}, // CK_BBOOL
 			{ CKA_PARAMETER_SET, NULL, 0}, // CK_ULONG
 	};
-	CK_ULONG private_attrs_size = sizeof (private_attrs) / sizeof (CK_ATTRIBUTE);
+	CK_ULONG private_attrs_size = ARRAY_SIZE(private_attrs);
 	CK_ATTRIBUTE public_attrs[] = {
 			{ CKA_VERIFY, NULL, 0}, // CK_BBOOL
 			{ CKA_ENCRYPT, NULL, 0}, // CK_BBOOL
@@ -1318,7 +1319,7 @@ void search_for_all_objects(test_certs_t *objects, token_info_t *info)
 			{ CKA_PARAMETER_SET, NULL, 0}, // CK_ULONG
 			{ CKA_VALUE, NULL, 0},
 	};
-	CK_ULONG public_attrs_size = sizeof (public_attrs) / sizeof (CK_ATTRIBUTE);
+	CK_ULONG public_attrs_size = ARRAY_SIZE(public_attrs);
 	CK_ATTRIBUTE secret_attrs[] = {
 			{ CKA_KEY_TYPE, NULL, 0},
 			{ CKA_ID, NULL, 0},
@@ -1335,7 +1336,7 @@ void search_for_all_objects(test_certs_t *objects, token_info_t *info)
 			{ CKA_EXTRACTABLE, NULL, 0}, // CK_BBOOL
 			{ CKA_LABEL, NULL_PTR, 0},
 	};
-	CK_ULONG secret_attrs_size = sizeof (secret_attrs) / sizeof (CK_ATTRIBUTE);
+	CK_ULONG secret_attrs_size = ARRAY_SIZE(secret_attrs);
 
 	debug_print("\nSearch for all certificates on the card");
 	search_objects(objects, info, filter, filter_size,

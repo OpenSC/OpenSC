@@ -17,13 +17,10 @@
 #include <sys/stat.h>
 
 #include <getopt.h>
+#include "libopensc/internal.h"
 #include "libopensc/opensc.h"
 
 #include <assert.h>
-
-#ifndef ARRAY_SIZE
-#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-#endif
 
 #ifdef __cplusplus
 extern "C" {

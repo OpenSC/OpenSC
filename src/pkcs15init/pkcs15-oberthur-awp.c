@@ -935,6 +935,7 @@ awp_encode_cert_info(struct sc_pkcs15_card *p15card, struct sc_pkcs15_object *ob
 	struct sc_pkcs15_pubkey_rsa pubkey;
 	int r = 0;
 	unsigned char *buff = NULL, *ptr;
+	int serial_len;
 	BIO *mem = NULL;
 	X509 *x = NULL;
 
@@ -961,12 +962,22 @@ awp_encode_cert_info(struct sc_pkcs15_card *p15card, struct sc_pkcs15_object *ob
 	x = d2i_X509_bio(mem, NULL);
 	if (!x) {
 		sc_log_openssl(ctx);
-		LOG_TEST_RET(ctx, SC_ERROR_INVALID_DATA, "AWP encode cert failed: x509 parse error");
+		r = SC_ERROR_INVALID_DATA;
+		LOG_TEST_GOTO_ERR(ctx, r, "AWP encode cert failed: x509 parse error");
 	}
 
-	buff = OPENSSL_malloc(i2d_X509(x,NULL) + EVP_MAX_MD_SIZE);
-	if (!buff)
-		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "AWP encode cert failed: memory allocation error");
+	r = i2d_X509(x, NULL);
+	if (r < 0) {
+		sc_log_openssl(ctx);
+		r = SC_ERROR_INVALID_DATA;
+		LOG_TEST_GOTO_ERR(ctx, r, "AWP encode cert failed: i2d_X509 error");
+	}
+	buff = OPENSSL_malloc((size_t)r + EVP_MAX_MD_SIZE);
+	if (!buff) {
+		r = SC_ERROR_OUT_OF_MEMORY;
+		LOG_TEST_GOTO_ERR(ctx, r, "AWP encode cert failed: memory allocation error");
+	}
+	r = 0;
 
 	/*
 	 * subject commonName.
@@ -1034,15 +1045,24 @@ awp_encode_cert_info(struct sc_pkcs15_card *p15card, struct sc_pkcs15_object *ob
 	ci->serial.len = 0;
 	ci->serial.value = NULL;
 	/* get length */
-	ci->serial.len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), NULL);
-	if (ci->serial.len > 0) {
-		if (!(ci->serial.value = malloc(ci->serial.len)))   {
-			ci->serial.len = 0;
+	serial_len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), NULL);
+	if (serial_len > 0) {
+		if (!(ci->serial.value = malloc((size_t)serial_len))) {
 			r = SC_ERROR_OUT_OF_MEMORY;
 			goto err;
 		}
-		ci->serial.len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), &ci->serial.value);
+		ptr = ci->serial.value;
+		serial_len = i2d_ASN1_INTEGER(X509_get_serialNumber(x), &ptr);
+		if (serial_len <= 0) {
+			free(ci->serial.value);
+			ci->serial.value = NULL;
+			sc_log_openssl(ctx);
+			r = SC_ERROR_INTERNAL;
+			goto err;
+		}
+		ci->serial.len = (size_t)serial_len;
 	}
+
 	/* if len == 0, and value == NULL, then the cert did not have a serial number.*/
 	sc_log(ctx,  "cert. serial encoded length %zu", ci->serial.len);
 
@@ -1075,6 +1095,9 @@ awp_free_cert_info(struct awp_cert_info *ci)
 
 		if (ci->issuer.len && ci->issuer.value)
 			free(ci->issuer.value);
+
+		if (ci->serial.len && ci->serial.value)
+			free(ci->serial.value);
 
 		if (ci->x509)
 			X509_free(ci->x509);
@@ -1206,8 +1229,8 @@ awp_get_lv(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 {
 	int len = 0, ii;
 
-	if (buf_len - offs < 2)
-		return 0;
+	if (offs > buf_len || buf_len - offs < 2)
+		return SC_ERROR_INVALID_DATA;
 
 	if (len_len > 2)   {
 		len = len_len;
@@ -1217,6 +1240,9 @@ awp_get_lv(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 		for (len=0, ii=0; ii<len_len; ii++)
 			len = len * 0x100 + *(buf + offs + ii);
 	}
+
+	if ((size_t)len_len + (size_t)len > buf_len - offs)
+		return SC_ERROR_INVALID_DATA;
 
 	if (len && out)   {
 		if (out->value)
@@ -1245,32 +1271,26 @@ awp_parse_key_info(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 
 	/* Flags */
 	if (buf_len - offs < 2)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
+		LOG_FUNC_RETURN(ctx, SC_ERROR_INVALID_DATA);
 	ikey->flags = *(buf + offs) * 0x100 + *(buf + offs + 1);
 	offs += 2;
 
 	/* Label */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 2, &ikey->label);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: label");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
 	/* Ignore Key ID */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 2, &ikey->id);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: ID");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
-	while (*(buf + offs) == '0')
+	while (offs < buf_len && *(buf + offs) == '0')
 		offs++;
 
 	/* Subject */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 2, &ikey->subject);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: subject");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
 	/* Modulus */
@@ -1281,15 +1301,11 @@ awp_parse_key_info(struct sc_context *ctx, unsigned char *buf, size_t buf_len,
 	else
 		len = awp_get_lv(ctx, buf, buf_len, offs, 256, &ikey->modulus);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: modulus");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 	offs += len;
 
 	/* Exponent */
 	len = awp_get_lv(ctx, buf, buf_len, offs, 1, &ikey->exponent);
 	LOG_TEST_RET(ctx, len, "AWP parse key info failed: exponent");
-	if (!len)
-		LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 
 	LOG_FUNC_RETURN(ctx, SC_SUCCESS);
 }
@@ -1401,9 +1417,8 @@ awp_update_df_create_cert(struct sc_pkcs15_card *p15card, struct sc_profile *pro
 		rv = awp_update_key_info(p15card, profile, prvkey_id, &icert);
 	SC_TEST_GOTO_ERR(ctx, SC_LOG_DEBUG_VERBOSE, rv, "'Create Cert' update DF failed: cannot update key info");
 
-	awp_free_cert_info(&icert);
-
 err:
+	awp_free_cert_info(&icert);
 	sc_file_free(info_file);
 	sc_file_free(obj_file);
 
@@ -1652,15 +1667,28 @@ awp_delete_from_container(struct sc_pkcs15_card *p15card,
 	rv = sc_select_file(p15card->card, &clist->path, &file);
 	LOG_TEST_RET(ctx, rv, "AWP update container entry: cannot select container list file");
 
+	if (file->record_length < AWP_CONTAINER_RECORD_LEN) {
+		sc_file_free(file);
+		sc_file_free(clist);
+		LOG_TEST_RET(ctx, SC_ERROR_INVALID_DATA, "AWP update container entry: invalid record length");
+	}
+
 	buff = malloc(file->record_length);
-	if (!buff)
+	if (!buff) {
+		sc_file_free(file);
+		sc_file_free(clist);
 		LOG_TEST_RET(ctx, SC_ERROR_OUT_OF_MEMORY, "AWP update container entry: allocation error");
+	}
 
 	for (rec = 1; rec <= (unsigned)file->record_count; rec++)   {
 		rv = sc_read_record(p15card->card, rec, 0, buff, file->record_length, SC_RECORD_BY_REC_NR);
 		if (rv < 0)   {
 			sc_log(ctx,  "AWP update container entry: read record error %i", rv);
 			break;
+		}
+		if (rv < AWP_CONTAINER_RECORD_LEN) {
+			sc_log(ctx, "AWP update container entry: record %u too short (%i bytes), skipped", rec, rv);
+			continue;
 		}
 		rec_len = rv;
 

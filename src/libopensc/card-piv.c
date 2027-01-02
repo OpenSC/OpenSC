@@ -6406,7 +6406,7 @@ piv_check_protected_objects(sc_card_t *card)
 	 *
 	 */
 	if (priv->object_test_verify == 0) {
-		for (i = 0; i < (int)(sizeof(protected_objects) / sizeof(int)); i++) {
+		for (i = 0; i < (int)ARRAY_SIZE(protected_objects); i++) {
 			buf_len = sizeof(buf);
 			rbuf = buf;
 			r = piv_get_data(card, protected_objects[i], &rbuf, &buf_len);
