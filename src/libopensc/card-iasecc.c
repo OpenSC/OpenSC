@@ -110,12 +110,20 @@ static const struct sc_atr_table iasecc_known_atrs[] = {
 			.name = "IAS/ECC CPxCL",
 			.type = SC_CARD_TYPE_IASECC_CPXCL,
 		 },
+		/* Italian CIE 3.0 ATRs grouped by chip family and historical byte prefix */
+		/* Gemalto (e.g. ...85:04:00:11 and ...85:03:00:EF) */
 		{"3b:8f:80:01:80:31:80:65:b0:00:00:00:00:00:00:00:00:00:00:00",
 			"ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00:00",
 			"Italian CIE 3.0 (Gemalto)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* NXP ("ITNXP") and JCOP4-based cards ("ITJ4": Actalis, Bit4id, etc.) */
 		{"3b:8f:80:01:80:31:80:65:49:54:00:00:00:00:00:00:00:00:00:00",
 			"ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00",
 			"Italian CIE 3.0 (NXP/ITJ4)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* Same NXP/ITJ4 historical bytes with 14 historical bytes (T0 = 0x8E) */
+		{"3b:8e:80:01:80:31:80:65:49:54:00:00:00:00:00:00:00:00:00",
+			"ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00",
+			"Italian CIE 3.0 (NXP/ITJ4)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* STMicroelectronics (STM, STM2, and short 5-byte STM3 ATR) */
 		{"3b:8f:80:01:80:66:47:50:00:b8:00:00:00:00:00:00:00:00:00:00",
 			"ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00:00",
 			"Italian CIE 3.0 (STM)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
@@ -125,6 +133,7 @@ static const struct sc_atr_table iasecc_known_atrs[] = {
 		{"3b:80:80:01:01",
 			"ff:ff:ff:ff:ff",
 			"Italian CIE 3.0 (STM3)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
+		/* NXP contactless / NFC ATRs (18-byte and 20-byte variants) */
 		{"3b:8d:80:01:80:73:c0:21:c0:00:00:00:00:00:00:00:00:00",
 			"ff:ff:ff:ff:ff:ff:ff:ff:ff:00:00:00:00:00:00:00:00:00",
 			"Italian CIE 3.0 (NXP Contactless)", SC_CARD_TYPE_IASECC_CIE, 0, NULL},
