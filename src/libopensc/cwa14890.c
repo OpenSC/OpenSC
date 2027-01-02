@@ -1496,7 +1496,7 @@ int cwa_encode_apdu(sc_card_t * card,
 		    cwa_provider_t * provider, sc_apdu_t * from, sc_apdu_t * to)
 {
 	u8 *apdubuf = NULL;		/* to store resulting apdu */
-	size_t apdulen, tlv_len;
+	size_t apdulen, tlv_len, buflen;
 	u8 *ccbuf = NULL;		/* where to store data to eval cryptographic checksum CC */
 	size_t cclen = 0;
 	u8 macbuf[8];		/* to store and compute CC */
@@ -1551,11 +1551,10 @@ int cwa_encode_apdu(sc_card_t * card,
 
 	/* reserve enough space for apdulen+tlv bytes
 	 * to-be-crypted buffer and result apdu buffer */
-	 /* TODO DEE add 4 more bytes for testing.... */
-	apdubuf = calloc(MAX(SC_MAX_APDU_BUFFER_SIZE, 20 + from->datalen),
-		   sizeof(u8));
-	ccbuf = calloc(MAX(SC_MAX_APDU_BUFFER_SIZE, 20 + from->datalen),
-		   sizeof(u8));
+	/* header (8) + data TLV (4 + 1 + padded data) + padding (8) + MAC TLV (10) */
+	buflen = MAX(SC_MAX_APDU_BUFFER_SIZE, 48 + MAX(from->lc, from->datalen));
+	apdubuf = calloc(buflen, sizeof(u8));
+	ccbuf = calloc(buflen, sizeof(u8));
 	/* always create a new buffer for the encoded response */
 	to->resp = calloc(MAX_RESP_BUFFER_SIZE, sizeof(u8));
 	to->resplen = MAX_RESP_BUFFER_SIZE;
