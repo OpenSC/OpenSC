@@ -4121,8 +4121,12 @@ pgp_erase_card(sc_card_t *card)
 		}
 		priv->mf->file = NULL;
 
+		/* KDF info and current file refer to blobs of the tree being freed */
+		free(priv->pin_kdf_info);
+		priv->pin_kdf_info = NULL;
 		pgp_free_blobs(priv->mf);
 		priv->mf = new_mf;
+		priv->current = new_mf;
 		populate_blobs_to_mf(card, priv);
 	}
 
