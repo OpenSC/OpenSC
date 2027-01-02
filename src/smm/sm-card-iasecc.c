@@ -243,8 +243,9 @@ sm_iasecc_get_apdu_verify_pin(struct sc_context *ctx, struct sm_info *sm_info, s
 	rapdu->apdu.ins = 0x20;
 	rapdu->apdu.p1 = 0x00;
 	rapdu->apdu.p2 = pin_data->pin_reference & ~IASECC_OBJECT_REF_GLOBAL;
-	if (pin_data->pin1.len > SM_MAX_DATA_SIZE)
-		LOG_TEST_RET(ctx, rv, "SM get 'VERIFY PIN' APDU: invalid PIN size");
+	if (pin_data->pin1.len > SM_MAX_DATA_SIZE) {
+		LOG_TEST_RET(ctx, SC_ERROR_INVALID_DATA, "SM get 'VERIFY PIN' APDU: invalid PIN size");
+	}
 
 	memcpy((unsigned char *)rapdu->apdu.data, pin_data->pin1.data, pin_data->pin1.len);
 	rapdu->apdu.datalen = pin_data->pin1.len;
@@ -284,8 +285,9 @@ sm_iasecc_get_apdu_reset_pin(struct sc_context *ctx, struct sm_info *sm_info, st
 	rapdu->apdu.ins = 0x2C;
 	rapdu->apdu.p2 = pin_data->pin_reference & ~IASECC_OBJECT_REF_GLOBAL;
 	if (pin_data->pin2.len)   {
-		if (pin_data->pin2.len > SM_MAX_DATA_SIZE)
-			LOG_TEST_RET(ctx, rv, "SM get 'RESET PIN' APDU: invalid PIN size");
+		if (pin_data->pin2.len > SM_MAX_DATA_SIZE) {
+			LOG_TEST_RET(ctx, SC_ERROR_INVALID_DATA, "SM get 'RESET PIN' APDU: invalid PIN size");
+		}
 
 		rapdu->apdu.p1 = 0x02;
 		memcpy((unsigned char *)rapdu->apdu.data, pin_data->pin2.data, pin_data->pin2.len);
